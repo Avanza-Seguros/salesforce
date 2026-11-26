@@ -95,18 +95,24 @@ export default class PolicyTerms extends NavigationMixin(LightningElement) {
 		return this.hasRows ? `Vigencias (${this.rows.length})` : "Vigencias";
 	}
 
-	/** Los documentos de cada vigencia cuelgan de su propia póliza: se abre su lista de archivos. */
+	/**
+	 * Los documentos de cada vigencia cuelgan de su propia póliza. Se abren en el visor de archivos
+	 * y no en la lista relacionada, que solo existe si «Archivos» está en el formato del perfil.
+	 */
 	handleRowAction(event) {
 		if (event.detail.action.name !== "documents") {
 			return;
 		}
+		const documentIds = event.detail.row.documentIds || [];
+		if (!documentIds.length) {
+			return;
+		}
 		this[NavigationMixin.Navigate]({
-			type: "standard__recordRelationshipPage",
-			attributes: {
-				recordId: event.detail.row.policyId,
-				objectApiName: "InsurancePolicy",
-				relationshipApiName: "AttachedContentDocuments",
-				actionName: "view"
+			type: "standard__namedPage",
+			attributes: { pageName: "filePreview" },
+			state: {
+				recordIds: documentIds.join(","),
+				selectedRecordId: documentIds[0]
 			}
 		});
 	}

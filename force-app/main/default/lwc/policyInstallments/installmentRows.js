@@ -377,6 +377,7 @@ function groupRow(id, label, summary) {
 		matchedAmount__c: summary.totals.matched,
 		outstandingAmount__c: summary.totals.outstanding,
 		statusClass: "slds-text-title_bold",
+		amountClass: "slds-text-title_bold",
 		overdueClass: "",
 		daysOverdue: null
 	};

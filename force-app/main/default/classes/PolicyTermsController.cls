@@ -40,6 +40,8 @@ public with sharing class PolicyTermsController {
 		@AuraEnabled
 		public Integer documentCount = 0;
 		@AuraEnabled
+		public List<Id> documentIds = new List<Id>();
+		@AuraEnabled
 		public Boolean isCurrent = false;
 		@AuraEnabled
 		public Boolean hasPrevious = false;
@@ -226,11 +228,14 @@ public with sharing class PolicyTermsController {
 
 	private static void addDocumentCounts(Map<Id, Term> terms) {
 		for (ContentDocumentLink link : [
-			SELECT LinkedEntityId
+			SELECT LinkedEntityId, ContentDocumentId
 			FROM ContentDocumentLink
 			WHERE LinkedEntityId IN :terms.keySet()
+			ORDER BY ContentDocument.CreatedDate DESC
 		]) {
-			terms.get(link.LinkedEntityId).documentCount += 1;
+			Term term = terms.get(link.LinkedEntityId);
+			term.documentCount += 1;
+			term.documentIds.add(link.ContentDocumentId);
 		}
 	}
 

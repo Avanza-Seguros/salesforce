@@ -38,21 +38,21 @@ const COLUMNS = [
 		fieldName: "expectedAmount__c",
 		type: "currency",
 		initialWidth: 125,
-		cellAttributes: { alignment: "right" }
+		cellAttributes: { alignment: "right", class: { fieldName: "amountClass" } }
 	},
 	{
 		label: "Conciliado",
 		fieldName: "matchedAmount__c",
 		type: "currency",
 		initialWidth: 125,
-		cellAttributes: { alignment: "right" }
+		cellAttributes: { alignment: "right", class: { fieldName: "amountClass" } }
 	},
 	{
 		label: "Pendiente",
 		fieldName: "outstandingAmount__c",
 		type: "currency",
 		initialWidth: 125,
-		cellAttributes: { alignment: "right" }
+		cellAttributes: { alignment: "right", class: { fieldName: "amountClass" } }
 	},
 	{
 		label: "Estado",

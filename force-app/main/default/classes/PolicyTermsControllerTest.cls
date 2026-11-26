@@ -68,6 +68,12 @@ private class PolicyTermsControllerTest {
 		Assert.isTrue(byId.get(middle.Id).isCurrent, 'Marca la que se está viendo');
 		Assert.isFalse(byId.get(newest.Id).isCurrent);
 		Assert.areEqual(1, byId.get(middle.Id).documentCount);
+		Assert.areEqual(
+			1,
+			byId.get(middle.Id).documentIds.size(),
+			'Devuelve el id de cada documento'
+		);
+		Assert.isTrue(byId.get(newest.Id).documentIds.isEmpty());
 		Assert.areEqual(0, byId.get(newest.Id).documentCount);
 		Assert.isTrue(
 			byId.get(newest.Id).renumbered,
