@@ -162,6 +162,27 @@ private class LongTermPolicyLifecycleTest {
 			'La cuota 3 del año del vencimiento, no la 3 del año anterior'
 		);
 		Assert.areEqual('UNICO_GANADOR', result.installmentMatchReason__c);
+		PaymentPlanInstallment__c corrected = [
+			SELECT expectedAmount__c, isEstimated__c
+			FROM PaymentPlanInstallment__c
+			WHERE Id = :prepared.Id
+		];
+		Assert.areEqual(
+			104.37,
+			corrected.expectedAmount__c,
+			'La cuota estimada toma el importe del recibo de la aseguradora'
+		);
+		Assert.isFalse(corrected.isEstimated__c);
+		Assert.areEqual(
+			100,
+			[
+				SELECT expectedAmount__c
+				FROM PaymentPlanInstallment__c
+				WHERE Id = :sameNumberOtherYear.Id
+			]
+			.expectedAmount__c,
+			'La cuota del otro año no se toca'
+		);
 	}
 
 	@IsTest
@@ -247,6 +268,38 @@ private class LongTermPolicyLifecycleTest {
 			countLogs(policy.Id, CobranzaLog.EVENT_LONG_TERM_YEAR_SKIPPED),
 			'El dia del aniversario queda constancia de que no tiene plan en curso'
 		);
+	}
+
+	@IsTest
+	static void whenTheCollectionResumesTheNextAnniversaryGetsItsInstallments() {
+		InsurancePolicy policy = createPolicy('VLP-L-008', 'Mensual', START);
+		update new InsurancePolicy(
+			Id = policy.Id,
+			carrierPolicyStatusRaw__c = 'Vigor Prorrogado'
+		);
+		Integer whileStopped = LongTermPolicyInstallmentService.prepareUpcomingYears(
+			new Set<Id>{ policy.Id },
+			TODAY
+		);
+		update new InsurancePolicy(
+			Id = policy.Id,
+			carrierPolicyStatusRaw__c = 'En Vigor'
+		);
+
+		Test.startTest();
+		Integer afterResuming = LongTermPolicyInstallmentService.prepareUpcomingYears(
+			new Set<Id>{ policy.Id },
+			TODAY
+		);
+		Test.stopTest();
+
+		Assert.areEqual(
+			0,
+			whileStopped,
+			'Con el cobro detenido no se crean cuotas'
+		);
+		Assert.areEqual(1, afterResuming, 'De vuelta En Vigor, el proceso retoma');
+		Assert.areEqual(12, installmentsFrom(policy.Id, ANNIVERSARY).size());
 	}
 
 	@IsTest

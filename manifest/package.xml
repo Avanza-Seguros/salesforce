@@ -91,6 +91,8 @@
         <members>BulkLoadBypass</members>
         <members>CarrierDataSourceService</members>
         <members>HandleLoadSwitchesTest</members>
+        <members>EstimatedInstallmentAdoptionService</members>
+        <members>EstimatedInstallmentAdoptionServiceTest</members>
         <members>LongTermPolicyInstallmentBatch</members>
         <members>LongTermPolicyInstallmentBatchTest</members>
         <members>LongTermPolicyLifecycleTest</members>

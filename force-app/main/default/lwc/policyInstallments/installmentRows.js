@@ -485,10 +485,16 @@ function policyYearIndex(start, isoDate) {
 	return Math.max(years, 0);
 }
 
+/** "AAAA-MM-DD" como "dd/mm/aaaa". */
+export function dayMonthYear(isoDate) {
+	const [year, month, day] = isoDate.slice(0, 10).split("-");
+	return `${day}/${month}/${year}`;
+}
+
 function yearRow(index, start, entries, isCurrent) {
 	const summary = groupSummary(entries);
-	const from = formatDate(anniversary(start, index));
-	const to = formatDate(anniversary(start, index + 1));
+	const from = dayMonthYear(anniversary(start, index));
+	const to = dayMonthYear(anniversary(start, index + 1));
 	const row = groupRow(
 		`anio-${index + 1}`,
 		`Año ${index + 1} · ${from} – ${to}${isCurrent ? " · en curso" : ""}${summary.text}`,

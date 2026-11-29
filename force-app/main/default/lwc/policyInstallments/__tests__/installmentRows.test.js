@@ -549,6 +549,9 @@ describe("buildRows", () => {
 			expect(rows[0].hasOpen).toBe(false);
 			expect(rows[1].sequenceLabel).toContain("Año 10");
 			expect(rows[1].sequenceLabel).toContain("en curso");
+			expect(rows[1].sequenceLabel).toContain(
+				"Año 10 · 03/05/2026 – 03/05/2027"
+			);
 			expect(totals.count).toBe(4);
 		});
 

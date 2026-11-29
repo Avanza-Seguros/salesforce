@@ -75,6 +75,10 @@ public with sharing class CobranzaLog {
 	public static final String EVENT_LONG_TERM_YEAR_SKIPPED = 'LONG_TERM_YEAR_SKIPPED';
 	// Fallo al guardar las cuotas del año de una poliza de largo plazo; no queda ninguna a medias.
 	public static final String EVENT_LONG_TERM_YEAR_FAILED = 'LONG_TERM_YEAR_FAILED';
+	// Una cuota estimada tomo el recibo, el importe y el vencimiento que emitio la aseguradora.
+	public static final String EVENT_ESTIMATED_INSTALLMENT_ADOPTED = 'ESTIMATED_INSTALLMENT_ADOPTED';
+	// Una cuota estimada no pudo tomar el recibo de la aseguradora; sigue con su estimacion.
+	public static final String EVENT_ESTIMATED_INSTALLMENT_ADOPTION_FAILED = 'ESTIMATED_INSTALLMENT_ADOPTION_FAILED';
 	// No se pudo alinear la casilla Activa de un activo con el estado de su poliza.
 	public static final String EVENT_POLICY_ASSET_SYNC_FAILED = 'POLICY_ASSET_SYNC_FAILED';
 	// Datos de la poliza que se calculan a partir de sus bienes y asegurados.

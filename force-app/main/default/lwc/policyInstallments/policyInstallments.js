@@ -5,7 +5,7 @@ import PREMIUM_FIELD from "@salesforce/schema/InsurancePolicy.PremiumAmount";
 import INSURED_SUBJECT_FIELD from "@salesforce/schema/InsurancePolicy.insuredSubject__c";
 import EFFECTIVE_DATE_FIELD from "@salesforce/schema/InsurancePolicy.EffectiveDate";
 import PREMIUM_PAYMENT_END_FIELD from "@salesforce/schema/InsurancePolicy.premiumPaymentEndDate__c";
-import { buildRows, isFleet } from "./installmentRows";
+import { buildRows, dayMonthYear, isFleet } from "./installmentRows";
 
 const COLUMNS = [
 	{
@@ -121,12 +121,6 @@ function todayIso() {
 	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** "AAAA-MM-DD" como "dd/mm/aaaa". */
-function shortDate(isoDate) {
-	const [year, month, day] = isoDate.slice(0, 10).split("-");
-	return `${day}/${month}/${year}`;
-}
-
 const GROUP_OPTIONS = [
 	{ label: "Por fecha", value: "fecha" },
 	{ label: "Por inciso", value: "inciso" }
@@ -222,8 +216,8 @@ export default class PolicyInstallments extends LightningElement {
 			return null;
 		}
 		return end > todayIso()
-			? `Póliza de largo plazo: paga primas hasta el ${shortDate(end)}. Las cuotas de cada año se añaden antes de su aniversario.`
-			: `Pago de primas terminado el ${shortDate(end)}.`;
+			? `Póliza de largo plazo: paga primas hasta el ${dayMonthYear(end)}. Las cuotas de cada año se añaden antes de su aniversario.`
+			: `Pago de primas terminado el ${dayMonthYear(end)}.`;
 	}
 
 	get yearOptions() {
