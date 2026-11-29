@@ -18,7 +18,25 @@
 				</p>
 			</template>
 
+			<template if:true={premiumPaymentNotice}>
+				<p class="slds-text-body_small slds-p-bottom_x-small">
+					{premiumPaymentNotice}
+				</p>
+			</template>
+
 			<template if:true={hasRows}>
+				<template if:true={hasYearFilter}>
+					<div class="slds-p-bottom_x-small slds-size_1-of-3">
+						<lightning-combobox
+							name="anio"
+							label="Año de póliza"
+							options={yearOptions}
+							value={yearFilter}
+							variant="label-inline"
+							onchange={handleYearChange}
+						></lightning-combobox>
+					</div>
+				</template>
 				<template if:true={fleet}>
 					<div class="slds-p-bottom_x-small">
 						<lightning-radio-group
@@ -50,7 +68,7 @@
 					<lightning-tree-grid
 						expanded-rows={expandedRows}
 						key-field="Id"
-						data={rows}
+						data={visibleRows}
 						columns={columns}
 						hide-checkbox-column
 						min-column-width="70"

@@ -149,6 +149,30 @@ private class PolicyTermsControllerTest {
 	}
 
 	@IsTest
+	static void aLongTermPolicyTellsUntilWhenItPays() {
+		InsurancePolicy policy = buildTerm(2026, null);
+		policy.ExpirationDate = Datetime.newInstanceGmt(2086, 1, 15);
+		policy.premiumPaymentEndDate__c = Date.newInstance(2036, 1, 15);
+		insert policy;
+
+		Test.startTest();
+		List<PolicyTermsController.Term> terms = PolicyTermsController.getTermsByPolicy(
+			policy.Id
+		);
+		Test.stopTest();
+
+		Assert.areEqual(
+			1,
+			terms.size(),
+			'Una sola vigencia de la emisión al fin del seguro'
+		);
+		Assert.areEqual(
+			Date.newInstance(2036, 1, 15),
+			terms[0].premiumPaymentEndDate
+		);
+	}
+
+	@IsTest
 	static void withoutPolicyReturnsNothing() {
 		Assert.areEqual(0, PolicyTermsController.getTermsByPolicy(null).size());
 	}

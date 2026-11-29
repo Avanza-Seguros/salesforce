@@ -29,6 +29,10 @@ public with sharing class PolicyCollectionSummaryService {
 	private static final String PAYMENT_STATUS_CURRENT = 'Al dia';
 	private static final String PAYMENT_STATUS_OVERDUE = 'Vencido';
 	private static final String PAYMENT_STATUS_COMPLETED = 'Completado';
+	private static final List<String> LIVE_POLICY_STATUSES = new List<String>{
+		'Inicial',
+		'Vigente'
+	};
 
 	// Fuerza el fallo del guardado de estas polizas para probar que el fallo queda registrado y no
 	// detiene a las demas. Vaciar un campo obligatorio produce un fallo de plataforma devuelto
@@ -65,6 +69,9 @@ public with sharing class PolicyCollectionSummaryService {
 		);
 
 		Date today = Date.today();
+		Map<Id, Date> premiumPaymentEndByPolicy = selectPremiumPaymentEnds(
+			policyIds
+		);
 		List<InsurancePolicy> toUpdate = new List<InsurancePolicy>();
 
 		for (Id policyId : policyIds) {
@@ -82,7 +89,8 @@ public with sharing class PolicyCollectionSummaryService {
 			SummaryResult result = summarize(
 				plan,
 				installmentsByPlan.get(plan.Id),
-				today
+				today,
+				premiumPaymentEndByPolicy.get(policyId)
 			);
 			pol.PaidToDate = result.paidThroughDate;
 			pol.collectionNextDueDate__c = result.nextDueDate;
@@ -180,6 +188,29 @@ public with sharing class PolicyCollectionSummaryService {
 	}
 
 	/**
+	 * @creation date: 26/11/2026
+	 * @author: Javier Torres - Volestra
+	 * @description: Fin del pago de primas de las polizas de largo plazo vigentes. Solo esas
+	 *               aparecen en el mapa: en las demas el resumen se calcula como siempre.
+	 * @param policyIds: IDs de InsurancePolicy.
+	 * @return Mapa de policyId a su fin del pago de primas.
+	 */
+	private static Map<Id, Date> selectPremiumPaymentEnds(Set<Id> policyIds) {
+		Map<Id, Date> result = new Map<Id, Date>();
+		for (InsurancePolicy policy : [
+			SELECT Id, premiumPaymentEndDate__c
+			FROM InsurancePolicy
+			WHERE
+				Id IN :policyIds
+				AND premiumPaymentEndDate__c != NULL
+				AND Status IN :LIVE_POLICY_STATUSES
+		]) {
+			result.put(policy.Id, policy.premiumPaymentEndDate__c);
+		}
+		return result;
+	}
+
+	/**
 	 * @creation date: 12/06/2026
 	 * @author: Javier Torres - Volestra
 	 * @description: Carga las cuotas de los planes indicados agrupadas por plan.
@@ -217,15 +248,20 @@ public with sharing class PolicyCollectionSummaryService {
 	 *               estado: Completado si el plan lo esta; Vencido si hay
 	 *               cuota abierta con vencimiento pasado; Al dia si hay alguna conciliada
 	 *               y nada vencido; Sin pago si no hay ninguna conciliada.
+	 *               Una poliza de largo plazo con años de pago por delante no esta Completado
+	 *               aunque su plan lo este: pago lo que se le ha pedido hasta hoy y las cuotas del
+	 *               año siguiente se añaden antes de su aniversario. Esta Al dia.
 	 * @param plan: Plan vigente.
 	 * @param installments: Cuotas del plan, o null.
 	 * @param today: Fecha de referencia para determinar vencidos.
+	 * @param premiumPaymentEnd: Fin del pago de primas de una poliza de largo plazo, o null.
 	 * @return SummaryResult con los valores calculados.
 	 */
 	private static SummaryResult summarize(
 		PaymentPlan__c plan,
 		List<PaymentPlanInstallment__c> installments,
-		Date today
+		Date today,
+		Date premiumPaymentEnd
 	) {
 		SummaryResult result = new SummaryResult();
 		Boolean hasReconciled = false;
@@ -269,8 +305,13 @@ public with sharing class PolicyCollectionSummaryService {
 			}
 		}
 
+		Boolean premiumYearsAhead =
+			premiumPaymentEnd != null &&
+			premiumPaymentEnd > today;
 		if (PLAN_STATUS_COMPLETED.equals(plan.planStatus__c)) {
-			result.paymentStatus = PAYMENT_STATUS_COMPLETED;
+			result.paymentStatus = premiumYearsAhead
+				? PAYMENT_STATUS_CURRENT
+				: PAYMENT_STATUS_COMPLETED;
 		} else if (hasOverdue) {
 			result.paymentStatus = PAYMENT_STATUS_OVERDUE;
 		} else if (hasReconciled) {

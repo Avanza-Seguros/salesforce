@@ -91,6 +91,11 @@
         <members>BulkLoadBypass</members>
         <members>CarrierDataSourceService</members>
         <members>HandleLoadSwitchesTest</members>
+        <members>LongTermPolicyInstallmentBatch</members>
+        <members>LongTermPolicyInstallmentBatchTest</members>
+        <members>LongTermPolicyLifecycleTest</members>
+        <members>LongTermPolicyInstallmentService</members>
+        <members>LongTermPolicyInstallmentServiceTest</members>
         <name>ApexClass</name>
     </types>
     <types>
@@ -393,6 +398,7 @@
         <members>PaymentPlanInstallment__c.insuredPhone__c</members>
         <members>PaymentPlanInstallment__c.policyStatus__c</members>
         <members>InsurancePolicy.insuredPhone__c</members>
+        <members>InsurancePolicy.premiumPaymentEndDate__c</members>
         <name>CustomField</name>
     </types>
     <types>
@@ -515,6 +521,7 @@
         <members
 		>PolicyPaymentReceipt__c.ReversalRequiresReasonAndNotes</members>
         <members>Opportunity.BloquearCerrada</members>
+        <members>InsurancePolicy.PremiumPaymentEndWithinTerm</members>
         <name>ValidationRule</name>
     </types>
     <types>
@@ -562,6 +569,11 @@
         <members>CarrierDataSource.MAPFRE_Mexico</members>
         <members>CarrierDataSource.MetLife_Mexico</members>
         <members>CarrierDataSource.Plan_Seguro</members>
+        <members>CarrierPolicyStatusMapping.SMNYL_En_Vigor</members>
+        <members
+		>CarrierPolicyStatusMapping.SMNYL_En_Vigor_sin_Pago_de_Primas</members>
+        <members>CarrierPolicyStatusMapping.SMNYL_Vigor_Prorrogado</members>
+        <members>CarrierPolicyStatusMapping.SMNYL_Anulada</members>
         <name>CustomMetadata</name>
     </types>
     <types>

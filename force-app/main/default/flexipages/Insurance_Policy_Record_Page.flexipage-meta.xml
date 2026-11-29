@@ -166,6 +166,16 @@
                     <name>uiBehavior</name>
                     <value>none</value>
                 </fieldInstanceProperties>
+                <fieldItem>Record.premiumPaymentEndDate__c</fieldItem>
+                <identifier>RecordpremiumPaymentEndDate_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
                 <fieldItem>Record.Numero_Pagos__c</fieldItem>
                 <identifier>RecordNumero_Pagos_cField</identifier>
             </fieldInstance>

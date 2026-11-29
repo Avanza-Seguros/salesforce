@@ -8,6 +8,7 @@
     <columns>PremiumFrequency</columns>
     <columns>EffectiveDate</columns>
     <columns>ExpirationDate</columns>
+    <columns>premiumPaymentEndDate__c</columns>
     <columns>PremiumAmount</columns>
     <columns>insuredAssetDescription__c</columns>
     <filterScope>Everything</filterScope>

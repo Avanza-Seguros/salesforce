@@ -8,6 +8,16 @@
 	>Para quien carga la cartera de Handle: escribe sus llaves, origen y datos deducidos, y activa el interruptor de carga (los triggers no rehacen planes ni crean cuotas con sus cambios). Asignarlo solo a quien carga.</description>
     <fieldPermissions>
         <editable>true</editable>
+        <field>InsurancePolicy.carrierPolicyStatusRaw__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>InsurancePolicy.premiumPaymentEndDate__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>PaymentPlan__c.handleLookupKey__c</field>
         <readable>true</readable>
     </fieldPermissions>

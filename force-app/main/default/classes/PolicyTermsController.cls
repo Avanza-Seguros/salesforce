@@ -33,6 +33,9 @@ public with sharing class PolicyTermsController {
 		public String status;
 		@AuraEnabled
 		public Decimal premium;
+		// Solo en una poliza de largo plazo: hasta cuando se pagan primas.
+		@AuraEnabled
+		public Date premiumPaymentEndDate;
 		@AuraEnabled
 		public Decimal paid = 0;
 		@AuraEnabled
@@ -149,6 +152,7 @@ public with sharing class PolicyTermsController {
 					EffectiveDate,
 					Status,
 					PremiumAmount,
+					premiumPaymentEndDate__c,
 					PriorPolicyId,
 					PriorPolicy.Name
 				FROM InsurancePolicy
@@ -163,6 +167,7 @@ public with sharing class PolicyTermsController {
 				EffectiveDate,
 				Status,
 				PremiumAmount,
+				premiumPaymentEndDate__c,
 				PriorPolicyId,
 				PriorPolicy.Name
 			FROM InsurancePolicy
@@ -178,6 +183,7 @@ public with sharing class PolicyTermsController {
 		term.effectiveDate = policy.EffectiveDate;
 		term.status = policy.Status;
 		term.premium = policy.PremiumAmount;
+		term.premiumPaymentEndDate = policy.premiumPaymentEndDate__c;
 		term.isCurrent = policy.Id == currentId;
 		term.hasPrevious = policy.PriorPolicyId != null;
 		if (policy.PriorPolicyId != null && policy.PriorPolicy != null) {

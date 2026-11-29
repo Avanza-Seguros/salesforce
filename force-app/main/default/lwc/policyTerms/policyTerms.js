@@ -63,10 +63,17 @@ const COLUMNS = [
 	}
 ];
 
+// Solo aparece si alguna vigencia es de largo plazo.
+const PREMIUM_PAYMENT_END_COLUMN = {
+	label: "Paga primas hasta",
+	fieldName: "premiumPaymentEndDate",
+	type: "date-local",
+	initialWidth: 140
+};
+
 export default class PolicyTerms extends NavigationMixin(LightningElement) {
 	@api recordId;
 
-	columns = COLUMNS;
 	rows = [];
 	error;
 
@@ -85,6 +92,19 @@ export default class PolicyTerms extends NavigationMixin(LightningElement) {
 
 	get hasRows() {
 		return this.rows.length > 0;
+	}
+
+	get isLongTerm() {
+		return this.rows.some((row) => !!row.premiumPaymentEndDate);
+	}
+
+	get columns() {
+		if (!this.isLongTerm) {
+			return COLUMNS;
+		}
+		const columns = [...COLUMNS];
+		columns.splice(4, 0, PREMIUM_PAYMENT_END_COLUMN);
+		return columns;
 	}
 
 	get isOnlyTerm() {

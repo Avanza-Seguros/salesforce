@@ -10,6 +10,7 @@
     <columns>collectionPaymentStatus__c</columns>
     <columns>collectionNextDueDate__c</columns>
     <columns>ExpirationDate</columns>
+    <columns>premiumPaymentEndDate__c</columns>
     <filterScope>Everything</filterScope>
     <filters>
         <field>carrierPolicyStatus__c</field>
@@ -19,7 +20,7 @@
     <filters>
         <field>carrierPolicyStatusRaw__c</field>
         <operation>notEqual</operation>
-        <value>Vigor,Vigente</value>
+        <value>Vigor,Vigente,En Vigor</value>
     </filters>
     <label>Vigentes con estado especial</label>
     <language>es</language>

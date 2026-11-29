@@ -69,6 +69,12 @@ public with sharing class CobranzaLog {
 	public static final String EVENT_INSTALLMENTS_BY_INCISO_REVIEW = 'INSTALLMENTS_BY_INCISO_REVIEW';
 	// Fallo al ligar las cuotas de una flotilla a sus incisos; el guardado del bien sigue.
 	public static final String EVENT_INSTALLMENTS_BY_INCISO_FAILED = 'INSTALLMENTS_BY_INCISO_FAILED';
+	// Se añadieron al plan de una poliza de largo plazo las cuotas del año de poliza que empieza.
+	public static final String EVENT_LONG_TERM_YEAR_PREPARED = 'LONG_TERM_YEAR_PREPARED';
+	// Una poliza de largo plazo no recibio las cuotas de su año: sin plan, sin prima o forma de pago sin cuotas.
+	public static final String EVENT_LONG_TERM_YEAR_SKIPPED = 'LONG_TERM_YEAR_SKIPPED';
+	// Fallo al guardar las cuotas del año de una poliza de largo plazo; no queda ninguna a medias.
+	public static final String EVENT_LONG_TERM_YEAR_FAILED = 'LONG_TERM_YEAR_FAILED';
 	// No se pudo alinear la casilla Activa de un activo con el estado de su poliza.
 	public static final String EVENT_POLICY_ASSET_SYNC_FAILED = 'POLICY_ASSET_SYNC_FAILED';
 	// Datos de la poliza que se calculan a partir de sus bienes y asegurados.

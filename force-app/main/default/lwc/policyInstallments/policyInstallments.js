@@ -3,6 +3,8 @@ import { getRecord, getFieldValue } from "lightning/uiRecordApi";
 import getInstallmentsByPolicy from "@salesforce/apex/PolicyInstallmentsController.getInstallmentsByPolicy";
 import PREMIUM_FIELD from "@salesforce/schema/InsurancePolicy.PremiumAmount";
 import INSURED_SUBJECT_FIELD from "@salesforce/schema/InsurancePolicy.insuredSubject__c";
+import EFFECTIVE_DATE_FIELD from "@salesforce/schema/InsurancePolicy.EffectiveDate";
+import PREMIUM_PAYMENT_END_FIELD from "@salesforce/schema/InsurancePolicy.premiumPaymentEndDate__c";
 import { buildRows, isFleet } from "./installmentRows";
 
 const COLUMNS = [
@@ -110,6 +112,21 @@ const FLEET_COLUMNS = [
 	...COLUMNS.slice(2)
 ];
 
+const ALL_YEARS = "todos";
+
+/** Hoy en la zona horaria del usuario, como "AAAA-MM-DD". */
+function todayIso() {
+	const now = new Date();
+	const pad = (value) => String(value).padStart(2, "0");
+	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** "AAAA-MM-DD" como "dd/mm/aaaa". */
+function shortDate(isoDate) {
+	const [year, month, day] = isoDate.slice(0, 10).split("-");
+	return `${day}/${month}/${year}`;
+}
+
 const GROUP_OPTIONS = [
 	{ label: "Por fecha", value: "fecha" },
 	{ label: "Por inciso", value: "inciso" }
@@ -123,18 +140,32 @@ export default class PolicyInstallments extends LightningElement {
 	groupBy = "fecha";
 	groupOptions = GROUP_OPTIONS;
 	fleet = false;
+	byYear = false;
+	yearFilter = ALL_YEARS;
 	expandedRows = [];
 	totals = { expected: 0, matched: 0, outstanding: 0, estimated: 0, count: 0 };
 	error;
 	loaded = false;
 
-	// Lo que asegura es opcional: quien no tenga permiso sobre el campo sigue viendo la tabla.
+	policy = {};
+
+	// Lo que asegura y el fin del pago de primas son opcionales: quien no tenga permiso sobre esos
+	// campos sigue viendo la tabla, sin agrupar por año.
 	@wire(getRecord, {
 		recordId: "$recordId",
 		fields: [PREMIUM_FIELD],
-		optionalFields: [INSURED_SUBJECT_FIELD]
+		optionalFields: [
+			INSURED_SUBJECT_FIELD,
+			EFFECTIVE_DATE_FIELD,
+			PREMIUM_PAYMENT_END_FIELD
+		]
 	})
-	policy;
+	wiredPolicy(result) {
+		this.policy = result;
+		if (result.data && this.loaded) {
+			this.rebuild();
+		}
+	}
 
 	@wire(getInstallmentsByPolicy, { policyId: "$recordId" })
 	wiredInstallments({ data, error }) {
@@ -154,12 +185,72 @@ export default class PolicyInstallments extends LightningElement {
 	}
 
 	rebuild() {
-		const built = buildRows(this.records, this.groupBy);
+		const built = buildRows(this.records, this.groupBy, this.longTerm);
 		this.rows = built.rows;
 		this.totals = built.totals;
+		this.byYear = built.byYear;
+		if (this.byYear) {
+			// Una póliza de largo plazo llega a tener cientos de cuotas: se abren el año en curso y
+			// los que tienen algo por cobrar.
+			this.expandedRows = this.rows
+				.filter((row) => row.isCurrent || row.hasOpen)
+				.map((row) => row.Id);
+			return;
+		}
 		// En una flotilla se abren las fechas (o los incisos) para ver los recibos de entrada; los
 		// recibos reemplazados siguen plegados.
 		this.expandedRows = this.fleet ? this.rows.map((row) => row.Id) : [];
+	}
+
+	/** Inicio y hoy de una póliza de largo plazo; null en una póliza anual. */
+	get longTerm() {
+		const start = getFieldValue(this.policy.data, EFFECTIVE_DATE_FIELD);
+		if (!this.premiumPaymentEnd || !start) {
+			return null;
+		}
+		return { start: start.slice(0, 10), today: todayIso() };
+	}
+
+	get premiumPaymentEnd() {
+		return getFieldValue(this.policy.data, PREMIUM_PAYMENT_END_FIELD);
+	}
+
+	/** Hasta cuándo paga primas, o desde cuándo ya no paga. */
+	get premiumPaymentNotice() {
+		const end = this.premiumPaymentEnd;
+		if (!end) {
+			return null;
+		}
+		return end > todayIso()
+			? `Póliza de largo plazo: paga primas hasta el ${shortDate(end)}. Las cuotas de cada año se añaden antes de su aniversario.`
+			: `Pago de primas terminado el ${shortDate(end)}.`;
+	}
+
+	get yearOptions() {
+		return [
+			{ label: "Todos los años", value: ALL_YEARS },
+			...this.rows.map((row) => ({
+				label: `Año ${row.yearNumber}${row.isCurrent ? " (en curso)" : ""}`,
+				value: String(row.yearNumber)
+			}))
+		];
+	}
+
+	handleYearChange(event) {
+		this.yearFilter = event.detail.value;
+		if (this.yearFilter !== ALL_YEARS) {
+			this.expandedRows = [`anio-${this.yearFilter}`];
+		}
+	}
+
+	/** Filas que se ven: todas o solo las del año elegido. */
+	get visibleRows() {
+		if (!this.byYear || this.yearFilter === ALL_YEARS) {
+			return this.rows;
+		}
+		return this.rows.filter(
+			(row) => String(row.yearNumber) === this.yearFilter
+		);
 	}
 
 	handleGroupChange(event) {
@@ -171,7 +262,7 @@ export default class PolicyInstallments extends LightningElement {
 		return this.fleet ? FLEET_COLUMNS : COLUMNS;
 	}
 
-	/** Filas que tienen algo colgando (recibos reemplazados o, en una flotilla, sus recibos). */
+	/** Filas que tienen algo colgando (recibos reemplazados, los recibos de un inciso o las cuotas de un año). */
 	get expandableIds() {
 		const ids = [];
 		const walk = (rows) =>
@@ -187,6 +278,10 @@ export default class PolicyInstallments extends LightningElement {
 
 	get hasReplacedReceipts() {
 		return this.expandableIds.length > 0;
+	}
+
+	get hasYearFilter() {
+		return this.byYear && this.rows.length > 1;
 	}
 
 	expandAll() {
@@ -208,7 +303,7 @@ export default class PolicyInstallments extends LightningElement {
 					(row._children && open.has(row.Id) ? count(row._children) : 0),
 				0
 			);
-		return count(this.rows);
+		return count(this.visibleRows);
 	}
 
 	/**
