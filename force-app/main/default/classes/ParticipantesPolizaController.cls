@@ -197,11 +197,11 @@ public inherited sharing class ParticipantesPolizaController {
 		Map<Id, String> correosBaja = correosDeBaja(correosJson);
 		List<InsurancePolicyParticipant> ps = [
 			SELECT Id, ParticipantName, ParticipantCode, PrimaryParticipantContactId, PrimaryParticipantAccountId,
-				IsActiveParticipant, Correo_Personal__c, Motivo_Baja__c, EffectiveToDate, RelatedInsPolicyParticipantId
+				IsActiveParticipant, Correo_Personal__c, Motivo_Baja__c, EffectiveToDate, RelatedInsPolicyParticipantId, Categoria__c
 			FROM InsurancePolicyParticipant WHERE Id IN :participanteIds AND InsurancePolicyId = :policyId
 		];
 		// Datos de la póliza para las plantillas con marcadores {{...}}.
-		InsurancePolicy pol = [SELECT Id, Name, EffectiveDate, ExpirationDate FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
+		InsurancePolicy pol = [SELECT Id, Name, EffectiveDate, ExpirationDate, NameInsured.Name, SourceQuoteId FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
 		String vigencia = pol.EffectiveDate == null ? '' : pol.EffectiveDate.format('dd/MM/yyyy')
 			+ (pol.ExpirationDate == null ? '' : ' al ' + pol.ExpirationDate.format('dd/MM/yyyy'));
 		String aseguradora = aseguradoraDe(policyId);
@@ -226,6 +226,19 @@ public inherited sharing class ParticipantesPolizaController {
 		Map<Id, List<Messaging.EmailFileAttachment>> adjuntos = adjuntos(ps, adjuntarArchivos == true, pol, aseguradora);
 		// Lo que se cambió en el último cambio de cada uno (marcador {{DETALLE_CAMBIO}} de la plantilla de cambio).
 		Map<Id, String> detalles = detallesDeCambio(new Map<Id, InsurancePolicyParticipant>(ps).keySet());
+		// Número y fechas del último movimiento de cada uno y las filas de su último cambio (plantilla de cambio).
+		Map<Id, Movimiento_Poliza__c> ultimoMov = new Map<Id, Movimiento_Poliza__c>();
+		Map<Id, Movimiento_Poliza__c> ultimoCambio = new Map<Id, Movimiento_Poliza__c>();
+		ultimosMovimientos(new Map<Id, InsurancePolicyParticipant>(ps).keySet(), ultimoMov, ultimoCambio);
+		Map<String, String> planes = planesDe(pol.SourceQuoteId);
+		// Nombre de pila para el saludo: el del contacto del asegurado o, si no tiene, el de su nombre completo.
+		Set<Id> propios = new Set<Id>();
+		for (InsurancePolicyParticipant p : ps) {
+			if (p.PrimaryParticipantContactId != null) { propios.add(p.PrimaryParticipantContactId); }
+			Map<String, Object> cu = p.PrimaryParticipantAccountId == null ? null : cuentasM.get(p.PrimaryParticipantAccountId);
+			if (cu != null && cu.get('personContactId') != null) { propios.add((Id) cu.get('personContactId')); }
+		}
+		Map<Id, String> pilas = nombresDePila(propios);
 
 		List<String> errores = new List<String>();
 		List<Messaging.SingleEmailMessage> mensajes = new List<Messaging.SingleEmailMessage>();
@@ -265,11 +278,23 @@ public inherited sharing class ParticipantesPolizaController {
 				errores.add(p.ParticipantName + ': no se pudo armar el correo (' + e.getMessage() + ').');
 				continue;
 			}
+			Id propio = p.PrimaryParticipantContactId != null ? p.PrimaryParticipantContactId : (c == null ? null : (Id) c.get('personContactId'));
+			String pila = propio != null && pilas.containsKey(propio) ? pilas.get(propio) : RenovacionGmmContributoria.primerNombre(p.ParticipantName);
+			Movimiento_Poliza__c ult = ultimoMov.get(p.Id);
+			List<Map<String, String>> cambios = filasCambio(ultimoCambio.get(p.Id));
 			llenarMarcadores(m, new Map<String, String>{
-				'NOMBRE_ASEGURADO' => p.ParticipantName, 'POLIZA' => pol.Name, 'CERTIFICADO' => CensoColectivoController.certificadoLimpio(p.ParticipantCode),
+				'NOMBRE_ASEGURADO' => p.ParticipantName, 'NOMBRE' => pila, 'POLIZA' => pol.Name,
+				'CERTIFICADO' => CensoColectivoController.certificadoLimpio(p.ParticipantCode),
 				'ASEGURADORA' => aseguradora, 'VIGENCIA' => vigencia, 'CORREO_SERVICIO' => 'info@avanzaseguro.com',
+				'CONTRATANTE' => pol.NameInsured == null ? '' : pol.NameInsured.Name,
+				'PLAN' => String.isBlank(p.Categoria__c) ? null : planes.get(p.Categoria__c.trim().toUpperCase()),
+				'NUMERO_MOVIMIENTO' => ult == null || ult.Solicitud__c == null ? '' : ult.Solicitud__c.replace('SOL-', ''),
+				'FECHA_MOVIMIENTO' => ult == null ? '' : PlantillaCorreo.fecha(ult.Fecha_Movimiento__c),
+				// El envío cierra el movimiento: si aún no tiene fecha de cierre, es hoy.
+				'FECHA_CIERRE' => PlantillaCorreo.fecha(ult != null && ult.Fecha_Cierre__c != null ? ult.Fecha_Cierre__c.date() : Date.today()),
+				'TOTAL_CAMBIOS' => String.valueOf(cambios.size()),
 				'DETALLE_CAMBIO' => String.isNotBlank(detalles.get(p.Id)) ? detalles.get(p.Id) : 'Los datos que solicitaste.'
-			});
+			}, new Map<String, List<Map<String, String>>>{ 'CAMBIO' => cambios });
 			m.setToAddresses(new List<String>{ correo });
 			if (!cc.isEmpty()) { m.setCcAddresses(cc); }
 			if (!owe.isEmpty()) { m.setOrgWideEmailAddressId(owe[0].Id); }
@@ -355,31 +380,74 @@ public inherited sharing class ParticipantesPolizaController {
 		return r;
 	}
 
-	// Reemplaza los marcadores {{NOMBRE}} de la plantilla. Los enlaces {{LINK_...}} sin valor quedan como «#» y cualquier
-	// otro marcador sin valor se quita.
+	// Reemplaza los marcadores {{NOMBRE}} de la plantilla y repite sus filas (ver PlantillaCorreo). Los enlaces {{LINK_...}}
+	// sin valor quedan como «#» y cualquier otro marcador sin valor se quita.
 	@TestVisible
 	private static void llenarMarcadores(Messaging.SingleEmailMessage m, Map<String, String> valores) {
-		m.setSubject(llenar(m.getSubject(), valores, false));
-		if (m.getHtmlBody() != null) { m.setHtmlBody(llenar(m.getHtmlBody(), valores, true)); }
-		if (m.getPlainTextBody() != null) { m.setPlainTextBody(llenar(m.getPlainTextBody(), valores, false)); }
+		llenarMarcadores(m, valores, null);
+	}
+
+	private static void llenarMarcadores(Messaging.SingleEmailMessage m, Map<String, String> valores, Map<String, List<Map<String, String>>> filas) {
+		m.setSubject(PlantillaCorreo.llenar(m.getSubject(), valores, filas, false));
+		if (m.getHtmlBody() != null) { m.setHtmlBody(PlantillaCorreo.llenar(m.getHtmlBody(), valores, filas, true)); }
+		if (m.getPlainTextBody() != null) { m.setPlainTextBody(PlantillaCorreo.llenar(m.getPlainTextBody(), valores, filas, false)); }
 	}
 
 	@TestVisible
 	private static String llenar(String texto, Map<String, String> valores, Boolean html) {
-		if (String.isBlank(texto) || !texto.contains('{{')) { return texto; }
-		String r = texto;
-		for (String k : valores.keySet()) {
-			String v = valores.get(k) == null ? '' : valores.get(k);
-			// En HTML se escapa y cada renglón (p. ej. del detalle del cambio) va en su línea.
-			if (html) { v = v.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;').replace('\n', '<br>'); }
-			r = r.replace('{{' + k + '}}', v);
+		return PlantillaCorreo.llenar(texto, valores, null, html);
+	}
+
+	// Último movimiento de cada asegurado (para el número de movimiento y las fechas del correo) y su último cambio (para
+	// las filas de lo que cambió).
+	@TestVisible
+	private static void ultimosMovimientos(Set<Id> participanteIds, Map<Id, Movimiento_Poliza__c> ultimo, Map<Id, Movimiento_Poliza__c> cambio) {
+		if (participanteIds.isEmpty()) { return; }
+		for (Movimiento_Poliza__c m : [
+			SELECT Participante__c, Tipo__c, Detalle__c, Solicitud__c, Fecha_Movimiento__c, Fecha_Cierre__c FROM Movimiento_Poliza__c
+			WHERE Participante__c IN :participanteIds ORDER BY CreatedDate DESC, Id DESC LIMIT 5000
+		]) {
+			if (!ultimo.containsKey(m.Participante__c)) { ultimo.put(m.Participante__c, m); }
+			if (m.Tipo__c == 'Cambio' && !cambio.containsKey(m.Participante__c)) { cambio.put(m.Participante__c, m); }
 		}
-		r = r.replaceAll('\\{\\{LINK_[A-Z0-9_]+\\}\\}', '#');
-		return r.replaceAll('\\{\\{[A-Z0-9_]+\\}\\}', '');
+	}
+
+	// Filas de la plantilla de cambio: un dato por renglón del detalle, con su fecha.
+	@TestVisible
+	private static List<Map<String, String>> filasCambio(Movimiento_Poliza__c m) {
+		List<Map<String, String>> r = new List<Map<String, String>>();
+		if (m == null || String.isBlank(m.Detalle__c)) { return r; }
+		for (String l : m.Detalle__c.split('\n')) {
+			if (String.isBlank(l)) { continue; }
+			Map<String, String> f = PlantillaCorreo.filaCambio(l);
+			f.put('FECHA_CAMBIO', PlantillaCorreo.fecha(m.Fecha_Movimiento__c));
+			r.add(f);
+		}
+		return r;
+	}
+
+	// Plan de cada categoría de la cotización de la póliza ({ CATEGORÍA: plan }).
+	private static Map<String, String> planesDe(Id cotizacionId) {
+		Map<String, String> r = new Map<String, String>();
+		if (cotizacionId == null) { return r; }
+		for (Categoria_Colectiva__c c : [SELECT Name, Plan__c FROM Categoria_Colectiva__c WHERE Cotizacion__c = :cotizacionId LIMIT 200]) {
+			if (String.isNotBlank(c.Name) && String.isNotBlank(c.Plan__c)) { r.put(c.Name.trim().toUpperCase(), c.Plan__c); }
+		}
+		return r;
+	}
+
+	// Nombre de pila de cada contacto, como se lee en el saludo.
+	private static Map<Id, String> nombresDePila(Set<Id> contactoIds) {
+		Map<Id, String> r = new Map<Id, String>();
+		if (contactoIds.isEmpty()) { return r; }
+		for (Contact c : [SELECT Id, FirstName FROM Contact WHERE Id IN :contactoIds AND FirstName != null]) {
+			r.put(c.Id, RenovacionGmmContributoria.nombreVisible(c.FirstName));
+		}
+		return r;
 	}
 
 	// Nombre de la aseguradora: la de la póliza o, si no tiene, la de su producto.
-	private static String aseguradoraDe(Id policyId) {
+	public static String aseguradoraDe(Id policyId) {
 		try {
 			SObject p = Database.query('SELECT Aseguradora__r.Name, Product.Aseguradora__r.Name FROM InsurancePolicy WHERE Id = :policyId LIMIT 1');
 			SObject a = p.getSObject('Aseguradora__r');

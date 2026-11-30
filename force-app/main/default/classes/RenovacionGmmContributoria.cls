@@ -315,7 +315,7 @@ public with sharing class RenovacionGmmContributoria {
 	// («JUAN CARLOS MEDINA HERRERA» -> «Juan Carlos»). Si no se reconoce ninguno, como el censo trae «PATERNO MATERNO
 	// NOMBRES», lo que sigue de los dos apellidos; con dos palabras o menos, el nombre completo.
 	@TestVisible
-	private static String primerNombre(String completo) {
+	public static String primerNombre(String completo) {
 		List<String> t = CensoColectivoController.llave(completo).toUpperCase().split(' ');
 		if (t.isEmpty() || String.isBlank(t[0])) { return ''; }
 		Integer desde = t.size();
@@ -345,7 +345,7 @@ public with sharing class RenovacionGmmContributoria {
 
 	// «VICTOR MANUEL DE ANDA REYNA» -> «Victor Manuel de Anda Reyna».
 	@TestVisible
-	private static String nombreVisible(String nombre) {
+	public static String nombreVisible(String nombre) {
 		if (String.isBlank(nombre)) { return ''; }
 		Set<String> menores = new Set<String>{ 'de', 'del', 'la', 'las', 'los', 'y', 'e' };
 		List<String> r = new List<String>();
