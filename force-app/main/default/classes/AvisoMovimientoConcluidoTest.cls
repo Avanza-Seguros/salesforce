@@ -82,6 +82,32 @@ private class AvisoMovimientoConcluidoTest {
 		System.assert(cambio.contains('EVCA900101AAA') && cambio.contains('00 ') && cambio.contains('1 cambio'), cambio);
 	}
 
+	// Con la plantilla «Movimiento Concluido Cliente»: los datos de la solicitud y una fila por registro.
+	@isTest
+	static void resumenConPlantilla() {
+		if ([SELECT COUNT() FROM EmailTemplate WHERE DeveloperName = :AvisoMovimientoConcluido.PLANTILLA] == 0) {
+			EmailTemplate t = new EmailTemplate(Name = 'Movimiento Concluido Cliente', DeveloperName = AvisoMovimientoConcluido.PLANTILLA,
+				TemplateType = 'custom', FolderId = UserInfo.getUserId(), IsActive = true, Subject = 'Solicitud {{NUMERO_MOVIMIENTO}} - {{POLIZA}}',
+				HtmlValue = '<html><body><p>{{CONTRATANTE}} {{RAMO}} {{TOTAL_MOVIMIENTOS}}</p><table><!-- REPETIR:MOVIMIENTO --><tr><td>{{NOMBRE_REGISTRO}}</td>'
+					+ '<td>{{CLAVE}}</td><td>{{ESTADO}}</td><td>{{DETALLE}}</td></tr><!-- FIN:MOVIMIENTO --></table><!-- SI:PRIMA -->{{PRIMA}}<!-- FIN:PRIMA --></body></html>');
+			System.runAs(new User(Id = UserInfo.getUserId())) { insert t; }
+		}
+		InsurancePolicy p = poliza();
+		Id baja = [SELECT Id FROM Movimiento_Poliza__c WHERE Poliza__c = :p.Id AND Tipo__c = 'Baja'].Id;
+		MovimientosColectivoController.cambiarSeguimiento(p.Id, 'SOL-0001', baja, 'Rechazado', 'No procede');
+		Test.startTest();
+		List<String> r = AvisoMovimientoConcluido.dePlantilla(p, 'SOL-0001', AvisoRenovacionPoliza.filaPrueba('cliente@prueba.test'));
+		List<String> cambio = AvisoMovimientoConcluido.dePlantilla(p, 'SOL-0002', '');
+		Test.stopTest();
+		System.assert(r[0].contains('0001') && r[0].contains('GMG-CONCLUIDO'), r[0]);
+		for (String t : new List<String>{ 'Cliente Concluido', 'Gastos Médicos Mayores', 'Ana Prueba', 'POR ASIGNAR', '✕ Rechazado: No procede',
+				'-$1,506.63', 'CORREO DE PRUEBA' }) {
+			System.assert(r[1].contains(t), t + ' en ' + r[1]);
+		}
+		System.assert(!r[1].contains('{{') && !r[1].contains('REPETIR:'), 'Sin marcadores ni bloques');
+		System.assert(cambio[1].contains('EVCA900101AAA'), cambio[1]);
+	}
+
 	@isTest
 	static void aQuienSeEnvia() {
 		InsurancePolicy p = poliza();

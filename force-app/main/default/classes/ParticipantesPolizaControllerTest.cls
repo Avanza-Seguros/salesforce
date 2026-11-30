@@ -269,6 +269,30 @@ private class ParticipantesPolizaControllerTest {
 		Assert.isTrue(ParticipantesPolizaController.detallesDeCambio(new Set<Id>()).isEmpty());
 	}
 
+	// Plantilla de cambio: número del último movimiento y una fila por dato del último cambio.
+	@isTest
+	static void testFilasDelCambio() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-PART-1' LIMIT 1];
+		InsurancePolicyParticipant p = [SELECT Id FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :pol.Id LIMIT 1];
+		Movimiento_Poliza__c cambio = new Movimiento_Poliza__c(Poliza__c = pol.Id, Participante__c = p.Id, Tipo__c = 'Cambio', Solicitud__c = 'SOL-0007',
+			Fecha_Movimiento__c = Date.newInstance(2026, 11, 30), Detalle__c = 'Nombre: ANA → ANA MARÍA\n\nCorreo:  → ana@prueba.test');
+		insert cambio;
+		Test.startTest();
+		Map<Id, Movimiento_Poliza__c> ultimo = new Map<Id, Movimiento_Poliza__c>();
+		Map<Id, Movimiento_Poliza__c> ultimoCambio = new Map<Id, Movimiento_Poliza__c>();
+		ParticipantesPolizaController.ultimosMovimientos(new Set<Id>{ p.Id }, ultimo, ultimoCambio);
+		List<Map<String, String>> filas = ParticipantesPolizaController.filasCambio(ultimoCambio.get(p.Id));
+		Test.stopTest();
+		Assert.areEqual('SOL-0007', ultimo.get(p.Id).Solicitud__c);
+		Assert.areEqual(2, filas.size(), 'Un renglón por dato, sin los vacíos');
+		Assert.areEqual('Nombre', filas[0].get('DATO'));
+		Assert.areEqual('ANA', filas[0].get('ANTES'));
+		Assert.areEqual('ANA MARÍA', filas[0].get('AHORA'));
+		Assert.areEqual('', filas[1].get('ANTES'));
+		Assert.areEqual('30/11/2026', filas[1].get('FECHA_CAMBIO'));
+		Assert.isTrue(ParticipantesPolizaController.filasCambio(null).isEmpty());
+	}
+
 	/**
 	 * @creation date: 01/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra

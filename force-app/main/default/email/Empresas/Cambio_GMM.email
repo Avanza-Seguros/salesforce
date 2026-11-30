@@ -1,77 +1,118 @@
-<!DOCTYPE html>
-<html lang="es">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Actualización de tus datos</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NOMBRE}}, confirmación de cambio de datos en tu Seguro de Gastos Médicos Mayores</title>
+<style type="text/css">
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } }
+</style>
 </head>
-<body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;">
-<tr><td align="center" style="padding:20px 10px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;border:1px solid #D5DEEE;">
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:'Gilroy', Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Actualizamos los datos de tu póliza. Aquí tienes el detalle de lo que cambió.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
 
-  <!-- Encabezado -->
-  <tr><td style="background:#1F4E9C;color:#ffffff;padding:30px 30px 25px 30px;text-align:center;">
-    <div style="font-size:26px;font-weight:bold;">Actualización de datos</div>
-    <div style="font-size:16px;margin-top:6px;">De tu Seguro de Gastos Médicos Mayores</div>
-  </td></tr>
-
-  <!-- Saludo -->
-  <tr><td style="padding:25px 30px 10px 30px;font-size:15px;line-height:22px;">
-    Hola <strong>{{NOMBRE_ASEGURADO}}</strong>,<br><br>
-    Te informamos que se actualizaron tus datos en la póliza colectiva de Seguro de Gastos Médicos Mayores.
-    Tu cobertura continúa sin interrupción.
-  </td></tr>
-
-  <!-- Lo que se actualizó y documentos -->
-  <tr><td style="padding:10px 30px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3FB;border-left:4px solid #1F4E9C;">
-      <tr><td style="padding:15px 18px;font-size:14px;line-height:21px;">
-        <strong style="color:#1F4E9C;">Lo que se actualizó:</strong><br>
-        {{DETALLE_CAMBIO}}<br><br>
-        <strong style="color:#1F4E9C;">En este correo encontrarás:</strong><br>
-        Tu certificado actualizado (y tu credencial, si cambió) del seguro de Gastos Médicos Mayores con <strong>{{ASEGURADORA}}</strong>.<br><br>
-        <span style="color:#1F4E9C;">Póliza:</span> {{POLIZA}} &nbsp;|&nbsp;
-        <span style="color:#1F4E9C;">Certificado:</span> {{CERTIFICADO}}<br>
-        <span style="color:#1F4E9C;">Vigencia:</span> {{VIGENCIA}}
-      </td></tr>
-    </table>
-  </td></tr>
-
-  <!-- Revisa tus datos -->
-  <tr><td style="padding:20px 30px 5px 30px;font-size:15px;line-height:22px;">
-    <div style="font-size:17px;font-weight:bold;color:#1F4E9C;margin-bottom:6px;">Revisa tus datos</div>
-    Te pedimos revisar que la información de los documentos adjuntos sea correcta. Desde ahora, usa estos documentos
-    en lugar de los anteriores para cualquier trámite con la aseguradora.
-  </td></tr>
-  <tr><td style="padding:10px 30px 20px 30px;">
-    <a href="mailto:{{CORREO_SERVICIO}}" style="display:inline-block;background:#1F4E9C;color:#ffffff;text-decoration:none;padding:10px 22px;font-size:14px;font-weight:bold;">Reportar un error</a>
-  </td></tr>
-
-  <!-- Dudas -->
-  <tr><td style="padding:15px 30px 20px 30px;border-top:1px solid #D5DEEE;font-size:15px;line-height:22px;">
-    <div style="font-size:17px;font-weight:bold;color:#1F4E9C;margin-bottom:6px;">¿Tienes dudas?</div>
-    Si tienes alguna pregunta sobre este cambio o sobre tu póliza de gastos médicos mayores, escríbenos a
-    <a href="mailto:{{CORREO_SERVICIO}}" style="color:#1F4E9C;font-weight:bold;">{{CORREO_SERVICIO}}</a>.
-  </td></tr>
-
-  <!-- Otros seguros -->
-  <tr><td style="background:#EEF3FB;padding:20px 30px;font-size:14px;line-height:21px;text-align:center;">
-    En <strong>Avanza Seguro Consultores</strong> contamos con una amplia gama de seguros para cubrir tus necesidades:<br>
-    <span style="color:#1F4E9C;font-weight:bold;">Educación · Retiro · Vida · Auto · Mascotas · Responsabilidad Civil</span><br><br>
-    Contáctanos si deseas una asesoría gratuita.
-  </td></tr>
-
-  <!-- Pie -->
-  <tr><td style="background:#1F4E9C;color:#ffffff;padding:18px 30px;text-align:center;font-size:14px;font-weight:bold;">
-    Avanza Seguro Consultores | Contigo siempre
-  </td></tr>
-  <tr><td style="padding:15px 30px;font-size:10px;line-height:14px;color:#777777;">
-    Este correo electrónico y sus archivos anexos podrían contener información confidencial y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje y elimínalo.
-  </td></tr>
-
-</table>
+<tr><td background="{{IMG_HERO_FONDO_CAMBIO}}" bgcolor="#005AB4" valign="top" style="background:#005AB4 url('{{IMG_HERO_FONDO_CAMBIO}}') center top / cover no-repeat;padding:0;height:340px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="padding:40px 20px 0 20px;text-align:center;">
+    <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="210" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto 36px auto;border:0;width:210px;height:auto;">
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:42px;line-height:1.1;font-weight:800;color:#F2F5FB;">Cambio de datos</div>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;color:#F2F5FB;padding:14px 0 0 0;">de tu Seguro de <strong style="color:#21CCFF;">Gastos Médicos Mayores</strong></div>
+    <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:18px;color:#D6F5FF;padding:12px 0 60px 0;">Que nada te detenga</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE}}:</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td valign="bottom" style="padding-right:12px;">
+      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Te informamos que se realizó la <strong style='color:#6C6C6B;'>actualización de datos en tu póliza colectiva</strong> de Seguro de Gastos Médicos Mayores, conforme a la solicitud recibida.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+        <td align="center" style="background:#EEEEEE;border-radius:14px;padding:14px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;text-align:center;" bgcolor="#EEEEEE">¡Hola! Soy la <strong style="color:#005AB4;">Doctora Dalia</strong> y te muestro<br>los cambios que se hicieron en tu póliza.</td>
+      </tr></table>
+    </td>
+    <td valign="bottom" width="96" align="right"><img src="{{IMG_DRA_SALUDANDO}}" width="96" alt="Doctora Dalia" style="display:block;border:0;width:96px;height:auto;"></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:28px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Resumen de tu solicitud</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:1px solid #6C6C6B;border-radius:16px;border-collapse:separate;" bgcolor="#FFFFFF">
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Número de movimiento</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{NUMERO_MOVIMIENTO}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Póliza</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{POLIZA}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Aseguradora</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{ASEGURADORA}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Fecha de cierre</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{FECHA_CIERRE}}</td></tr>
+  </table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#022843;border-radius:16px;margin-top:12px;" bgcolor="#022843"><tr>
+    <td valign="middle" style="padding:18px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2px;text-transform:uppercase;">Cambios realizados</td>
+    <td valign="middle" align="right" style="padding:18px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;font-weight:800;color:#EFBF43;white-space:nowrap;">{{TOTAL_CAMBIOS}}</td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:32px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Detalle de tus cambios</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Datos actualizados</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:1px solid #6C6C6B;border-radius:16px;border-collapse:separate;margin-top:14px;" bgcolor="#FFFFFF">
+    <tr><th width="28%" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;">Dato</th><th width="27%" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;border-left:1px solid #6C6C6B;">Antes</th><th width="27%" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;border-left:1px solid #6C6C6B;">Ahora</th><th style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;border-left:1px solid #6C6C6B;">Fecha</th></tr>
+    <!-- Una fila por dato que cambió -->
+    <!-- REPETIR:CAMBIO -->
+    <tr>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;"><div style="font-size:14px;font-weight:800;color:#005AB4;line-height:1.35;">{{DATO}}</div></td>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;border-left:1px solid #6C6C6B;font-size:13px;line-height:1.4;color:#6C6C6B;">{{ANTES}}</td>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;border-left:1px solid #6C6C6B;font-size:14px;line-height:1.4;font-weight:800;color:#6C6C6B;">{{AHORA}}</td>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;border-left:1px solid #6C6C6B;font-size:13px;color:#6C6C6B;white-space:nowrap;">{{FECHA_CAMBIO}}</td>
+    </tr>
+    <!-- FIN:CAMBIO -->
+  </table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
+    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Qué significa este cambio?</div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ESCUDO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Tu cobertura continúa</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Tu protección sigue vigente en las mismas condiciones.</div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_LUPA}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Revisa tu información</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Verifica que los datos sean correctos. Si detectas alguna diferencia, avísanos para corregirla <span style='white-space:nowrap;'>a la brevedad.</span></div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Conserva tu documento</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Te recomendamos guardar el documento adjunto a este correo para cualquier aclaración futura.</div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PORTAPAPELES}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por confiar en nosotros!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Es un gusto acompañarte a ti y a tu familia. Cuando pase algo, <span style="white-space:nowrap;">aquí estaremos.</span></div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información confidencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style="white-space:nowrap;">y elimínalo.</span></div>
 </td></tr>
 </table>
+</td></tr></table>
 </body>
 </html>
