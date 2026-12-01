@@ -92,6 +92,19 @@ describe("c-policy-installments", () => {
 		const grid = element.shadowRoot.querySelector("lightning-tree-grid");
 		expect(grid.data.map((row) => row.yearNumber)).toEqual([1, 10]);
 		expect(grid.expandedRows).toEqual(["anio-10"]);
+		// La fila del año no es una cuota: su texto va en una columna de texto, no en un enlace.
+		expect(grid.columns[0]).toMatchObject({
+			fieldName: "sequenceLabel",
+			type: "text"
+		});
+		expect(grid.data[0].sequenceLabel).toMatch(
+			/^Año 1 · 03\/05\/2017 – 03\/05\/2018/
+		);
+		expect(grid.columns[1]).toMatchObject({
+			label: "Recibo",
+			fieldName: "installmentUrl",
+			type: "url"
+		});
 		const combobox = element.shadowRoot.querySelector("lightning-combobox");
 		expect(combobox).not.toBeNull();
 		expect(combobox.options.map((o) => o.value)).toEqual(["todos", "1", "10"]);
@@ -153,6 +166,7 @@ describe("c-policy-installments", () => {
 
 		const grid = element.shadowRoot.querySelector("lightning-tree-grid");
 		expect(grid.data.map((row) => row.Id)).toEqual(["n1"]);
+		expect(grid.columns[0]).toMatchObject({ label: "Cuota", type: "url" });
 		expect(element.shadowRoot.querySelector("lightning-combobox")).toBeNull();
 		expect(element.shadowRoot.textContent).not.toContain("paga primas");
 	});

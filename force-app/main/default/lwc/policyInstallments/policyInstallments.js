@@ -112,6 +112,21 @@ const FLEET_COLUMNS = [
 	...COLUMNS.slice(2)
 ];
 
+// En una póliza de largo plazo el primer nivel es el año de póliza, que no es una cuota: la primera
+// columna es texto (el año con su resumen, o la cuota) y el enlace a la cuota va en el número de recibo.
+const YEAR_COLUMNS = [
+	{
+		label: "Año / cuota",
+		fieldName: "sequenceLabel",
+		type: "text",
+		initialWidth: 300,
+		wrapText: true,
+		cellAttributes: { class: { fieldName: "statusClass" } }
+	},
+	FLEET_COLUMNS[2],
+	...COLUMNS.slice(2)
+];
+
 const ALL_YEARS = "todos";
 
 /** Hoy en la zona horaria del usuario, como "AAAA-MM-DD". */
@@ -253,7 +268,10 @@ export default class PolicyInstallments extends LightningElement {
 	}
 
 	get columns() {
-		return this.fleet ? FLEET_COLUMNS : COLUMNS;
+		if (this.fleet) {
+			return FLEET_COLUMNS;
+		}
+		return this.byYear ? YEAR_COLUMNS : COLUMNS;
 	}
 
 	/** Filas que tienen algo colgando (recibos reemplazados, los recibos de un inciso o las cuotas de un año). */
