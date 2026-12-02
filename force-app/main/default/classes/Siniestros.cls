@@ -37,8 +37,15 @@ public with sharing class Siniestros {
 	 */
 	public static void antesDeGuardar(List<Claim> nuevos, Map<Id, Claim> anteriores) {
 		Set<Id> polizas = new Set<Id>();
+		Schema.RecordTypeInfo personas = Schema.SObjectType.Claim.getRecordTypeInfosByDeveloperName().get('Personas');
 		for (Claim c : nuevos) {
 			Claim ant = anteriores == null ? null : anteriores.get(c.Id);
+			// Personas: no hay lugar del siniestro; sin calle ni ciudad, se quita el país que pone la dirección por omisión
+			// (si no, la ficha muestra un mapa).
+			if (ant == null && personas != null && c.RecordTypeId == personas.getRecordTypeId()
+				&& String.isBlank(c.IncidentSiteStreet) && String.isBlank(c.IncidentSiteCity)) {
+				c.IncidentSiteCountryCode = null;
+			}
 			if (c.PolicyNumberId != null && (ant == null || ant.PolicyNumberId != c.PolicyNumberId)) { polizas.add(c.PolicyNumberId); }
 			Boolean cerrado = CERRADOS.contains(c.Status);
 			if (cerrado && c.FinalizedDate == null) { c.FinalizedDate = Datetime.now(); }

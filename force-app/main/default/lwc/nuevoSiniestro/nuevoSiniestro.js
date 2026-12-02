@@ -29,6 +29,18 @@ const ESPERA_BUSQUEDA = 350;
 // Archivos que se adjuntan solos al registrar (los más pesados se suben en la pantalla final).
 const MAX_ADJUNTO = 3 * 1024 * 1024;
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const PAGO_VACIO = { activo: false, monto: null, fecha: null, identificador: '', noCubierto: null, deducible: null, coaseguro: null };
+const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const numeroONulo = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
+// Número de póliza comparable (sin guiones, espacios ni mayúsculas).
+const numeroPoliza = (v) => fold(v).replace(/ /g, '');
+// Mismo nombre: comparten al menos dos palabras (o todas, si uno tiene menos de dos).
+const mismoNombre = (a, b) => {
+    const pa = new Set(fold(a).split(' ').filter((p) => p.length > 2));
+    const pb = fold(b).split(' ').filter((p) => p.length > 2);
+    const comunes = pb.filter((p) => pa.has(p)).length;
+    return comunes >= Math.min(2, pa.size, pb.length);
+};
 const leerBase64 = (file) => new Promise((ok, mal) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result).split(',')[1] || '');
@@ -101,6 +113,10 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
     // Datos de la solicitud de pago que se encontraron en los documentos (monto, referencia y documentación).
     inicialSolicitud = null;
     avisoDocumentos = '';
+    // De quién y de qué póliza son los documentos (para avisar si no coinciden con lo elegido).
+    docsLeidos = null;
+    // Pago de la aseguradora si la solicitud ya viene pagada (finiquito).
+    pago = { ...PAGO_VACIO };
     guardando = false;
     textoGuardando = 'Registrando';
     error = '';
@@ -332,14 +348,30 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         this.form = { ...this.form, ...cambios };
         // Un reembolso trae su solicitud de pago, igual que al elegirlo a mano.
         if (cambios.tipo && personas) { this.conSolicitud = cambios.tipo === 'Reembolso' || this.conSolicitud; }
-        // Solicitud de pago: monto (el de las facturas XML o el que encontró la IA), referencia y documentación.
-        const monto = montoFacturas !== null && montoFacturas !== undefined ? montoFacturas : Number(d.montoReclamado) || null;
+        // Solicitud de pago: monto (el de las facturas XML o el que encontró la IA), fecha de recepción, referencia y
+        // documentación.
+        const fin = d.pago && numeroONulo(d.pago.pagado) > 0 ? d.pago : null;
+        const monto = montoFacturas !== null && montoFacturas !== undefined ? montoFacturas
+            : numeroONulo(d.montoReclamado) || (fin ? numeroONulo(fin.montoReclamado) : null);
         const documentos = tiposDocumento || [];
-        if (monto || d.referencia || documentos.length) {
-            this.inicialSolicitud = { monto, referencia: d.referencia ? String(d.referencia).slice(0, 255) : null, documentos };
+        const fechaRecepcion = FECHA_ISO.test(d.fechaRecepcion || '') ? d.fechaRecepcion : null;
+        if (monto || d.referencia || fechaRecepcion || documentos.length) {
+            this.inicialSolicitud = { monto, fechaRecepcion, referencia: d.referencia ? String(d.referencia).slice(0, 255) : null, documentos };
             if (monto) { this.conSolicitud = true; llenos.push('monto reclamado'); }
+            if (fechaRecepcion) { llenos.push('fecha de recepción'); }
             if (documentos.length) { llenos.push('documentación ingresada'); }
         }
+        // Finiquito: la solicitud ya viene pagada, con lo que no pagó la aseguradora.
+        if (fin && !this.pago.activo) {
+            this.conSolicitud = true;
+            this.pago = {
+                activo: true, monto: numeroONulo(fin.pagado), fecha: FECHA_ISO.test(fin.fecha || '') ? fin.fecha : hoyIso(),
+                identificador: fin.folio ? String(fin.folio).slice(0, 255) : (d.referencia ? String(d.referencia).slice(0, 255) : ''),
+                noCubierto: numeroONulo(fin.noCubierto), deducible: numeroONulo(fin.deducible), coaseguro: numeroONulo(fin.coaseguro)
+            };
+            llenos.push('pago de la aseguradora (finiquito)');
+        }
+        this.docsLeidos = { poliza: d.poliza || null, afectado: d.afectado || null, serie: d.serie || null };
         const afectado = await this.buscarAfectado(d);
         if (afectado) { llenos.unshift(personas ? 'asegurado' : (this.familia === 'autos' ? 'vehículo' : 'ubicación')); }
         const noEncontrado = !afectado && !this.elegidoId && d.afectado
@@ -348,6 +380,27 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
             ? `Se llenó desde los documentos: ${llenos.join(', ')}. Revísalo antes de registrar.`
             : 'Los documentos no traen datos nuevos para la captura.') + noEncontrado;
     }
+    // Aviso si los documentos son de otra póliza o de otro asegurado (o vehículo) que el elegido.
+    get avisoNoCoincide() {
+        const d = this.docsLeidos;
+        if (!d || !this.poliza) { return ''; }
+        const avisos = [];
+        const enDocs = numeroPoliza(d.poliza);
+        const elegida = numeroPoliza(this.poliza.numero);
+        if (enDocs && elegida && !enDocs.includes(elegida) && !elegida.includes(enDocs)) {
+            avisos.push(`Los documentos son de la póliza ${d.poliza} y el siniestro se registra en la ${this.poliza.numero}.`);
+        }
+        const o = this.opciones.find((x) => x.id === this.elegidoId);
+        if (o && this.esPersonas && d.afectado && !mismoNombre(d.afectado, o.nombre)) {
+            avisos.push(`Los documentos son de ${d.afectado} y elegiste a ${o.nombre}.`);
+        }
+        if (o && this.familia === 'autos' && d.serie && !fold(`${o.detalle || ''} ${o.nombre || ''}`).includes(fold(d.serie))) {
+            avisos.push(`Los documentos son del vehículo con serie ${d.serie} y elegiste ${o.nombre}.`);
+        }
+        return avisos.length ? `Revisa: ${avisos.join(' ')}` : '';
+    }
+    handlePagoActivo(e) { this.pago = { ...this.pago, activo: e.target.checked, fecha: this.pago.fecha || hoyIso() }; }
+    handlePago(e) { this.pago = { ...this.pago, [e.target.dataset.campo]: e.detail.value }; }
     // Valor de una lista que corresponde al texto de la IA (por valor o etiqueta, sin acentos ni mayúsculas).
     valorDe(opciones, texto) {
         if (!texto) { return null; }
@@ -402,6 +455,16 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
                 solicitud = { ...solicitud, documentos: [...new Set([...(solicitud.documentos || []), ...tipos])] };
             }
         }
+        // Pago de la aseguradora (finiquito): solo con solicitud.
+        let pago = null;
+        if (solicitud && this.pago.activo) {
+            const camposPago = [...this.template.querySelectorAll('.pago lightning-input')];
+            if (!camposPago.reduce((v, c) => c.reportValidity() && v, true)) { return; }
+            pago = {
+                monto: numeroONulo(this.pago.monto), fecha: this.pago.fecha, identificador: this.pago.identificador || null,
+                noCubierto: numeroONulo(this.pago.noCubierto), deducible: numeroONulo(this.pago.deducible), coaseguro: numeroONulo(this.pago.coaseguro)
+            };
+        }
         this.guardando = true;
         this.textoGuardando = 'Registrando';
         try {
@@ -410,7 +473,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
                 ...this.form, coberturaId: this.form.coberturaId || null, policyId: this.poliza.id,
                 participanteId: personas ? this.elegidoId : null, bienId: personas ? null : this.elegidoId,
                 hospital: personas ? this.form.hospital : null, fechaAtencion: personas ? this.form.fechaAtencion : null,
-                lugar: personas ? null : this.form.lugar, solicitud
+                lugar: personas ? null : this.form.lugar, solicitud, pago
             }) });
             await this.adjuntar(r, archivos);
             this.creado = r;
@@ -485,6 +548,8 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         this.conSolicitud = false;
         this.inicialSolicitud = null;
         this.avisoDocumentos = '';
+        this.docsLeidos = null;
+        this.pago = { ...PAGO_VACIO };
         this.adjuntados = 0;
         this.porSubir = [];
         this.correoEditado = false;

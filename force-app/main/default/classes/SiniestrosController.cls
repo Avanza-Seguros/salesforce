@@ -53,6 +53,8 @@ public with sharing class SiniestrosController {
 		public String correo;
 		public Id coberturaId;
 		public DatosSolicitud solicitud;
+		// Si la aseguradora ya pagó la solicitud (finiquito): el pago y lo que no pagó.
+		public DatosPago pago;
 	}
 
 	/** Solicitud de pago (folio de reembolso). */
@@ -78,7 +80,16 @@ public with sharing class SiniestrosController {
 		public Decimal monto;
 		public String fecha;
 		public String identificador;
+		// Lo que la aseguradora no pagó, como en su finiquito (opcionales).
+		public Decimal noCubierto;
+		public Decimal deducible;
+		public Decimal coaseguro;
 	}
+
+	// Lo que no pagó la aseguradora: motivo del ajuste del pago (ClaimCovPaymentAdjustment) y su motivo en la línea de
+	// la solicitud (PaymentRequestLine.AdjustmentReason; el monto no cubierto no tiene motivo ahí).
+	private static final List<String> CONCEPTOS_AJUSTE = new List<String>{ 'Monto no cubierto', 'Deducible', 'Coaseguro' };
+	private static final Map<String, String> MOTIVO_LINEA = new Map<String, String>{ 'Deducible' => 'Deducible', 'Coaseguro' => 'Seguro conjunto' };
 
 	// Bien de la póliza (vehículo o ubicación) como se muestra al elegirlo; se ordena como en sus pestañas: los vigentes
 	// primero y por número de inciso.
@@ -359,6 +370,8 @@ public with sharing class SiniestrosController {
 				ClaimParticipantId = principal == null ? null : principal.Id, InsurancePolicyParticipantId = a == null ? null : a.Id,
 				InsurancePolicyAssetId = personas ? null : d.bienId, InsurancePolicyCoverageId = d.coberturaId);
 			Id solicitudId = d.solicitud == null ? null : nuevaSolicitud(c.Id, d.policyId, a == null ? null : a.Id, d.solicitud);
+			// Si ya viene pagada (finiquito), su pago.
+			if (solicitudId != null && d.pago != null && d.pago.monto != null && d.pago.monto > 0) { pagar(c.Id, solicitudId, d.pago); }
 			totales(new Set<Id>{ c.Id });
 			return new Map<String, Object>{ 'claimId' => c.Id, 'folio' => [SELECT Name FROM Claim WHERE Id = :c.Id].Name, 'solicitudId' => solicitudId };
 		} catch (Exception e) {
@@ -495,9 +508,10 @@ public with sharing class SiniestrosController {
 	/**
 	 * @creation date: 26/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Pago de la aseguradora a una solicitud: pago agrupado (ClaimPaymentSummary) y pago por cobertura
-	 *               (ClaimCoveragePaymentDetail, ligado a la línea de la solicitud). La solicitud queda Pagada y el
-	 *               siniestro actualiza su total pagado.
+	 * @description: Pago de la aseguradora a una solicitud: pago agrupado (ClaimPaymentSummary), pago por cobertura
+	 *               (ClaimCoveragePaymentDetail, ligado a la línea de la solicitud) y lo que no pagó, si se captura
+	 *               (ajustes: monto no cubierto, deducible y coaseguro). La solicitud queda Pagada y el siniestro
+	 *               actualiza su total pagado.
 	 * @param claimId: siniestro.
 	 * @param datosJson: DatosPago en JSON.
 	 * @return pagoId.
@@ -511,39 +525,63 @@ public with sharing class SiniestrosController {
 			throw CensoColectivoController.error('Los datos del pago no tienen un formato válido.');
 		}
 		if (d.monto == null || d.monto <= 0) { throw CensoColectivoController.error('Indica el monto que pagó la aseguradora.'); }
-		List<PaymentRequest> rs = [
-			SELECT Id, Name, ClaimId, TotalRequestedAmount, (SELECT Id, RequestedAmount FROM PaymentRequestLines ORDER BY CreatedDate LIMIT 1)
-			FROM PaymentRequest WHERE Id = :d.solicitudId LIMIT 1
-		];
+		List<PaymentRequest> rs = [SELECT Id, ClaimId FROM PaymentRequest WHERE Id = :d.solicitudId LIMIT 1];
 		if (rs.isEmpty() || rs[0].ClaimId != claimId) { throw CensoColectivoController.error('Elige una solicitud de este siniestro.'); }
-		PaymentRequest r = rs[0];
-		List<ClaimCoverage> coberturas = [SELECT Id, ClaimParticipantId FROM ClaimCoverage WHERE ClaimId = :claimId ORDER BY CreatedDate LIMIT 1];
 		Savepoint sp = Database.setSavepoint();
 		try {
-			ClaimCoverage cob = coberturas.isEmpty() ? null : coberturas[0];
-			if (cob == null) {
-				cob = new ClaimCoverage(ClaimId = claimId, Name = 'Siniestro', InternalReserveMode = 'ReserveInapplicable', Status = 'Abierto');
-				insert cob;
-			}
-			Date fecha = String.isBlank(d.fecha) ? Date.today() : Date.valueOf(d.fecha);
-			ClaimPaymentSummary resumen = new ClaimPaymentSummary(ClaimId = claimId, Name = (r.Name + ' · Pago').left(80), PaymentAmount = d.monto,
-				PaymentDate = fecha, PaymentIdentifier = texto(d.identificador, 255), PaymentStatus = 'Pagado');
-			insert resumen;
-			Id linea = r.PaymentRequestLines.isEmpty() ? null : r.PaymentRequestLines[0].Id;
-			insert new ClaimCoveragePaymentDetail(ClaimCoverageId = cob.Id, Name = r.Name.left(80), ClaimedAmount = r.TotalRequestedAmount,
-				AdjustedAmount = d.monto, Status = 'Pagado', Type = 'Loss', ClaimPaymentSummaryId = resumen.Id, PaymentRequestLineId = linea,
-				ClaimParticipantRecipientId = cob.ClaimParticipantId, ScheduledPaymentDate = fecha);
-			update new PaymentRequest(Id = r.Id, Status = 'Pagado');
-			if (linea != null) {
-				Boolean completo = r.TotalRequestedAmount == null || d.monto >= r.TotalRequestedAmount;
-				update new PaymentRequestLine(Id = linea, Status = completo ? 'Pagado' : 'Pagado parcialmente', ServiceAmount = d.monto);
-			}
+			Id pagoId = pagar(claimId, rs[0].Id, d);
 			totales(new Set<Id>{ claimId });
-			return new Map<String, Object>{ 'pagoId' => resumen.Id };
+			return new Map<String, Object>{ 'pagoId' => pagoId };
 		} catch (Exception e) {
 			Database.rollback(sp);
 			throw CensoColectivoController.error('No se registró el pago: ' + mensaje(e));
 		}
+	}
+
+	// Pago de la aseguradora a una solicitud: pago agrupado, pago por cobertura (ligado a la línea de la solicitud) y lo
+	// que no pagó como ajustes de ese pago. La línea queda con lo pagado y lo ajustado (Pagado si con el pago y los ajustes
+	// se completa lo reclamado; si no, Pagado parcialmente) y la solicitud, Pagada.
+	private static Id pagar(Id claimId, Id solicitudId, DatosPago d) {
+		PaymentRequest r = [
+			SELECT Id, Name, TotalRequestedAmount, (SELECT Id FROM PaymentRequestLines ORDER BY CreatedDate LIMIT 1)
+			FROM PaymentRequest WHERE Id = :solicitudId
+		];
+		List<ClaimCoverage> coberturas = [SELECT Id, ClaimParticipantId FROM ClaimCoverage WHERE ClaimId = :claimId ORDER BY CreatedDate LIMIT 1];
+		ClaimCoverage cob = coberturas.isEmpty() ? null : coberturas[0];
+		if (cob == null) {
+			cob = new ClaimCoverage(ClaimId = claimId, Name = 'Siniestro', InternalReserveMode = 'ReserveInapplicable', Status = 'Abierto');
+			insert cob;
+		}
+		Date fecha = String.isBlank(d.fecha) ? Date.today() : Date.valueOf(d.fecha);
+		ClaimPaymentSummary resumen = new ClaimPaymentSummary(ClaimId = claimId, Name = (r.Name + ' · Pago').left(80), PaymentAmount = d.monto,
+			PaymentDate = fecha, PaymentIdentifier = texto(d.identificador, 255), PaymentStatus = 'Pagado');
+		insert resumen;
+		Id linea = r.PaymentRequestLines.isEmpty() ? null : r.PaymentRequestLines[0].Id;
+		ClaimCoveragePaymentDetail detalle = new ClaimCoveragePaymentDetail(ClaimCoverageId = cob.Id, Name = r.Name.left(80),
+			ClaimedAmount = r.TotalRequestedAmount, AdjustedAmount = d.monto, Status = 'Pagado', Type = 'Loss', ClaimPaymentSummaryId = resumen.Id,
+			PaymentRequestLineId = linea, ClaimParticipantRecipientId = cob.ClaimParticipantId, ScheduledPaymentDate = fecha);
+		insert detalle;
+		// Lo que no pagó: un ajuste por concepto.
+		List<Decimal> montos = new List<Decimal>{ d.noCubierto, d.deducible, d.coaseguro };
+		List<ClaimCovPaymentAdjustment> ajustes = new List<ClaimCovPaymentAdjustment>();
+		Decimal ajustado = 0;
+		List<String> motivos = new List<String>();
+		for (Integer i = 0; i < CONCEPTOS_AJUSTE.size(); i++) {
+			Decimal m = montos[i];
+			if (m == null || m <= 0) { continue; }
+			ajustes.add(new ClaimCovPaymentAdjustment(Name = CONCEPTOS_AJUSTE[i], ClaimCoveragePaymentDetailId = detalle.Id, AdjustedAmount = m,
+				AdjustmentReason = CONCEPTOS_AJUSTE[i], IsActive = true));
+			ajustado += m;
+			if (MOTIVO_LINEA.containsKey(CONCEPTOS_AJUSTE[i])) { motivos.add(MOTIVO_LINEA.get(CONCEPTOS_AJUSTE[i])); }
+		}
+		if (!ajustes.isEmpty()) { insert ajustes; }
+		update new PaymentRequest(Id = r.Id, Status = 'Pagado');
+		if (linea != null) {
+			Boolean completo = r.TotalRequestedAmount == null || d.monto + ajustado >= r.TotalRequestedAmount;
+			update new PaymentRequestLine(Id = linea, Status = completo ? 'Pagado' : 'Pagado parcialmente', ServiceAmount = d.monto,
+				AdjustmentAmount = ajustado > 0 ? ajustado : null, AdjustmentReason = motivos.isEmpty() ? null : String.join(motivos, ';'));
+		}
+		return resumen.Id;
 	}
 
 	// Solicitud de pago con su línea de monto reclamado (el total de la solicitud lo calcula FSC con sus líneas) y su

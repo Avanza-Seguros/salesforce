@@ -20,6 +20,7 @@ export default class DatosSolicitudPago extends LightningElement {
     puedeDocumentos = false;
     tiposCargados = false;
     _inicial = null;
+    _fechaEditada = false;
 
     @wire(tiposDocumento)
     tipos({ data, error }) {
@@ -43,6 +44,8 @@ export default class DatosSolicitudPago extends LightningElement {
         this._inicial = v;
         if (!v) { return; }
         if ((this.monto === null || this.monto === '') && v.monto) { this.monto = v.monto; }
+        // La fecha de recepción del trámite, si no la cambiaron a mano (empieza con la de hoy).
+        if (v.fechaRecepcion && !this._fechaEditada) { this.fechaRecepcion = v.fechaRecepcion; }
         if (!this.referencia && v.referencia) { this.referencia = v.referencia; }
         if (v.documentos && v.documentos.length) { this.documentos = [...new Set([...(this.documentos || []), ...v.documentos])]; }
     }
@@ -50,6 +53,7 @@ export default class DatosSolicitudPago extends LightningElement {
     handleCampo(e) {
         const campo = e.target.dataset.campo;
         this[campo] = e.detail.value;
+        if (campo === 'fechaRecepcion') { this._fechaEditada = true; }
     }
     handleProveedor(e) { this.proveedorId = e.detail.recordId || null; }
 

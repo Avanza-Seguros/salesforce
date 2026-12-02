@@ -34,6 +34,7 @@ private class SiniestrosTest {
 	static InsurancePolicy poliza(Id cuenta, String numero) {
 		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial', PremiumAmount = 1000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = INICIO, ExpirationDate = INICIO.addYears(1));
+		p.put('Moneda__c', 'MXN');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { p.PremiumFrequency = pe.getValue(); break; }
 		}

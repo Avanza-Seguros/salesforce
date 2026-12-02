@@ -62,6 +62,14 @@
     color: #0b5cab;
     font-size: 0.8125rem;
 }
+.aviso-no-coincide {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #fef0cd;
+    color: #8c4b02;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
 .listo {
     display: flex;
     gap: 0.75rem;

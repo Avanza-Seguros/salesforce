@@ -12,8 +12,20 @@
                     <lightning-input type="date" label="Fecha de pago" value={fecha} data-campo="fecha" onchange={handleCampo} required></lightning-input>
                 </div>
                 <div class="slds-col slds-size_1-of-1">
-                    <lightning-input label="Número de transferencia o cheque" value={identificador} data-campo="identificador"
+                    <lightning-input label="Número de transferencia, cheque o folio del finiquito" value={identificador} data-campo="identificador"
                         onchange={handleCampo} max-length="255"></lightning-input>
+                </div>
+                <div class="slds-col slds-size_1-of-3">
+                    <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Monto no cubierto"
+                        value={noCubierto} data-campo="noCubierto" onchange={handleCampo}></lightning-input>
+                </div>
+                <div class="slds-col slds-size_1-of-3">
+                    <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Deducible"
+                        value={deducible} data-campo="deducible" onchange={handleCampo}></lightning-input>
+                </div>
+                <div class="slds-col slds-size_1-of-3">
+                    <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Coaseguro"
+                        value={coaseguro} data-campo="coaseguro" onchange={handleCampo}></lightning-input>
                 </div>
             </div>
         </template>

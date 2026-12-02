@@ -44,6 +44,7 @@
                     <c-documentos-siniestro familia={familia} tipos-siniestro={picklists.tipo} causas={picklists.causa}
                         onleidos={handleLeidos}></c-documentos-siniestro>
                     <template lwc:if={avisoDocumentos}><div class="aviso-docs slds-m-top_x-small">{avisoDocumentos}</div></template>
+                    <template lwc:if={avisoNoCoincide}><div class="aviso-no-coincide slds-m-top_x-small">{avisoNoCoincide}</div></template>
 
                     <!-- 3. Lo afectado: asegurado del censo, vehículo o ubicación de la póliza -->
                     <h3 class="seccion">{tituloAfectado}</h3>
@@ -59,6 +60,7 @@
                         </div>
                     </template>
                     <p class="sub slds-m-top_xx-small">{ayudaAfectado}</p>
+                    <template lwc:if={avisoNoCoincide}><div class="aviso-no-coincide slds-m-top_x-small">{avisoNoCoincide}</div></template>
 
                     <!-- 4. Siniestro -->
                     <h3 class="seccion">Siniestro</h3>
@@ -119,6 +121,40 @@
                         onchange={handleConSolicitud}></lightning-input>
                     <template lwc:if={conSolicitud}>
                         <div class="slds-m-top_x-small"><c-datos-solicitud-pago inicial={inicialSolicitud}></c-datos-solicitud-pago></div>
+                        <!-- Si ya viene pagada (finiquito): el pago y lo que no pagó la aseguradora -->
+                        <div class="pago slds-m-top_small">
+                            <lightning-input type="checkbox" label="La aseguradora ya pagó esta solicitud (finiquito)" checked={pago.activo}
+                                onchange={handlePagoActivo}></lightning-input>
+                            <template lwc:if={pago.activo}>
+                                <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-top_x-small">
+                                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3">
+                                        <lightning-input type="number" formatter="currency" step="0.01" min="0.01" label="Monto pagado (reembolsado)"
+                                            value={pago.monto} data-campo="monto" onchange={handlePago} required></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3">
+                                        <lightning-input type="date" label="Fecha de pago o del finiquito" value={pago.fecha} data-campo="fecha"
+                                            onchange={handlePago} required></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                                        <lightning-input label="Folio del finiquito o del pago" value={pago.identificador} data-campo="identificador"
+                                            onchange={handlePago} max-length="255"></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-3">
+                                        <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Monto no cubierto"
+                                            value={pago.noCubierto} data-campo="noCubierto" onchange={handlePago}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-3">
+                                        <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Deducible"
+                                            value={pago.deducible} data-campo="deducible" onchange={handlePago}></lightning-input>
+                                    </div>
+                                    <div class="slds-col slds-size_1-of-3">
+                                        <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Coaseguro"
+                                            value={pago.coaseguro} data-campo="coaseguro" onchange={handlePago}></lightning-input>
+                                    </div>
+                                </div>
+                                <p class="sub slds-m-top_xx-small">Al registrar, la solicitud queda pagada y, si es un reembolso, se envía al cliente su aviso de reembolso.</p>
+                            </template>
+                        </div>
                     </template>
                 </template>
             </template>

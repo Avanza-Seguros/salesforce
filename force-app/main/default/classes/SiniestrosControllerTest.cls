@@ -145,6 +145,46 @@ private class SiniestrosControllerTest {
 	}
 
 	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Reembolso que llega con su finiquito: se registra ya pagado, con lo que no pagó la aseguradora
+	 *               (monto no cubierto, deducible y coaseguro) como ajustes del pago y en la línea de la solicitud; un
+	 *               siniestro de personas queda sin lugar (sin país).
+	 * @return void
+	 */
+	@isTest
+	static void testFiniquito() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'GMM-REEMB-1'];
+		Id titular = [SELECT Id FROM InsurancePolicyParticipant WHERE ParticipantName = 'TITULAR PRUEBA'].Id;
+		Map<String, Object> d = datos(pol.Id, titular, null, 16315);
+		d.put('pago', new Map<String, Object>{ 'monto' => 3105.88, 'fecha' => '2026-08-28', 'identificador' => 'PB01GMANRX26825072',
+			'noCubierto' => 3864.02, 'deducible' => 9000, 'coaseguro' => 345.10 });
+		Test.startTest();
+		Id claimId = (Id) SiniestrosController.crearSiniestro(JSON.serialize(d)).get('claimId');
+		Test.stopTest();
+		Claim c = [SELECT EstimatedAmount, ActualAmount, IncidentSiteCountryCode FROM Claim WHERE Id = :claimId];
+		System.assertEquals(16315, c.EstimatedAmount);
+		System.assertEquals(3105.88, c.ActualAmount, 'Lo que pagó la aseguradora');
+		System.assertEquals(null, c.IncidentSiteCountryCode, 'Personas: sin lugar del siniestro');
+		PaymentRequest r = [SELECT Status, (SELECT Status, ServiceAmount, AdjustmentAmount, AdjustmentReason FROM PaymentRequestLines)
+			FROM PaymentRequest WHERE ClaimId = :claimId];
+		System.assertEquals('Pagado', r.Status);
+		System.assertEquals('Pagado', r.PaymentRequestLines[0].Status, 'Con el pago y los ajustes se completa lo reclamado');
+		System.assertEquals(3105.88, r.PaymentRequestLines[0].ServiceAmount);
+		System.assertEquals(13209.12, r.PaymentRequestLines[0].AdjustmentAmount);
+		System.assert(r.PaymentRequestLines[0].AdjustmentReason.contains('Deducible'), r.PaymentRequestLines[0].AdjustmentReason);
+		Map<String, Decimal> ajustes = new Map<String, Decimal>();
+		for (ClaimCovPaymentAdjustment a : [SELECT Name, AdjustedAmount FROM ClaimCovPaymentAdjustment
+			WHERE ClaimCoveragePaymentDetail.ClaimCoverage.ClaimId = :claimId]) {
+			ajustes.put(a.Name, a.AdjustedAmount);
+		}
+		System.assertEquals(3864.02, ajustes.get('Monto no cubierto'));
+		System.assertEquals(9000, ajustes.get('Deducible'));
+		System.assertEquals(345.10, ajustes.get('Coaseguro'));
+		System.assertEquals('PB01GMANRX26825072', [SELECT PaymentIdentifier FROM ClaimPaymentSummary WHERE ClaimId = :claimId].PaymentIdentifier);
+	}
+
+	/**
 	 * @creation date: 01/12/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Sin la licencia Document Checklist no se ofrecen tipos de documento; con ella, solo los activos de
