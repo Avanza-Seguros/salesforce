@@ -92,17 +92,17 @@ private class SiniestroDocumentosTest {
 		Id claimId = (Id) r.get('claimId');
 		Id solicitudId = (Id) r.get('solicitudId');
 		String base64 = EncodingUtil.base64Encode(Blob.valueOf('%PDF-1.4 informe'));
-		Id doc = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico.pdf', base64, tipo);
-		Id soloSiniestro = SiniestroDocumentos.adjuntarArchivo(claimId, null, 'Foto.jpg', base64, null);
+		Id doc = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico.pdf', base64, tipo, null);
+		Id soloSiniestro = SiniestroDocumentos.adjuntarArchivo(claimId, null, 'Foto.jpg', base64, null, null);
 		// Un tipo que no se entregó con la solicitud: se adjunta al siniestro, a la solicitud y a un documento nuevo de ese tipo.
-		Id sinItem = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Receta.pdf', base64, otroTipo);
+		Id sinItem = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Receta.pdf', base64, otroTipo, null);
 		// Otro archivo del mismo tipo que el primero: FSC admite un archivo por documento, así que va en otro documento.
-		Id segundo = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico 2.pdf', base64, tipo);
+		Id segundo = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico 2.pdf', base64, tipo, null);
 		List<String> errores = new List<String>();
-		try { SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'vacio.pdf', '', null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
-		try { SiniestroDocumentos.adjuntarArchivo(solicitudId, null, 'x.pdf', base64, null); } catch (Exception e) { errores.add(e.getMessage()); }
+		try { SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'vacio.pdf', '', null, null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		try { SiniestroDocumentos.adjuntarArchivo(solicitudId, null, 'x.pdf', base64, null, null); } catch (Exception e) { errores.add(e.getMessage()); }
 		Map<String, Object> otro = siniestro(new List<Id>());
-		try { SiniestroDocumentos.adjuntarArchivo((Id) otro.get('claimId'), solicitudId, 'x.pdf', base64, null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		try { SiniestroDocumentos.adjuntarArchivo((Id) otro.get('claimId'), solicitudId, 'x.pdf', base64, null, null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
 		Test.stopTest();
 
 		Set<Id> destinos = new Set<Id>();
@@ -126,5 +126,36 @@ private class SiniestroDocumentosTest {
 		System.assertEquals(2, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :sinItem
 			AND LinkedEntityId IN (:claimId, :solicitudId)], 'Siniestro y solicitud');
 		System.assertEquals(3, errores.size(), String.valueOf(errores));
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Una factura guarda su folio fiscal y, si se vuelve a subir, se reconoce en qué siniestro ya está; una
+	 *               carta de autorización queda marcada como tal (si hay licencia para darle tipo).
+	 * @return void
+	 */
+	@isTest
+	static void testFacturaRepetidaYCarta() {
+		String uuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0001';
+		String base64 = EncodingUtil.base64Encode(Blob.valueOf('<cfdi:Comprobante Total="10"/>'));
+		Test.startTest();
+		Map<String, Object> r = siniestro(new List<Id>());
+		Id claimId = (Id) r.get('claimId');
+		System.assert(SiniestroDocumentos.facturasRegistradas(new List<String>{ uuid }).isEmpty(), 'Aún no está');
+		Id doc = SiniestroDocumentos.adjuntarArchivo(claimId, (Id) r.get('solicitudId'), 'Factura.xml', base64, null, uuid);
+		Map<String, List<String>> ya = SiniestroDocumentos.facturasRegistradas(new List<String>{ uuid, 'no es un folio', null });
+		Id cartaTipo = null;
+		if (SiniestrosController.puedeRegistrarDocumentos()) {
+			cartaTipo = (Id) Database.query('SELECT Id FROM DocumentType WHERE DeveloperName = \'Siniestro_Carta_de_autorizacion\'')[0].get('Id');
+		}
+		Id carta = SiniestroDocumentos.adjuntarArchivo(claimId, (Id) r.get('solicitudId'), 'Carta.pdf', base64, cartaTipo, null);
+		Test.stopTest();
+		String folio = [SELECT Name FROM Claim WHERE Id = :claimId].Name;
+		System.assertEquals(new List<String>{ folio }, ya.get(uuid.toUpperCase()), 'Se reconoce dónde ya está');
+		System.assertEquals(1, ya.size());
+		System.assertEquals(uuid.toUpperCase(), [SELECT Factura_UUID__c FROM ContentVersion WHERE ContentDocumentId = :doc].Factura_UUID__c);
+		System.assertEquals(cartaTipo != null, [SELECT Carta_Autorizacion__c FROM ContentVersion WHERE ContentDocumentId = :carta].Carta_Autorizacion__c);
+		System.assertEquals(null, SiniestroDocumentos.normalUuid('123'));
 	}
 }

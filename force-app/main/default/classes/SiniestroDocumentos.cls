@@ -68,15 +68,17 @@ public with sharing class SiniestroDocumentos {
 	 * @return Id del ContentDocument.
 	 */
 	@AuraEnabled(cacheable=false)
-	public static Id adjuntarArchivo(Id claimId, Id solicitudId, String nombre, String base64, Id tipoDocumentoId) {
+	public static Id adjuntarArchivo(Id claimId, Id solicitudId, String nombre, String base64, Id tipoDocumentoId, String uuidFactura) {
 		if (String.isBlank(base64) || String.isBlank(nombre)) { throw CensoColectivoController.error('El archivo está vacío.'); }
 		if ([SELECT COUNT() FROM Claim WHERE Id = :claimId] == 0) { throw CensoColectivoController.error('No tienes acceso al siniestro.'); }
 		if (solicitudId != null && [SELECT COUNT() FROM PaymentRequest WHERE Id = :solicitudId AND ClaimId = :claimId] == 0) {
 			throw CensoColectivoController.error('La solicitud de pago no es de este siniestro.');
 		}
 		String titulo = nombre.contains('.') ? nombre.substringBeforeLast('.') : nombre;
+		// Factura: su folio fiscal, para reconocerla si se vuelve a subir. Carta de autorización: marcada como tal, para
+		// que salga en «Cartas de Autorización» y se adjunte a los avisos al cliente.
 		ContentVersion cv = new ContentVersion(Title = titulo.left(255), PathOnClient = nombre, VersionData = EncodingUtil.base64Decode(base64),
-			FirstPublishLocationId = claimId);
+			FirstPublishLocationId = claimId, Factura_UUID__c = normalUuid(uuidFactura), Carta_Autorizacion__c = esCarta(tipoDocumentoId));
 		insert cv;
 		Id documentoId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :cv.Id].ContentDocumentId;
 		if (solicitudId != null) {
@@ -91,6 +93,65 @@ public with sharing class SiniestroDocumentos {
 			}
 		}
 		return documentoId;
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Facturas que ya se subieron a algún siniestro, por su folio fiscal (en todos los siniestros, aunque
+	 *               el usuario no los vea: una factura no se reclama dos veces).
+	 * @param uuids: folios fiscales.
+	 * @return por folio fiscal (en mayúsculas), los folios de los siniestros donde ya está.
+	 */
+	@AuraEnabled(cacheable=false)
+	public static Map<String, List<String>> facturasRegistradas(List<String> uuids) {
+		Set<String> buscados = new Set<String>();
+		for (String u : uuids == null ? new List<String>() : uuids) {
+			String n = normalUuid(u);
+			if (n != null) { buscados.add(n); }
+		}
+		return buscados.isEmpty() ? new Map<String, List<String>>() : new Consulta().registradas(buscados);
+	}
+
+	// Sin sharing: la factura puede estar en un siniestro que el usuario no ve.
+	private without sharing class Consulta {
+		Map<String, List<String>> registradas(Set<String> uuids) {
+			Map<Id, String> uuidPorDocumento = new Map<Id, String>();
+			for (ContentVersion v : [SELECT ContentDocumentId, Factura_UUID__c FROM ContentVersion WHERE Factura_UUID__c IN :uuids AND IsLatest = true]) {
+				uuidPorDocumento.put(v.ContentDocumentId, v.Factura_UUID__c.toUpperCase());
+			}
+			Map<Id, Set<String>> uuidsPorSiniestro = new Map<Id, Set<String>>();
+			if (!uuidPorDocumento.isEmpty()) {
+				for (ContentDocumentLink l : [SELECT ContentDocumentId, LinkedEntityId FROM ContentDocumentLink WHERE ContentDocumentId IN :uuidPorDocumento.keySet()]) {
+					if (l.LinkedEntityId.getSObjectType() != Claim.SObjectType) { continue; }
+					if (!uuidsPorSiniestro.containsKey(l.LinkedEntityId)) { uuidsPorSiniestro.put(l.LinkedEntityId, new Set<String>()); }
+					uuidsPorSiniestro.get(l.LinkedEntityId).add(uuidPorDocumento.get(l.ContentDocumentId));
+				}
+			}
+			Map<String, List<String>> res = new Map<String, List<String>>();
+			if (uuidsPorSiniestro.isEmpty()) { return res; }
+			for (Claim c : [SELECT Id, Name FROM Claim WHERE Id IN :uuidsPorSiniestro.keySet() ORDER BY Name]) {
+				for (String u : uuidsPorSiniestro.get(c.Id)) {
+					if (!res.containsKey(u)) { res.put(u, new List<String>()); }
+					res.get(u).add(c.Name);
+				}
+			}
+			return res;
+		}
+	}
+
+	// Folio fiscal en mayúsculas (null si no tiene la forma de un UUID).
+	@TestVisible
+	private static String normalUuid(String u) {
+		String n = u == null ? '' : u.trim().toUpperCase();
+		return Pattern.matches('[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}', n) ? n : null;
+	}
+
+	// El tipo de documento es carta de autorización.
+	private static Boolean esCarta(Id tipoDocumentoId) {
+		if (tipoDocumentoId == null || !SiniestrosController.puedeRegistrarDocumentos()) { return false; }
+		List<SObject> t = Database.query('SELECT DeveloperName FROM DocumentType WHERE Id = :tipoDocumentoId');
+		return !t.isEmpty() && t[0].get('DeveloperName') == 'Siniestro_Carta_de_autorizacion';
 	}
 
 	private static ContentDocumentLink vinculo(Id documentoId, Id destino) {

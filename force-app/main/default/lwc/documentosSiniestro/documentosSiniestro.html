@@ -37,6 +37,7 @@
                 <span class="sub">{progreso}</span>
             </div>
         </template>
+        <template lwc:if={avisoRepetidas}><div class="aviso-error slds-m-top_x-small">{avisoRepetidas}</div></template>
         <template lwc:if={error}><div class="aviso-error slds-m-top_x-small">{error}</div></template>
         <template lwc:if={leyendo}><lightning-spinner alternative-text="Leyendo documentos" size="small"></lightning-spinner></template>
     </div>

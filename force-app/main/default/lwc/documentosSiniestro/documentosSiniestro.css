@@ -24,6 +24,10 @@
 .estado.ok {
     color: #2e844a;
 }
+.estado.error {
+    color: #ba0517;
+    font-weight: 600;
+}
 .estado.aviso {
     color: #a96404;
 }

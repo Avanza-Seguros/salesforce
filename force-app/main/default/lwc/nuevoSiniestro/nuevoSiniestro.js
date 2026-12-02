@@ -466,6 +466,24 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         const campos = [...this.template.querySelectorAll('.siniestro lightning-input, .siniestro lightning-combobox, .siniestro lightning-textarea')];
         if (!campos.reduce((v, c) => c.reportValidity() && v, true)) { return; }
         const docs = this.template.querySelector('c-documentos-siniestro');
+        // Una factura no se reclama dos veces: si ya está en un siniestro o viene repetida, no se registra.
+        if (docs) {
+            this.guardando = true;
+            this.textoGuardando = 'Revisando facturas';
+            let repetidas = [];
+            try {
+                repetidas = await docs.revisarFacturas();
+            } catch (e) {
+                this.error = this.mensaje(e);
+                return;
+            } finally {
+                this.guardando = false;
+            }
+            if (repetidas.length) {
+                this.error = `No se registró: ${repetidas.join('; ')}. Quita esas facturas en Documentos.`;
+                return;
+            }
+        }
         const archivos = docs ? docs.archivosParaAdjuntar() : [];
         let solicitud = null;
         if (this.conSolicitud) {
@@ -521,7 +539,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
                 const base64 = await leerBase64(a.file);
                 // eslint-disable-next-line no-await-in-loop
                 await adjuntarArchivo({ claimId: r.claimId, solicitudId: r.solicitudId || null, nombre: a.nombre, base64,
-                    tipoDocumentoId: a.tipoDocumentoId || null });
+                    tipoDocumentoId: a.tipoDocumentoId || null, uuidFactura: a.uuid || null });
                 this.adjuntados++;
             } catch (e) {
                 this.porSubir.push(a.nombre);

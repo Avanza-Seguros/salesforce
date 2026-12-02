@@ -78,6 +78,11 @@
         <field>PaymentRequest.Clabe__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>ContentVersion.Factura_UUID__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Siniestros - Operación</label>
     <objectPermissions>
