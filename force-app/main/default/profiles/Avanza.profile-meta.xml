@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <Profile xmlns="http://soap.sforce.com/2006/04/metadata">
     <applicationVisibilities>
         <application>Avanza_Seguro</application>
@@ -211,7 +211,8 @@
         <visible>false</visible>
     </applicationVisibilities>
     <applicationVisibilities>
-        <application>standard__PreconfiguredLightningServiceConsole</application>
+        <application
+		>standard__PreconfiguredLightningServiceConsole</application>
         <default>false</default>
         <visible>true</visible>
     </applicationVisibilities>
@@ -256,22 +257,6 @@
         <visible>true</visible>
     </applicationVisibilities>
     <classAccesses>
-        <apexClass>ActualizarRegistroDLLBatch</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ActualizarRegistroDLLBatchTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ActualizarRegistroUDIBatch</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ActualizarRegistroUDIBatchTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>BanxicoExchangeRateService</apexClass>
         <enabled>false</enabled>
     </classAccesses>
@@ -284,14 +269,6 @@
         <enabled>false</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>BanxicoFlowSimple</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>BanxicoFlowSimpleTest</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>BanxicoHttpMock</apexClass>
         <enabled>false</enabled>
     </classAccesses>
@@ -301,14 +278,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>BanxicoQueueableTest</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>BanxicoService</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>BanxicoServiceTest</apexClass>
         <enabled>false</enabled>
     </classAccesses>
     <classAccesses>
@@ -424,22 +393,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>ETC_Callout</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_CalloutTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_ControllerBanxico</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_ControllerBanxicoTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>ETC_EmailTest</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -456,10 +409,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>ETC_ModelBanxicoResponse</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>ETC_UtilityEmail</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -469,22 +418,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>ETC_UtilityMetadata</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUDI</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUDITest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUSD</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUSDTest</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -593,10 +526,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>ForgotPasswordControllerTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>GeneradorRegistroUDIDiario</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -712,18 +641,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>PagoPolizaValorMonedaBatch</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PagoPolizaValorMonedaBatchTest</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PagoPolizaValorMonedaScheduler</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>PdfProcessor</apexClass>
         <enabled>false</enabled>
     </classAccesses>
@@ -761,18 +678,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>PolizaServiceTest</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PolizaValorMonedaBatch</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PolizaValorMonedaBatchTest</apexClass>
-        <enabled>false</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PolizaValorMonedaScheduler</apexClass>
         <enabled>false</enabled>
     </classAccesses>
     <classAccesses>
@@ -1472,7 +1377,8 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Comisiones_SMYL__c.Certificado_garantia_de_contratacion__c</field>
+        <field
+		>Comisiones_SMYL__c.Certificado_garantia_de_contratacion__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -1497,7 +1403,8 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Comisiones_SMYL__c.PROTECCION_COMBINACION_DE_EMBARAZO_Y_PAD__c</field>
+        <field
+		>Comisiones_SMYL__c.PROTECCION_COMBINACION_DE_EMBARAZO_Y_PAD__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -1962,7 +1869,8 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Cotizaciones__c.Cuenta_con_Seguritdad_de_Vigilancia_24_7__c</field>
+        <field
+		>Cotizaciones__c.Cuenta_con_Seguritdad_de_Vigilancia_24_7__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -2057,7 +1965,8 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Cotizaciones__c.Materiales_de_Construccion_del_edificio__c</field>
+        <field
+		>Cotizaciones__c.Materiales_de_Construccion_del_edificio__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -2082,7 +1991,8 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Cotizaciones__c.Nombre_fecha_y_parentesco_de_dependiente__c</field>
+        <field
+		>Cotizaciones__c.Nombre_fecha_y_parentesco_de_dependiente__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -2507,7 +2417,8 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Gladiadores__c.DOCUMENTO_FIRMADO_DE_ENTREGA_DE_COMPUTAD__c</field>
+        <field
+		>Gladiadores__c.DOCUMENTO_FIRMADO_DE_ENTREGA_DE_COMPUTAD__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -6417,515 +6328,729 @@
     </fieldPermissions>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>ActualizaEstatusNuevoPagosPoliza</flow>
+        <flow>
+ActualizaEstatusNuevoPagosPoliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Actualizacion_de_info_Poliza</flow>
+        <flow>
+Actualizacion_de_info_Poliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Actualizar_Contacto</flow>
+        <flow>
+Actualizar_Contacto;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Actualizar_Petici_n_con_p_liza_desde_movimiento</flow>
+        <flow>
+Actualizar_Petici_n_con_p_liza_desde_movimiento;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Actualizar_canceladas</flow>
+        <flow>
+Actualizar_canceladas;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Agente</flow>
+        <flow>
+Agente;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Agregar_Agentes</flow>
+        <flow>
+Agregar_Agentes;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Alerta_Lead</flow>
+        <flow>
+Alerta_Lead;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Automatizacion_de_peticiones</flow>
+        <flow>
+Automatizacion_de_peticiones;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Avisos_De_noTificacion</flow>
+        <flow>
+Avisos_De_noTificacion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Beneficiarios</flow>
+        <flow>
+Beneficiarios;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Bienvenidas</flow>
+        <flow>
+Bienvenidas;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Califica_a_Prospecto</flow>
+        <flow>
+Califica_a_Prospecto;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>CambiaEstatusPeticion</flow>
+        <flow>
+CambiaEstatusPeticion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cambio_Automatico_de_Propietario</flow>
+        <flow>
+Cambio_Automatico_de_Propietario;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cambio_de_vigencia</flow>
+        <flow>
+Cambio_de_vigencia;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Campos_peticion_baja</flow>
+        <flow>
+Campos_peticion_baja;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Campos_peticion_cambio</flow>
+        <flow>
+Campos_peticion_cambio;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cancelacion_HDI</flow>
+        <flow>
+Cancelacion_HDI;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Captura_de_Correo</flow>
+        <flow>
+Captura_de_Correo;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cerrada_Ganada_Automatico</flow>
+        <flow>
+Cerrada_Ganada_Automatico;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Certificado_control_de_folios</flow>
+        <flow>
+Certificado_control_de_folios;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cliente_de_peticion</flow>
+        <flow>
+Cliente_de_peticion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Comisiones</flow>
+        <flow>
+Comisiones;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Comisiones_Gastos_medicos</flow>
+        <flow>
+Comisiones_Gastos_medicos;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Contacto_Nombre</flow>
+        <flow>
+Contacto_Nombre;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Contacto_cuenta</flow>
+        <flow>
+Contacto_cuenta;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Contacto_de_oportunidad</flow>
+        <flow>
+Contacto_de_oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Contacto_para_Whatsapp</flow>
+        <flow>
+Contacto_para_Whatsapp;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Contrase_a</flow>
+        <flow>
+Contrase_a;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Copiar_telefono_y_correo_a_campos_para_conversi_n</flow>
+        <flow>
+Copiar_telefono_y_correo_a_campos_para_conversi_n;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cotizacion_PRoceso</flow>
+        <flow>
+Cotizacion_PRoceso;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Crear_Automaticamente</flow>
+        <flow>
+Crear_Automaticamente;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Crear_Cliente</flow>
+        <flow>
+Crear_Cliente;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Crear_tarea_en_sesi_n_mensajer_a</flow>
+        <flow>
+Crear_tarea_en_sesi_n_mensajer_a;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Cumpleanos</flow>
+        <flow>
+Cumpleanos;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>DEADLINE</flow>
+        <flow>
+DEADLINE;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Dias_de_Propuesta</flow>
+        <flow>
+Dias_de_Propuesta;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Duplicacion_de_facturas</flow>
+        <flow>
+Duplicacion_de_facturas;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Duplicado</flow>
+        <flow>
+Duplicado;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Enviar_Archivos_Email_Peticion</flow>
+        <flow>
+Enviar_Archivos_Email_Peticion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Enviar_Movimiento</flow>
+        <flow>
+Enviar_Movimiento;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Envio_Cartas_de_Autorizacion</flow>
+        <flow>
+Envio_Cartas_de_Autorizacion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Envio_Luxoft</flow>
+        <flow>
+Envio_Luxoft;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Estatus_de_la_Poliza</flow>
+        <flow>
+Estatus_de_la_Poliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Estatus_de_peticiones</flow>
+        <flow>
+Estatus_de_peticiones;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>FEcha_aut_peticiones_mantenimiento</flow>
+        <flow>
+FEcha_aut_peticiones_mantenimiento;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>F_Actualiza_Moneda_Diario</flow>
+        <flow>
+F_Llena_RelacionPoliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>F_Actualiza_Moneda_Poliza_Diario</flow>
+        <flow>
+Fechas_control_de_folios;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>F_Actualizar_UDI_Diario</flow>
+        <flow>
+Fechas_movimiento;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>F_Llena_RelacionPoliza</flow>
+        <flow>
+Flujo_Final_Poliza_De_Oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Fechas_control_de_folios</flow>
+        <flow>
+Flujo_HDI_Autos_Pendientes_Pago;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Fechas_movimiento</flow>
+        <flow>
+Flujo_Oportunidades_Avanza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Flujo_Final_Poliza_De_Oportunidad</flow>
+        <flow>
+Flujo_folio_complementario;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Flujo_HDI_Autos_Pendientes_Pago</flow>
+        <flow>
+Folio_Oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Flujo_Oportunidades_Avanza</flow>
+        <flow>
+Gastos_Medicos_Gnp;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Flujo_folio_complementario</flow>
+        <flow>
+Generacion_pago;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Folio_Oportunidad</flow>
+        <flow>
+Generacion_pago_poliza_oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Gastos_Medicos_Gnp</flow>
+        <flow>
+Generar_Pagos;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Generacion_pago</flow>
+        <flow>
+Generar_Pagos_Poliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Generacion_pago_poliza_oportunidad</flow>
+        <flow>
+Generar_contacto_al_cerrar_agente;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Generar_Pagos</flow>
+        <flow>
+Gladiadores;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Generar_Pagos_Poliza</flow>
+        <flow>
+Gnp;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Generar_contacto_al_cerrar_agente</flow>
+        <flow>
+Info_de_Agente_en_Cliente;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Gladiadores</flow>
+        <flow>
+JBSystemFlow_Agente_c;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Gnp</flow>
+        <flow>
+JBSystemFlow_CampaignMember;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Info_de_Agente_en_Cliente</flow>
+        <flow>
+JBSystemFlow_Control_de_Folios_c;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystemFlow_Agente_c</flow>
+        <flow>
+JBSystemFlow_Cotizaciones_c;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystemFlow_CampaignMember</flow>
+        <flow>
+JBSystemFlow_Items_Cases_c;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystemFlow_Control_de_Folios_c</flow>
+        <flow>
+JBSystemFlow_Pago_poliza_c;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystemFlow_Cotizaciones_c</flow>
+        <flow>
+JBSystem_Agente_c_RecordFlow;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystemFlow_Items_Cases_c</flow>
+        <flow>
+JBSystem_CampaignMember_RecordFlow;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystemFlow_Pago_poliza_c</flow>
+        <flow>
+JBSystem_Control_de_Folios_c_RecordFlow;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystem_Agente_c_RecordFlow</flow>
+        <flow>
+JBSystem_Items_Cases_c_RecordFlow;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystem_CampaignMember_RecordFlow</flow>
+        <flow>
+JBSystem_Pago_poliza_c_RecordFlow;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystem_Control_de_Folios_c_RecordFlow</flow>
+        <flow>
+Job_Actualizar_UDI_Diario;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystem_Items_Cases_c_RecordFlow</flow>
+        <flow>
+LLenado_de_casos;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>JBSystem_Pago_poliza_c_RecordFlow</flow>
+        <flow>
+Medios_De_Cobranza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Job_Actualiza_Moneda_Diario</flow>
+        <flow>
+Movimiento_fecha_creacion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Job_Actualizar_UDI_Diario</flow>
+        <flow>
+Nombre_de_beneficiarios;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>LLenado_de_casos</flow>
+        <flow>
+Notificacion_deadline;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Medios_De_Cobranza</flow>
+        <flow>
+Notificaciones_movimiento_correo;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Movimiento_fecha_creacion</flow>
+        <flow>
+Notificaciones_movimiento_correo_1;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Nombre_de_beneficiarios</flow>
+        <flow>
+Oportunidad_Nuevo_evento;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Notificacion_deadline</flow>
+        <flow>
+Oportunidad_Telefono;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Notificaciones_movimiento_correo</flow>
+        <flow>
+Pago_Poliza_Relacion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Notificaciones_movimiento_correo_1</flow>
+        <flow>
+Pagos_Cancelados;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Oportunidad_Nuevo_evento</flow>
+        <flow>
+Pagos_Pendientes;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Oportunidad_Telefono</flow>
+        <flow>
+Pase_de_informaci_n_de_Opps_a_Cuenta_y_Contacto_al_cerrar_Opp;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Pago_Poliza_Relacion</flow>
+        <flow>
+Poliza_Before_Update_Handler;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Pagos_Cancelados</flow>
+        <flow>
+Poliza_Desde_Oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Pagos_Pendientes</flow>
+        <flow>
+Poliza_de_oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Pagos_Poliza</flow>
+        <flow>
+Procesamiento_de_polizas;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Pase_de_informaci_n_de_Opps_a_Cuenta_y_Contacto_al_cerrar_Opp</flow>
+        <flow>
+Proceso_certificado;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Poliza_Before_Update_Handler</flow>
+        <flow>
+Prospecto_Oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Poliza_Desde_Oportunidad</flow>
+        <flow>
+Prueba_de_actualizacion_de_poliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Poliza_de_oportunidad</flow>
+        <flow>
+Relacion;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Procesamiento_de_polizas</flow>
+        <flow>
+Relacion_GYG;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Proceso_certificado</flow>
+        <flow>
+Seguimiento_de_Pensativos;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Prospecto_Oportunidad</flow>
+        <flow>
+Transformacion_de_Flexibles;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Prueba_de_actualizacion_de_poliza</flow>
+        <flow>
+Traspaso_de_Medios_de_Contacto;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Relacion</flow>
+        <flow>
+Valores_GNP_GMM;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Relacion_GYG</flow>
+        <flow>
+VerificacionHorarioLaboral;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Seguimiento_de_Pensativos</flow>
+        <flow>
+Verificar_existencia_Poliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Transformacion_de_Flexibles</flow>
+        <flow>
+agente_a_contacto;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Traspaso_de_Medios_de_Contacto</flow>
+        <flow>
+busca_estatus_tramites;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Valor_Udi_por_fecha</flow>
+        <flow>
+cerradas_perdidas;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Valores_GNP_GMM</flow>
+        <flow>
+cliente_a_Oportunidad;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Valores_de_fecha_de_pago</flow>
+        <flow>
+decideAseguradoraPoliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>VerificacionHorarioLaboral</flow>
+        <flow>
+decideFormatoAseguradora;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Verificar_existencia_Poliza</flow>
+        <flow>
+eventos_de_servicio_oportunidades;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>agente_a_contacto</flow>
+        <flow>
+flujo_tareas_pantalla;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>busca_estatus_tramites</flow>
+        <flow>
+info_Auto_Poliza;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>cerradas_perdidas</flow>
+        <flow>
+leads;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>cliente_a_Oportunidad</flow>
+        <flow>
+planes_y_beneficios;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>decideAseguradoraPoliza</flow>
+        <flow>
+porcentajes_de_beneficios;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>decideFormatoAseguradora</flow>
+        <flow>
+puntuaje_de_promotor_neta;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>eventos_de_servicio_oportunidades</flow>
+        <flow>
+registro_de_correo_interno;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>flujo_tareas_pantalla</flow>
+        <flow>
+satisfacci_n_de_clientes;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>info_Auto_Poliza</flow>
+        <flow>
+test;
+		</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>leads</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>planes_y_beneficios</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>porcentajes_de_beneficios</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>puntuaje_de_promotor_neta</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>registro_de_correo_interno</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>satisfacci_n_de_clientes</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>test</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>tipos_de_cotizaciones</flow>
+        <flow>
+tipos_de_cotizaciones;
+		</flow>
     </flowAccesses>
     <layoutAssignments>
         <layout>Account-Account Layout</layout>
@@ -6942,22 +7067,26 @@
         <layout>AccountBrand-Formato de Marca de cuenta</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AccountContactRelation-Account Contact Relationship Layout</layout>
+        <layout
+		>AccountContactRelation-Account Contact Relationship Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>AccountPlan-Account Plan Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AccountPlanObjMeasRela-Account Plan Objective Measure Relation Layout</layout>
+        <layout
+		>AccountPlanObjMeasRela-Account Plan Objective Measure Relation Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>AccountPlanObjective-Account Plan Objective Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AccountPlanObjectiveCategory-Account Plan Objective Category Layout</layout>
+        <layout
+		>AccountPlanObjectiveCategory-Account Plan Objective Category Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AccountPlanObjectiveMeasure-Account Plan Objective Measure Layout</layout>
+        <layout
+		>AccountPlanObjectiveMeasure-Account Plan Objective Measure Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>AccountRelationship-Formato de Relación de cuenta</layout>
@@ -6966,22 +7095,27 @@
         <layout>ActionPlan-Formato Plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ActionPlanItemDependency-Formato Dependencia de elemento de plan de acción</layout>
+        <layout
+		>ActionPlanItemDependency-Formato Dependencia de elemento de plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ActionPlanTemplate-Formato Plantilla de plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ActionPlanTemplateItem-Formato Elemento de plantilla de plan de acción</layout>
+        <layout
+		>ActionPlanTemplateItem-Formato Elemento de plantilla de plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ActionPlanTemplateItemValue-Formato Valor de elemento de plantilla de plan de acción</layout>
+        <layout
+		>ActionPlanTemplateItemValue-Formato Valor de elemento de plantilla de plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ActionPlanTemplateVersion-Formato Versión de plantilla de plan de acción</layout>
+        <layout
+		>ActionPlanTemplateVersion-Formato Versión de plantilla de plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ActionPlnTmplItmDependency-Formato Dependencia de elemento de plantilla de plan de acción</layout>
+        <layout
+		>ActionPlnTmplItmDependency-Formato Dependencia de elemento de plantilla de plan de acción</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ActivationTarget-Activation Target Layout</layout>
@@ -6999,7 +7133,8 @@
         <layout>Agente__c-Formato Agente</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AlternativePaymentMethod-Formato Método de pago alternativo</layout>
+        <layout
+		>AlternativePaymentMethod-Formato Método de pago alternativo</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Applicant-Formato de Solicitante</layout>
@@ -7008,7 +7143,8 @@
         <layout>ApplicationForm-Formato de Formulario de solicitud</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ApplicationFormProduct-Formato de Producto de formulario de solicitud</layout>
+        <layout
+		>ApplicationFormProduct-Formato de Producto de formulario de solicitud</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Asegurado__c-Asegurado Layout</layout>
@@ -7017,7 +7153,8 @@
         <layout>Aseguradora__c-Formato Aseguradora</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Asigacion_de_plantilla__c-Formato Asigacion de Plantilla</layout>
+        <layout
+		>Asigacion_de_plantilla__c-Formato Asigacion de Plantilla</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Asset-Asset Layout</layout>
@@ -7032,16 +7169,19 @@
         <layout>AuthorizationForm-Authorization Form Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AuthorizationFormConsent-Authorization Form Consent Layout</layout>
+        <layout
+		>AuthorizationFormConsent-Authorization Form Consent Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AuthorizationFormDataUse-Authorization Form Data Use Layout</layout>
+        <layout
+		>AuthorizationFormDataUse-Authorization Form Data Use Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>AuthorizationFormText-Authorization Form Text Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>AuthorizedInsuranceLine-Formato de Línea aseguradora autorizada</layout>
+        <layout
+		>AuthorizedInsuranceLine-Formato de Línea aseguradora autorizada</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Automovil__c-Formato Automovil</layout>
@@ -7073,13 +7213,16 @@
         <layout>BranchUnit-Formato Unidad de sucursal</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>BranchUnitBusinessMember-Formato Miembro de negocio de unidad de sucursal</layout>
+        <layout
+		>BranchUnitBusinessMember-Formato Miembro de negocio de unidad de sucursal</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>BranchUnitCustomer-Formato Cliente de unidad de sucursal</layout>
+        <layout
+		>BranchUnitCustomer-Formato Cliente de unidad de sucursal</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>BranchUnitRelatedRecord-Formato Registro relacionado de unidad de sucursal</layout>
+        <layout
+		>BranchUnitRelatedRecord-Formato Registro relacionado de unidad de sucursal</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>BrowserPolicyViolation-Browser Policy Violation Layout</layout>
@@ -7100,10 +7243,12 @@
         <layout>BuyerAccount-Formato de buyer account</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CalcMatrixColumnRange-Formato Decision Matrix Column Range</layout>
+        <layout
+		>CalcMatrixColumnRange-Formato Decision Matrix Column Range</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CalcProcStepRelationship-Formato Expression Set Step Relationship</layout>
+        <layout
+		>CalcProcStepRelationship-Formato Expression Set Step Relationship</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>CalculationMatrix-Formato Matriz de decisiones</layout>
@@ -7115,19 +7260,23 @@
         <layout>CalculationMatrixRow-Formato Decision Matrix Row</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CalculationMatrixVersion-Formato Decision Matrix Version</layout>
+        <layout
+		>CalculationMatrixVersion-Formato Decision Matrix Version</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>CalculationProcedure-Formato Calculation Procedure</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CalculationProcedureStep-Formato Calculation Procedure Step</layout>
+        <layout
+		>CalculationProcedureStep-Formato Calculation Procedure Step</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CalculationProcedureVariable-Formato Calculation Procedure Variable</layout>
+        <layout
+		>CalculationProcedureVariable-Formato Calculation Procedure Variable</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CalculationProcedureVersion-Formato Calculation Procedure Version</layout>
+        <layout
+		>CalculationProcedureVersion-Formato Calculation Procedure Version</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Campaign-Campaign Layout</layout>
@@ -7139,7 +7288,8 @@
         <layout>CampaignMember-Campaign Member Page Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CampaignMemberStatus-Formato Estado de miembro de campaña</layout>
+        <layout
+		>CampaignMemberStatus-Formato Estado de miembro de campaña</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>CardPaymentMethod-Formato Método de pago con tarjeta</layout>
@@ -7167,7 +7317,8 @@
         <recordType>Case.Movimiento_sin_editar</recordType>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CaseGatewayRequest-Formato de Solicitud de pasarela de casos</layout>
+        <layout
+		>CaseGatewayRequest-Formato de Solicitud de pasarela de casos</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>CaseInteraction-Case Feed Layout</layout>
@@ -7191,19 +7342,23 @@
         <layout>ClaimCase-Formato de Caso de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimCovPaymentAdjustment-Formato de Ajuste de pago de cobertura de reclamación</layout>
+        <layout
+		>ClaimCovPaymentAdjustment-Formato de Ajuste de pago de cobertura de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimCovReserveAdjustment-Formato de Ajuste de reserva de cobertura de reclamación</layout>
+        <layout
+		>ClaimCovReserveAdjustment-Formato de Ajuste de reserva de cobertura de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ClaimCoverage-Formato de Cobertura de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimCoveragePaymentDetail-Formato de Detalle de pago de cobertura de reclamación</layout>
+        <layout
+		>ClaimCoveragePaymentDetail-Formato de Detalle de pago de cobertura de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimCoverageReserveDetail-Formato de Detalle de reserva de cobertura de reclamación</layout>
+        <layout
+		>ClaimCoverageReserveDetail-Formato de Detalle de reserva de cobertura de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ClaimFinancialSettings-Claim Financial Settings Layout</layout>
@@ -7215,16 +7370,19 @@
         <layout>ClaimParticipant-Formato de Participante de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimPaymentSummary-Formato de Resumen de pago de reclamación</layout>
+        <layout
+		>ClaimPaymentSummary-Formato de Resumen de pago de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimPayoutPlan-Formato de Plan de liquidación de reclamación</layout>
+        <layout
+		>ClaimPayoutPlan-Formato de Plan de liquidación de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ClaimRecovery-Formato de Recuperación de reclamación</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ClaimTeamMember-Formato de Miembro de equipo de reclamaciones</layout>
+        <layout
+		>ClaimTeamMember-Formato de Miembro de equipo de reclamaciones</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Cobranza__c-Formato Comision</layout>
@@ -7248,7 +7406,8 @@
         <layout>CommissionSchedule-Formato de Programación de comisión</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CommissionScheduleAssignment-Formato de Asignación de programación de comisión</layout>
+        <layout
+		>CommissionScheduleAssignment-Formato de Asignación de programación de comisión</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>CommunityMemberLayout-Formato Miembro de la comunidad</layout>
@@ -7266,7 +7425,8 @@
         <layout>ContactPointPhone-Contact Point Phone Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ContactPointTypeConsent-Contact Point Type Consent Layout</layout>
+        <layout
+		>ContactPointTypeConsent-Contact Point Type Consent Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ContentVersion-Content Version</layout>
@@ -7278,7 +7438,8 @@
         <layout>ContractGroupPlan-Formato de Plan de grupo de contrato</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ContractGroupPlanGroupClass-Formato de Clase de grupo de plan de grupo de contrato</layout>
+        <layout
+		>ContractGroupPlanGroupClass-Formato de Clase de grupo de plan de grupo de contrato</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ContractLineItem-Formato de partida de contrato</layout>
@@ -7342,7 +7503,8 @@
         <layout>Criterio_Vacaciones__mdt-Formato Criterio Vacaciones</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>CspTrustedSite-Formato Sitio de confianza con política de seguridad de contenidos</layout>
+        <layout
+		>CspTrustedSite-Formato Sitio de confianza con política de seguridad de contenidos</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Cumplea_os__c-Formato Cumpleaño</layout>
@@ -7369,7 +7531,8 @@
         <layout>DataStream-Data Stream Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DataStreamDefinition-Formato Definición de transmisión de datos</layout>
+        <layout
+		>DataStreamDefinition-Formato Definición de transmisión de datos</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>DataUseLegalBasis-Data Use Legal Basis Layout</layout>
@@ -7396,28 +7559,35 @@
         <layout>DisputeItem-Formato de Elemento en disputa</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DisputeItemArbitration-Formato de Arbitraje de elemento en disputa</layout>
+        <layout
+		>DisputeItemArbitration-Formato de Arbitraje de elemento en disputa</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DisputeItemChargeback-Formato de Reintegro de elemento en disputa</layout>
+        <layout
+		>DisputeItemChargeback-Formato de Reintegro de elemento en disputa</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DisputeItemQueueResponse-Formato de Respuesta de cola de elemento en disputa</layout>
+        <layout
+		>DisputeItemQueueResponse-Formato de Respuesta de cola de elemento en disputa</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DisputeQueueJobRun-Formato de Ejecución de trabajo de cola de disputa</layout>
+        <layout
+		>DisputeQueueJobRun-Formato de Ejecución de trabajo de cola de disputa</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>DisputeReason-Formato de Motivo de disputa</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DistributorAuthorization-Formato de Autorización de distribuidor</layout>
+        <layout
+		>DistributorAuthorization-Formato de Autorización de distribuidor</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DocChkItemValidatedTarget-%5F%5FMISSING LABEL%5F%5F PropertyFile - val DocChkItemValidatedTarget not found in section StandardLayouts</layout>
+        <layout
+		>DocChkItemValidatedTarget-%5F%5FMISSING LABEL%5F%5F PropertyFile - val DocChkItemValidatedTarget not found in section StandardLayouts</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>DocumentChecklistItem-Formato Elemento de lista de comprobación de documento</layout>
+        <layout
+		>DocumentChecklistItem-Formato Elemento de lista de comprobación de documento</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>DocumentType-Formato Tipo de documento</layout>
@@ -7435,10 +7605,12 @@
         <layout>EmailMetadata__mdt-Formato EmailMetadata</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>EmpUserProvisionProcessErr-Formato Error de Proceso de aprovisionamiento de usuario empleado</layout>
+        <layout
+		>EmpUserProvisionProcessErr-Formato Error de Proceso de aprovisionamiento de usuario empleado</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>EmpUserProvisioningProcess-Formato Proceso de aprovisionamiento de usuario empleado</layout>
+        <layout
+		>EmpUserProvisioningProcess-Formato Proceso de aprovisionamiento de usuario empleado</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Empleado__c-Formato Empleado</layout>
@@ -7450,7 +7622,8 @@
         <layout>Endpoint__mdt-Formato Endpoint</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>EngagementInteraction-Formato de Interacción de participación</layout>
+        <layout
+		>EngagementInteraction-Formato de Interacción de participación</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>EngagementTopic-Formato de Tema de participación</layout>
@@ -7471,13 +7644,15 @@
         <layout>ExchangeRateSeries__mdt-Exchange Rate Series Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Exchange_Rate_History__c-Historico Tasa de Cambio Layout</layout>
+        <layout
+		>Exchange_Rate_History__c-Historico Tasa de Cambio Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>ExpressionSet-Formato Conjunto de expresiones</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ExpressionSetVersion-Formato Versión de Conjunto de expresiones</layout>
+        <layout
+		>ExpressionSetVersion-Formato Versión de Conjunto de expresiones</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Factura__c-Formato Factura</layout>
@@ -7489,22 +7664,28 @@
         <layout>FinancialAccount-Formato de Cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialAccountAddress-Formato de Dirección de cuenta financiera</layout>
+        <layout
+		>FinancialAccountAddress-Formato de Dirección de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialAccountBalance-Formato de Saldo de cuenta financiera</layout>
+        <layout
+		>FinancialAccountBalance-Formato de Saldo de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialAccountFee-Formato de Comisión de cuenta financiera</layout>
+        <layout
+		>FinancialAccountFee-Formato de Comisión de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialAccountParty-Formato de Parte de cuenta financiera</layout>
+        <layout
+		>FinancialAccountParty-Formato de Parte de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialAccountStatement-Formato de Extracto de cuenta financiera</layout>
+        <layout
+		>FinancialAccountStatement-Formato de Extracto de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialAccountTransaction-Formato de Transacción de cuenta financiera</layout>
+        <layout
+		>FinancialAccountTransaction-Formato de Transacción de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>FinancialDeal-Financial Deal Layout</layout>
@@ -7525,7 +7706,8 @@
         <layout>FinancialGoal-Formato Objetivo financiero</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinancialGoalFunding-Formato Aportación de fondos de objetivo financiero</layout>
+        <layout
+		>FinancialGoalFunding-Formato Aportación de fondos de objetivo financiero</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>FinancialGoalParty-Formato Parte de objetivo financiero</layout>
@@ -7537,16 +7719,19 @@
         <layout>FinancialSecurity-Formato de Seguridad financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FinclAcctPtyFinclAsset-Formato de Activo financiero de parte de cuenta financiera</layout>
+        <layout
+		>FinclAcctPtyFinclAsset-Formato de Activo financiero de parte de cuenta financiera</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>FlowInterview-Formato Flow Interview</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FlowOrchestrationInstRelaObj-Flow Orchestration Instance Related Obj Layout</layout>
+        <layout
+		>FlowOrchestrationInstRelaObj-Flow Orchestration Instance Related Obj Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FlowOrchestrationWorkItem-Orchestration Work Item Layout</layout>
+        <layout
+		>FlowOrchestrationWorkItem-Orchestration Work Item Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>FlowRecord-Formato Flujo</layout>
@@ -7555,10 +7740,12 @@
         <layout>FulfillmentOrder-Formato Pedido de realización</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FulfillmentOrderItemAdjustment-Formato Ajuste de artículo de pedido de realización</layout>
+        <layout
+		>FulfillmentOrderItemAdjustment-Formato Ajuste de artículo de pedido de realización</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>FulfillmentOrderItemTax-Formato Impuesto de artículo de pedido de realización</layout>
+        <layout
+		>FulfillmentOrderItemTax-Formato Impuesto de artículo de pedido de realización</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Gladiadores__c-Formato RH</layout>
@@ -7573,13 +7760,15 @@
         <layout>GroupCensusMember-Formato de Miembro de censo de grupo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>GroupCensusMemberPlan-Formato de Plan de miembro de censo de grupo</layout>
+        <layout
+		>GroupCensusMemberPlan-Formato de Plan de miembro de censo de grupo</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>GroupClass-Formato de Clase de grupo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>GroupClassContribution-Formato de Contribución de clase de grupo</layout>
+        <layout
+		>GroupClassContribution-Formato de Contribución de clase de grupo</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Historico_Aportacion__c-Historico Aportacion Layout</layout>
@@ -7598,19 +7787,23 @@
         <layout>IdentityResolution-Formato Resolución de identidad</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>IdentityVerificationProcDef-Identity Verification Process Definition Layout</layout>
+        <layout
+		>IdentityVerificationProcDef-Identity Verification Process Definition Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>IframeWhiteListUrl-Trusted Domain for Inline Frames Layout</layout>
+        <layout
+		>IframeWhiteListUrl-Trusted Domain for Inline Frames Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Individual-Formato Persona</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsPolicyTransactionDetail-Formato de Detalle de Transacción de póliza de seguros</layout>
+        <layout
+		>InsPolicyTransactionDetail-Formato de Detalle de Transacción de póliza de seguros</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsuranceClaimAsset-Formato de Activo de reclamación de seguro</layout>
+        <layout
+		>InsuranceClaimAsset-Formato de Activo de reclamación de seguro</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>InsuranceContract-Formato de Contrato de seguro</layout>
@@ -7619,25 +7812,32 @@
         <layout>InsurancePolicy-Formato de póliza de seguro</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicyAsset-Formato de Activo de póliza de seguro</layout>
+        <layout
+		>InsurancePolicyAsset-Formato de Activo de póliza de seguro</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicyCoverage-Formato de Cobertura de póliza de seguro</layout>
+        <layout
+		>InsurancePolicyCoverage-Formato de Cobertura de póliza de seguro</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicyMemberAsset-Formato de Activo de miembro de póliza de seguro</layout>
+        <layout
+		>InsurancePolicyMemberAsset-Formato de Activo de miembro de póliza de seguro</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicyParticipant-Formato de Participante de póliza de seguro</layout>
+        <layout
+		>InsurancePolicyParticipant-Formato de Participante de póliza de seguro</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicyProductClause-Formato de Cláusula de producto de póliza de seguros</layout>
+        <layout
+		>InsurancePolicyProductClause-Formato de Cláusula de producto de póliza de seguros</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicySurcharge-Formato de Recargo de póliza de seguros</layout>
+        <layout
+		>InsurancePolicySurcharge-Formato de Recargo de póliza de seguros</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InsurancePolicyTransaction-Formato de Transacción de póliza de seguros</layout>
+        <layout
+		>InsurancePolicyTransaction-Formato de Transacción de póliza de seguros</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>InsuranceProfile-Formato de Perfil de seguro</layout>
@@ -7649,7 +7849,8 @@
         <layout>InterestTag-Formato Etiqueta de interés</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>InternalOrganizationUnit-Formato Unidad de organización interna</layout>
+        <layout
+		>InternalOrganizationUnit-Formato Unidad de organización interna</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Inventario__c-Formato Inventario</layout>
@@ -7709,46 +7910,59 @@
         <layout>LegalEntity-Formato de Entidad legal</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LiveChatTranscriptActive-Formato de transcripción de chat %28en curso%29</layout>
+        <layout
+		>LiveChatTranscriptActive-Formato de transcripción de chat %28en curso%29</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LiveChatTranscriptWaiting-Formato de transcripción de chat %28en espera%29</layout>
+        <layout
+		>LiveChatTranscriptWaiting-Formato de transcripción de chat %28en espera%29</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>LoanApplicant-Formato Solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicantAddress-Formato Dirección de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicantAddress-Formato Dirección de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicantAsset-Formato Activo de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicantAsset-Formato Activo de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicantDeclaration-Formato Declaración de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicantDeclaration-Formato Declaración de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicantEmployment-Formato Empleo de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicantEmployment-Formato Empleo de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicantIncome-Formato Ingresos de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicantIncome-Formato Ingresos de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicantLiability-Formato Responsabilidad de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicantLiability-Formato Responsabilidad de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicationAsset-Formato Activo de solicitud de préstamo</layout>
+        <layout
+		>LoanApplicationAsset-Formato Activo de solicitud de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicationFinancial-Formato Situación financiera de solicitante de préstamo</layout>
+        <layout
+		>LoanApplicationFinancial-Formato Situación financiera de solicitante de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicationLiability-Formato Responsabilidad de solicitud de préstamo</layout>
+        <layout
+		>LoanApplicationLiability-Formato Responsabilidad de solicitud de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicationProperty-Formato Propiedad de solicitud de préstamo</layout>
+        <layout
+		>LoanApplicationProperty-Formato Propiedad de solicitud de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>LoanApplicationTitleHolder-Formato Tenedor del título de solicitud de préstamo</layout>
+        <layout
+		>LoanApplicationTitleHolder-Formato Tenedor del título de solicitud de préstamo</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Location-Formato Ubicación</layout>
@@ -7775,7 +7989,8 @@
         <layout>MktDataTransform-Formato Transformación de datos</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Movimientos_de_VIgencia__c-Formato Movimiento de Vigencia</layout>
+        <layout
+		>Movimientos_de_VIgencia__c-Formato Movimiento de Vigencia</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Opportunity-Oportunidad Colectivo</layout>
@@ -7795,7 +8010,8 @@
         <layout>OpportunityLineItemSchedule-Line Item Schedule Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OpportunityTeamMember-Formato Miembro del equipo de oportunidades</layout>
+        <layout
+		>OpportunityTeamMember-Formato Miembro del equipo de oportunidades</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Order-Order Layout</layout>
@@ -7804,13 +8020,15 @@
         <layout>OrderAdjustmentGroup-Formato Grupo de ajuste de pedidos</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderAdjustmentGroupSummary-Formato Resumen de grupo de ajuste de pedido</layout>
+        <layout
+		>OrderAdjustmentGroupSummary-Formato Resumen de grupo de ajuste de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>OrderDeliveryGroup-Formato Grupo de entrega de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderDeliveryGroupSummary-Formato Resumen de grupo de entrega de pedido</layout>
+        <layout
+		>OrderDeliveryGroupSummary-Formato Resumen de grupo de entrega de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>OrderDeliveryMethod-Formato Método de entrega de pedido</layout>
@@ -7819,37 +8037,45 @@
         <layout>OrderItem-Order Product Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderItemAdjustmentLineItem-Formato Partida de ajuste de producto de pedido</layout>
+        <layout
+		>OrderItemAdjustmentLineItem-Formato Partida de ajuste de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderItemAdjustmentLineSummary-Formato Resumen de partida de ajuste de producto de pedido</layout>
+        <layout
+		>OrderItemAdjustmentLineSummary-Formato Resumen de partida de ajuste de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>OrderItemSummary-Formato Resumen de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderItemSummaryChange-Formato Cambio de resumen de producto de pedido</layout>
+        <layout
+		>OrderItemSummaryChange-Formato Cambio de resumen de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderItemSummaryRelationship-Formato Relación de resumen de producto de pedido</layout>
+        <layout
+		>OrderItemSummaryRelationship-Formato Relación de resumen de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderItemTaxLineItem-Formato Partida de impuesto de producto de pedido</layout>
+        <layout
+		>OrderItemTaxLineItem-Formato Partida de impuesto de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderItemTaxLineItemSummary-Formato Resumen de partida de impuestos de producto de pedido</layout>
+        <layout
+		>OrderItemTaxLineItemSummary-Formato Resumen de partida de impuestos de producto de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>OrderPaymentSummary-Formato Resumen de pago de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderPaymentSummaryReference-Formato Referencia de resumen de pago de pedido</layout>
+        <layout
+		>OrderPaymentSummaryReference-Formato Referencia de resumen de pago de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>OrderSummary-Formato Resumen de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>OrderSummaryRelationship-Formato Relación de resumen de pedido</layout>
+        <layout
+		>OrderSummaryRelationship-Formato Relación de resumen de pedido</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Pago_poliza__c-Formato Pago poliza</layout>
@@ -7858,43 +8084,55 @@
         <layout>Pais__c-Formato Pais</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyCertifiedCapacity-Formato de Capacidad certificada de parte</layout>
+        <layout
+		>PartyCertifiedCapacity-Formato de Capacidad certificada de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyCreditPrflFinclAcct-Formato de Cuenta financiera de perfil de crédito de parte</layout>
+        <layout
+		>PartyCreditPrflFinclAcct-Formato de Cuenta financiera de perfil de crédito de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyCreditProfile-Formato de Perfil de crédito de parte</layout>
+        <layout
+		>PartyCreditProfile-Formato de Perfil de crédito de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyCreditProfileAlert-Formato de Alerta de perfil de crédito de parte</layout>
+        <layout
+		>PartyCreditProfileAlert-Formato de Alerta de perfil de crédito de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyCreditProfileInquiry-Formato de Consulta de perfil de crédito de parte</layout>
+        <layout
+		>PartyCreditProfileInquiry-Formato de Consulta de perfil de crédito de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>PartyExpense-Formato Gasto de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyFinancialAsset-Formato de Activo financiero de parte</layout>
+        <layout
+		>PartyFinancialAsset-Formato de Activo financiero de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyFinancialAssetLien-Formato de Gravamen de activo financiero de parte</layout>
+        <layout
+		>PartyFinancialAssetLien-Formato de Gravamen de activo financiero de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyFinancialLiability-Formato de Responsabilidad financiera de parte</layout>
+        <layout
+		>PartyFinancialLiability-Formato de Responsabilidad financiera de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyFinclAssetAddlOwner-Formato de Propietario adicional de activo financiero de parte</layout>
+        <layout
+		>PartyFinclAssetAddlOwner-Formato de Propietario adicional de activo financiero de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyFinclLiabAddlBrwr-Formato de Prestatario adicional de responsabilidad financiera de parte</layout>
+        <layout
+		>PartyFinclLiabAddlBrwr-Formato de Prestatario adicional de responsabilidad financiera de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyIdentityVerification-Verificación de identidad de parte</layout>
+        <layout
+		>PartyIdentityVerification-Verificación de identidad de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PartyIdentityVerificationStep-Paso de verificación de identidad de parte</layout>
+        <layout
+		>PartyIdentityVerificationStep-Paso de verificación de identidad de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>PartyIncome-Formato Renta de parte</layout>
@@ -7918,7 +8156,8 @@
         <layout>Payment-Formato Pago</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PaymentAuthAdjustment-Formato Ajuste de autorización de pago</layout>
+        <layout
+		>PaymentAuthAdjustment-Formato Ajuste de autorización de pago</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>PaymentAuthorization-Formato Autorización de pago</layout>
@@ -7939,19 +8178,23 @@
         <layout>PaymentRequest-Formato de Solicitud de pago</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PaymentRequestLine-Formato de Línea de solicitud de pago</layout>
+        <layout
+		>PaymentRequestLine-Formato de Línea de solicitud de pago</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PersonEducation-Formato Capacitación académica de persona</layout>
+        <layout
+		>PersonEducation-Formato Capacitación académica de persona</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PersonEmployment-Formato de Puesto de trabajo de la persona</layout>
+        <layout
+		>PersonEmployment-Formato de Puesto de trabajo de la persona</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>PersonLifeEvent-Formato de Evento de vida de persona</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Peticiones_De_Mantenimiento__c-Formato Peticion De Mantenimiento</layout>
+        <layout
+		>Peticiones_De_Mantenimiento__c-Formato Peticion De Mantenimiento</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Poliza_Contacto__c-Formato Poliza Contacto</layout>
@@ -7983,7 +8226,8 @@
         <layout>ProducerCommission-Formato de Comisión de productor</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ProducerPolicyAssignment-Formato de Asignación de póliza de productor</layout>
+        <layout
+		>ProducerPolicyAssignment-Formato de Asignación de póliza de productor</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Product2-Product Layout</layout>
@@ -8001,7 +8245,8 @@
         <layout>ProfileSkillUser-Skill User Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>PtyCrPrflFinclAcctActvty-Formato de Actividad de cuenta financiera de perfil de crédito de parte</layout>
+        <layout
+		>PtyCrPrflFinclAcctActvty-Formato de Actividad de cuenta financiera de perfil de crédito de parte</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>PublicComplaint-Formato de Denuncia pública</layout>
@@ -8031,7 +8276,8 @@
         <layout>RecordAlert-Record Alert Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>RecordAlertActionableTarget-Formato Destino con capacidad de acción de alerta de registro</layout>
+        <layout
+		>RecordAlertActionableTarget-Formato Destino con capacidad de acción de alerta de registro</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>RecurrenceSchedule-Formato Recurrence Schedule</layout>
@@ -8059,7 +8305,8 @@
         <recordType>Relacion_Poliza__c.Relacion_Poliza</recordType>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>ResidentialLoanApplication-Formato Solicitud de préstamo hipotecario</layout>
+        <layout
+		>ResidentialLoanApplication-Formato Solicitud de préstamo hipotecario</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>SalesChannel-Formato Canal de ventas</layout>
@@ -8101,7 +8348,8 @@
         <layout>SiqExchangeConnection-Formato Conexión de Exchange</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>SiteIframeWhiteListUrl-Trusted Domains for Inline Frames Layout</layout>
+        <layout
+		>SiteIframeWhiteListUrl-Trusted Domains for Inline Frames Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>SocialPersona-Social Persona Layout</layout>
@@ -8110,7 +8358,8 @@
         <layout>SocialPost-Social Post Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Solicitudes_de_Vacaciones__c-Formato Solicitudes de Vacacione</layout>
+        <layout
+		>Solicitudes_de_Vacaciones__c-Formato Solicitudes de Vacacione</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Solution-Solution Layout</layout>
@@ -8119,7 +8368,8 @@
         <layout>TagCategory-Formato Categoría de etiqueta</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>TagCategoryAssignment-Formato Asignación de categoría de etiqueta</layout>
+        <layout
+		>TagCategoryAssignment-Formato Asignación de categoría de etiqueta</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Task-Task Layout</layout>
@@ -8134,7 +8384,8 @@
         <layout>UserAppMenuItem-Application Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>UserFinancialAuthority-Formato de Autoridad financiera de usuario</layout>
+        <layout
+		>UserFinancialAuthority-Formato de Autoridad financiera de usuario</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>UserProvAccount-User Provisioning Account Layout</layout>
@@ -8143,10 +8394,12 @@
         <layout>UserProvisioningLog-User Provisioning Log Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>UserProvisioningRequest-User Provisioning Request Layout</layout>
+        <layout
+		>UserProvisioningRequest-User Provisioning Request Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>Vacaciones_especiales__mdt-Formato Vacaciones especiales</layout>
+        <layout
+		>Vacaciones_especiales__mdt-Formato Vacaciones especiales</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>Vigencia__c-Formato Vigencia</layout>
@@ -8173,7 +8426,8 @@
         <layout>WorkThanks-Thanks Layout</layout>
     </layoutAssignments>
     <layoutAssignments>
-        <layout>WorkerCompCoverageClass-Formato de Clase de cobertura de compensación de trabajador</layout>
+        <layout
+		>WorkerCompCoverageClass-Formato de Clase de cobertura de compensación de trabajador</layout>
     </layoutAssignments>
     <layoutAssignments>
         <layout>jotform__JotformUser__c-jotform__Formato JotformUser</layout>

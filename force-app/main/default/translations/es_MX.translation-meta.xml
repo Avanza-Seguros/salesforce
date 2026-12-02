@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <Translations xmlns="http://soap.sforce.com/2006/04/metadata">
     <customApplications>
         <label><!-- Avanza Seguro Servicio al Cliente --></label>
@@ -49,43 +49,43 @@
         <name>Gestion_Gladiadores</name>
     </customTabs>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>ActualizaEstatusNuevoPagosPoliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Actualizacion_de_info_Poliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Actualizar_Contacto</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Actualizar_Petici_n_con_p_liza_desde_movimiento</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Actualizar_canceladas</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Agente</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Agregar_Agentes</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Alerta_Lead</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Automatizacion_de_peticiones</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Avisos_De_noTificacion</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -97,7 +97,7 @@
                 <fields>
                     <inputParameters>
                         <name>fieldsToDisplayList</name>
-                        <value/>
+                        <value />
                     </inputParameters>
                     <name>Nombre1</name>
                 </fields>
@@ -116,7 +116,7 @@
                 <fields>
                     <inputParameters>
                         <name>fieldsToDisplayList</name>
-                        <value/>
+                        <value />
                     </inputParameters>
                     <name>Nombre2</name>
                 </fields>
@@ -135,7 +135,7 @@
                 <fields>
                     <inputParameters>
                         <name>fieldsToDisplayList</name>
-                        <value/>
+                        <value />
                     </inputParameters>
                     <name>Nombre3</name>
                 </fields>
@@ -151,91 +151,91 @@
         <fullName>Beneficiarios</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Bienvenidas</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Califica_a_Prospecto</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>CambiaEstatusPeticion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cambio_Automatico_de_Propietario</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cambio_de_vigencia</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Campos_peticion_baja</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Campos_peticion_cambio</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cancelacion_HDI</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Captura_de_Correo</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cerrada_Ganada_Automatico</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Certificado_control_de_folios</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cliente_de_peticion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Comisiones</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Comisiones_Gastos_medicos</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Contacto_Nombre</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Contacto_cuenta</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Contacto_de_oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Contacto_para_Whatsapp</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Contrase_a</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Copiar_telefono_y_correo_a_campos_para_conversi_n</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cotizacion_PRoceso</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Crear_Automaticamente</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -300,23 +300,23 @@
         <fullName>Crear_tarea_en_sesi_n_mensajer_a</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Cumpleanos</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>DEADLINE</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Dias_de_Propuesta</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Duplicacion_de_facturas</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Duplicado</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -337,83 +337,71 @@
         <fullName>Enviar_Archivos_Email_Peticion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Enviar_Movimiento</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Envio_Cartas_de_Autorizacion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Envio_Luxoft</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Estatus_de_la_Poliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Estatus_de_peticiones</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>FEcha_aut_peticiones_mantenimiento</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
-        <fullName>F_Actualiza_Moneda_Diario</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
-        <fullName>F_Actualiza_Moneda_Poliza_Diario</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
-        <fullName>F_Actualizar_UDI_Diario</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>F_Llena_RelacionPoliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Fechas_control_de_folios</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Fechas_movimiento</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Flujo_Final_Poliza_De_Oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Flujo_HDI_Autos_Pendientes_Pago</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Flujo_Oportunidades_Avanza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Flujo_folio_complementario</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Folio_Oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Gastos_Medicos_Gnp</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Generacion_pago</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Generacion_pago_poliza_oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -428,91 +416,87 @@
         <fullName>Generar_Pagos</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Generar_Pagos_Poliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Generar_contacto_al_cerrar_agente</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Gladiadores</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Gnp</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Info_de_Agente_en_Cliente</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystemFlow_Agente_c</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystemFlow_CampaignMember</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystemFlow_Control_de_Folios_c</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystemFlow_Cotizaciones_c</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystemFlow_Items_Cases_c</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystemFlow_Pago_poliza_c</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystem_Agente_c_RecordFlow</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystem_CampaignMember_RecordFlow</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystem_Control_de_Folios_c_RecordFlow</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystem_Items_Cases_c_RecordFlow</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>JBSystem_Pago_poliza_c_RecordFlow</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
-        <fullName>Job_Actualiza_Moneda_Diario</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Job_Actualizar_UDI_Diario</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>LLenado_de_casos</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Medios_De_Cobranza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Movimiento_fecha_creacion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Nombre_de_beneficiarios</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -524,135 +508,124 @@
         <fullName>Notificacion_deadline</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Notificaciones_movimiento_correo</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Notificaciones_movimiento_correo_1</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Oportunidad_Nuevo_evento</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Oportunidad_Telefono</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Pago_Poliza_Relacion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Pagos_Cancelados</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Pagos_Pendientes</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
-        <fullName>Pagos_Poliza</fullName>
+        <flows />
+        <fullName
+		>Pase_de_informaci_n_de_Opps_a_Cuenta_y_Contacto_al_cerrar_Opp</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
-        <fullName>Pase_de_informaci_n_de_Opps_a_Cuenta_y_Contacto_al_cerrar_Opp</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Poliza_Before_Update_Handler</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Poliza_Desde_Oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Poliza_de_oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Procesamiento_de_polizas</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Proceso_certificado</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Prospecto_Oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Prueba_de_actualizacion_de_poliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Relacion</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Relacion_GYG</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Seguimiento_de_Pensativos</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Transformacion_de_Flexibles</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Traspaso_de_Medios_de_Contacto</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
-        <fullName>Valor_Udi_por_fecha</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Valores_GNP_GMM</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
-        <fullName>Valores_de_fecha_de_pago</fullName>
-    </flowDefinitions>
-    <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>VerificacionHorarioLaboral</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>Verificar_existencia_Poliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>agente_a_contacto</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>busca_estatus_tramites</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>cerradas_perdidas</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>cliente_a_Oportunidad</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>decideAseguradoraPoliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>decideFormatoAseguradora</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>eventos_de_servicio_oportunidades</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -667,19 +640,19 @@
         <fullName>flujo_tareas_pantalla</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>info_Auto_Poliza</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>leads</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>planes_y_beneficios</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>porcentajes_de_beneficios</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -703,7 +676,7 @@
         <fullName>puntuaje_de_promotor_neta</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>registro_de_correo_interno</fullName>
     </flowDefinitions>
     <flowDefinitions>
@@ -742,11 +715,11 @@
         <fullName>satisfacci_n_de_clientes</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>test</fullName>
     </flowDefinitions>
     <flowDefinitions>
-        <flows/>
+        <flows />
         <fullName>tipos_de_cotizaciones</fullName>
     </flowDefinitions>
     <quickActions>
@@ -818,11 +791,15 @@
         <name>SendEmail</name>
     </quickActions>
     <quickActions>
-        <label><!-- Snapins_Case_PrechatQuickAction_08h8a000000fyc1_1662563728960 --></label>
-        <name>Snapins_Case_PrechatQuickAction_08h8a000000fyc1_1662563728960</name>
+        <label
+		><!-- Snapins_Case_PrechatQuickAction_08h8a000000fyc1_1662563728960 --></label>
+        <name
+		>Snapins_Case_PrechatQuickAction_08h8a000000fyc1_1662563728960</name>
     </quickActions>
     <quickActions>
-        <label><!-- Snapins_Contact_PrechatQuickAction_08h8a000000fyc1_1662563728889 --></label>
-        <name>Snapins_Contact_PrechatQuickAction_08h8a000000fyc1_1662563728889</name>
+        <label
+		><!-- Snapins_Contact_PrechatQuickAction_08h8a000000fyc1_1662563728889 --></label>
+        <name
+		>Snapins_Contact_PrechatQuickAction_08h8a000000fyc1_1662563728889</name>
     </quickActions>
 </Translations>

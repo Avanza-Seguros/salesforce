@@ -98,6 +98,20 @@
         <members>LongTermPolicyLifecycleTest</members>
         <members>LongTermPolicyInstallmentService</members>
         <members>LongTermPolicyInstallmentServiceTest</members>
+        <members>BanxicoExchangeRateService</members>
+        <members>BanxicoExchangeRateServiceHistoricalTest</members>
+        <members>BanxicoExchangeRateServiceLatestTest</members>
+        <members>BanxicoHttpMock</members>
+        <members>BanxicoQueueable</members>
+        <members>BanxicoQueueableTest</members>
+        <members>ExchangeRateScheduler</members>
+        <members>ExchangeRateSchedulerTest</members>
+        <members>ExchangeRateService</members>
+        <members>ExchangeRateServiceTest</members>
+        <members>IntegrationHttpClient</members>
+        <members>IntegrationHttpClientTest</members>
+        <members>IntegrationConfigService</members>
+        <members>IntegrationDataUtils</members>
         <name>ApexClass</name>
     </types>
     <types>
@@ -122,6 +136,10 @@
         <members>InboundPolicyUpdate__c</members>
         <members>InsurancePolicy</members>
         <members>CarrierDataSource__mdt</members>
+        <members>ExchangeRateToday__c</members>
+        <members>Exchange_Rate_History__c</members>
+        <members>ExchangeRateSeries__mdt</members>
+        <members>IntegrationConfig__mdt</members>
         <name>CustomObject</name>
     </types>
     <types>
@@ -401,6 +419,10 @@
         <members>PaymentPlanInstallment__c.policyStatus__c</members>
         <members>InsurancePolicy.insuredPhone__c</members>
         <members>InsurancePolicy.premiumPaymentEndDate__c</members>
+        <members>ExchangeRateToday__c.UDIDate__c</members>
+        <members>ExchangeRateToday__c.UDI__c</members>
+        <members>ExchangeRateToday__c.USDDate__c</members>
+        <members>ExchangeRateToday__c.USD__c</members>
         <name>CustomField</name>
     </types>
     <types>
@@ -429,6 +451,7 @@
         <members>Vehiculos_FSC</members>
         <members>MuleSoft_InboundPolicies</members>
         <members>Carga_Masiva_Handle</members>
+        <members>Tipos_de_Cambio_Banxico</members>
         <name>PermissionSet</name>
     </types>
     <types>
@@ -576,6 +599,9 @@
 		>CarrierPolicyStatusMapping.SMNYL_En_Vigor_sin_Pago_de_Primas</members>
         <members>CarrierPolicyStatusMapping.SMNYL_Vigor_Prorrogado</members>
         <members>CarrierPolicyStatusMapping.SMNYL_Anulada</members>
+        <members>IntegrationConfig.Banxico_API</members>
+        <members>ExchangeRateSeries.UDI_Banxico</members>
+        <members>ExchangeRateSeries.USD_Banxico</members>
         <name>CustomMetadata</name>
     </types>
     <types>
@@ -589,6 +615,14 @@
         <name>CompactLayout</name>
     </types>
 
+    <types>
+        <members>Banxico_SIE</members>
+        <name>ExternalCredential</name>
+    </types>
+    <types>
+        <members>Banxico_SIE</members>
+        <name>NamedCredential</name>
+    </types>
     <version>66.0</version>
     <types>
         <members>Cobranza</members>
