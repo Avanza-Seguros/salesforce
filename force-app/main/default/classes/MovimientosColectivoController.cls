@@ -1003,6 +1003,8 @@ public inherited sharing class MovimientosColectivoController {
 		}
 		for (Integer i : creados.keySet()) {
 			GroupCensusMember gm = creados.get(i);
+			// El LWC liga a este Id los dependientes que van en un lote posterior.
+			movs[i].id = gm.Id;
 			Movimiento_Poliza__c r = registro(movs[i], ALTA, CONTEXTO_RENOVACION, polizaId, oppId, null, gm.Name, gm.Certificado__c);
 			r.Detalle__c = detalleAlta(movs[i].datos);
 			registro.add(r);

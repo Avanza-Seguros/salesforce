@@ -1032,4 +1032,40 @@ private class MovimientosColectivoControllerTest {
 		System.assertEquals('Alta', movs[0].Tipo__c);
 		System.assert(movs[0].Detalle__c.contains('→ 00') && !movs[0].Detalle__c.contains('→ 01'), movs[0].Detalle__c);
 	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Envío grande en lotes (como lo parte el LWC): el segundo lote sigue la solicitud nueva del primero
+	 *               (mismo folio y En proceso) y su dependiente se liga al titular que se dio de alta en el primer lote.
+	 * @return void
+	 */
+	@isTest
+	static void aplicarEnLotesMismaSolicitud() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		Map<String, Object> titular = mov('alta', null, new Map<String, Object>{ 'nombreCompleto' => 'Lote Uno Titular', 'parentesco' => 'Titular',
+			'sexo' => 'Hombre', 'certificado' => '900' });
+		Test.startTest();
+		Map<String, Object> r1 = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ titular }, 'solicitud' => 'nueva' }));
+		String folio = (String) r1.get('solicitud');
+		Id titularId = (Id) ((List<Object>) r1.get('ids'))[0];
+		Map<String, Object> dependiente = mov('alta', null, new Map<String, Object>{ 'nombreCompleto' => 'Lote Dos Dependiente',
+			'parentesco' => 'Cónyuge', 'sexo' => 'Mujer', 'certificado' => '900' });
+		dependiente.put('titularId', titularId);
+		Map<String, Object> r2 = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ dependiente }, 'solicitud' => folio, 'solicitudNueva' => true }));
+		Test.stopTest();
+
+		System.assertEquals(folio, r2.get('solicitud'), 'El segundo lote va a la misma solicitud');
+		System.assertEquals(titularId, [SELECT RelatedInsPolicyParticipantId FROM InsurancePolicyParticipant
+			WHERE InsurancePolicyId = :pol.Id AND ParticipantName = 'Lote Dos Dependiente'].RelatedInsPolicyParticipantId);
+		List<Movimiento_Poliza__c> movs = [SELECT Solicitud__c, Seguimiento_Solicitud__c FROM Movimiento_Poliza__c
+			WHERE Poliza__c = :pol.Id AND Asegurado__c LIKE 'Lote %'];
+		System.assertEquals(2, movs.size());
+		for (Movimiento_Poliza__c m : movs) {
+			System.assertEquals(folio, m.Solicitud__c);
+			System.assertEquals('En proceso', m.Seguimiento_Solicitud__c, 'Mismo seguimiento que el primer lote');
+		}
+	}
 }

@@ -20,6 +20,7 @@ import cerrarMovimiento from '@salesforce/apex/MovimientosColectivoController.ce
 import aplicar from '@salesforce/apex/MovimientosUbicacionesController.aplicar';
 import traerDePoliza from '@salesforce/apex/MovimientosUbicacionesController.traerDePoliza';
 import { llamar, fijarPortal } from 'c/portalContexto';
+import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
 const aplicarSitio = (p) => llamar('MovimientosUbicaciones.aplicar', p, aplicar);
 const cerrarMovimientoSitio = (p) => llamar('MovimientosColectivo.cerrarMovimiento', p, cerrarMovimiento);
@@ -46,6 +47,8 @@ export default class MovimientosUbicaciones extends LightningElement {
     @track endosoInfo = null;
     // Revisión del archivo de ubicaciones: altas, bajas, cambios y repetidas.
     @track revision = null;
+    // Avance del envío en lotes («Aplicando lote 2 de 9…»).
+    avance = '';
     @track comun = {};
     archivoNombre = '';
     endosoLeido = null;
@@ -965,10 +968,14 @@ export default class MovimientosUbicaciones extends LightningElement {
         const prima = endoso ? endoso.prima : null;
         this.cargando = true;
         try {
-            const r = await aplicarSitio({
+            // Muchos movimientos van en varias llamadas (una sola rebasaría los límites de Apex); pocos, en una.
+            const r = await aplicarEnLotes(movs, (lote, o) => aplicarSitio({
                 recordId: this._recordId,
-                movimientosJson: this.enPoliza ? JSON.stringify({ movimientos: movs, endoso: prima,
-                        solicitud: (this.vista === 'revision' ? (this.comun || {}).solicitud : (this.form || {}).solicitud) || 'nueva' }) : JSON.stringify(movs)
+                movimientosJson: this.enPoliza ? JSON.stringify({ movimientos: lote, endoso: o.primaEndoso ? prima : null,
+                        solicitud: o.solicitud, solicitudNueva: o.solicitudNueva }) : JSON.stringify(lote)
+            }), {
+                solicitud: (this.vista === 'revision' ? (this.comun || {}).solicitud : (this.form || {}).solicitud) || 'nueva',
+                alAvanzar: (n, total) => { this.avance = total > 1 ? `Aplicando lote ${n} de ${total}…` : ''; }
             });
             if (endoso && endoso.tieneArchivo && r.transaccionId) {
                 try {
@@ -992,8 +999,17 @@ export default class MovimientosUbicaciones extends LightningElement {
             this.avisarCambio();
         } catch (e) {
             this.mostrarError(e);
+            // Parte de los lotes ya quedó aplicada: se muestra la lista con lo que sí se registró.
+            if (e && e.aplicados) {
+                this.cerrarModal();
+                this.vista = 'lista';
+                this.revision = null;
+                await this.cargar();
+                this.avisarCambio();
+            }
         } finally {
             this.cargando = false;
+            this.avance = '';
         }
     }
 
@@ -1137,7 +1153,7 @@ export default class MovimientosUbicaciones extends LightningElement {
         return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     }
     mostrarError(e) {
-        const msg = (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.';
+        const msg = avisoParcial(e, (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.');
         this.errorMensaje = msg;
         this.dispatchEvent(new ShowToastEvent({ title: 'Ubicaciones', message: msg, variant: 'error' }));
     }

@@ -32,6 +32,7 @@ import cambiarSeguimiento from '@salesforce/apex/MovimientosColectivoController.
 import enviarCorreo from '@salesforce/apex/ParticipantesPolizaController.enviarCorreo';
 import enviarRenovacionGmm from '@salesforce/apex/RenovacionGmmContributoria.enviar';
 import { llamar, fijarPortal, descargarDocumento } from 'c/portalContexto';
+import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
 const aplicarSitio = (p) => llamar('MovimientosColectivo.aplicar', p, aplicar);
 const compararArchivoSitio = (p) => llamar('MovimientosColectivo.compararArchivo', p, compararArchivo);
@@ -78,6 +79,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     @api readOnly = false;
     @track datos = null;
     @track revision = null;
+    // Avance del envío en lotes («Aplicando lote 2 de 9…»).
+    avance = '';
     @track form = {};
     cargando = false;
     errorMensaje = '';
@@ -1647,12 +1650,17 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const prima = endoso ? endoso.prima : null;
         this.cargando = true;
         try {
-            const r = await aplicarSitio({
+            // Muchos movimientos (p. ej. un archivo con miles de altas) van en varias llamadas: una sola rebasaría los
+            // límites de Apex. Con pocos es una sola llamada, como siempre.
+            const r = await aplicarEnLotes(movs, (lote, o) => aplicarSitio({
                 recordId: this._recordId,
                 movimientosJson: this.enPoliza
-                    ? JSON.stringify({ movimientos: movs, endoso: prima, endosos: primasEndosos || null,
-                        solicitud: (this.vista === 'revision' ? this.comun.solicitud : this.form.solicitud) || 'nueva' })
-                    : JSON.stringify(movs)
+                    ? JSON.stringify({ movimientos: lote, endoso: o.primaEndoso ? prima : null, endosos: primasEndosos || null,
+                        solicitud: o.solicitud, solicitudNueva: o.solicitudNueva })
+                    : JSON.stringify(lote)
+            }), {
+                solicitud: (this.vista === 'revision' ? this.comun.solicitud : this.form.solicitud) || 'nueva',
+                alAvanzar: (n, total) => { this.avance = total > 1 ? `Aplicando lote ${n} de ${total}…` : ''; }
             });
             if (endoso && endoso.tieneArchivo && r.transaccionId) {
                 try {
@@ -1682,9 +1690,18 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             return true;
         } catch (e) {
             this.mostrarError(e);
+            // Parte de los lotes ya quedó aplicada: se muestra la lista con lo que sí se registró.
+            if (e && e.aplicados) {
+                this.cerrarModal();
+                this.vista = 'lista';
+                this.revision = null;
+                await this.cargar();
+                this.avisarCambio();
+            }
             return false;
         } finally {
             this.cargando = false;
+            this.avance = '';
         }
     }
 
@@ -2105,7 +2122,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     }
     mostrarError(e) {
-        const msg = (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.';
+        const msg = avisoParcial(e, (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.');
         this.errorMensaje = msg;
         this.dispatchEvent(new ShowToastEvent({ title: 'Asegurados', message: msg, variant: 'error' }));
     }
