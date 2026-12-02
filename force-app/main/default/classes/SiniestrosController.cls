@@ -412,7 +412,7 @@ public with sharing class SiniestrosController {
 					EstimatedAmount, ActualAmount, SourceSystemIdentifier, InsuredAssetId, Owner.Name,
 					(SELECT Roles, InsurancePolicyParticipant.ParticipantName, ParticipantAccount.Name FROM ClaimParticipants ORDER BY CreatedDate),
 					(SELECT InsurancePolicyAssetId FROM InsuranceClaimAssets ORDER BY CreatedDate LIMIT 1)
-				FROM Claim WHERE PolicyNumberId = :policyId ORDER BY LossDate DESC NULLS LAST, CreatedDate DESC LIMIT :MAX_LISTA
+				FROM Claim WHERE PolicyNumberId = :policyId ORDER BY Name DESC LIMIT :MAX_LISTA
 			]) {
 				Map<String, Object> s = new Map<String, Object>{
 					'id' => c.Id, 'folio' => c.Name, 'estatus' => c.Status, 'cerrado' => c.IsClosed,
