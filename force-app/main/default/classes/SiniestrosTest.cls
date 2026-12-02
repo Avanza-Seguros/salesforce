@@ -59,15 +59,27 @@ private class SiniestrosTest {
 		Test.startTest();
 		Claim c = siniestro(pol.Id, INICIO.addMonths(2));
 		insert c;
-		c = [SELECT Name, Folio__c, AccountId, FinalizedDate FROM Claim WHERE Id = :c.Id];
+		c = [SELECT Name, Folio__c, AccountId, FinalizedDate, CaseId FROM Claim WHERE Id = :c.Id];
 		System.assert(c.Name.startsWith('SIN-'), 'El nombre es el folio: ' + c.Name);
 		System.assertEquals(c.Folio__c, c.Name);
 		System.assertEquals(pol.NameInsuredId, c.AccountId, 'Toma el contratante de la póliza');
 		System.assertEquals(null, c.FinalizedDate);
+		// Su caso: tipo Siniestro, ligado (CaseId y ClaimCase), con la cuenta, la póliza y el folio en el asunto.
+		Case caso = [SELECT RecordType.DeveloperName, Status, AccountId, InsurancePolicy__c, Subject FROM Case WHERE Id = :c.CaseId];
+		System.assertEquals('Siniestro', caso.RecordType.DeveloperName);
+		System.assertEquals('Creado', caso.Status);
+		System.assertEquals(pol.NameInsuredId, caso.AccountId);
+		System.assertEquals(pol.Id, caso.InsurancePolicy__c);
+		System.assert(caso.Subject.contains(c.Name), caso.Subject);
+		System.assertEquals(1, [SELECT COUNT() FROM ClaimCase WHERE ClaimId = :c.Id AND CaseId = :c.CaseId]);
+		update new Claim(Id = c.Id, Status = 'Bajo evaluación');
+		System.assertEquals('En proceso', [SELECT Status FROM Case WHERE Id = :c.CaseId].Status, 'En trámite');
 		update new Claim(Id = c.Id, Status = 'Cerrado');
 		System.assertNotEquals(null, [SELECT FinalizedDate FROM Claim WHERE Id = :c.Id].FinalizedDate, 'Al cerrarse lleva fecha de cierre');
+		System.assertEquals('Concluido', [SELECT Status FROM Case WHERE Id = :c.CaseId].Status, 'Se concluye con el siniestro');
 		update new Claim(Id = c.Id, Status = 'Reabierto');
 		System.assertEquals(null, [SELECT FinalizedDate FROM Claim WHERE Id = :c.Id].FinalizedDate, 'Al reabrirse vuelve a estar en trámite');
+		System.assertEquals('En proceso', [SELECT Status FROM Case WHERE Id = :c.CaseId].Status, 'Se reabre con el siniestro');
 		Test.stopTest();
 	}
 

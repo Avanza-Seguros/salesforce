@@ -21,6 +21,11 @@ public with sharing class Siniestros {
 	private static final String BAJO_EVALUACION = 'Bajo evaluación';
 	private static final String CONCEDIDO = 'Concedido';
 	private static final String PAGADO = 'Pagado';
+	// Caso del siniestro: su tipo de registro y sus estatus (proceso de soporte Mov; no usa «Solicitado», que es de movimientos).
+	private static final String CASO_SINIESTRO = 'Siniestro';
+	private static final String CASO_CREADO = 'Creado';
+	private static final String CASO_EN_PROCESO = 'En proceso';
+	private static final String CASO_CONCLUIDO = 'Concluido';
 	// Aviso que se envía al conceder cada tipo de siniestro.
 	private static final Map<String, String> AVISO_AL_CONCEDER = new Map<String, String>{
 		'Programación de cirugía' => NotificacionesSiniestro.PROGRAMACION,
@@ -73,16 +78,50 @@ public with sharing class Siniestros {
 	/**
 	 * @creation date: 26/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Después de crear el siniestro: su nombre es su folio.
+	 * @description: Después de crear el siniestro: su nombre es su folio y se crea su caso (tipo de registro Siniestro,
+	 *               como el número de movimiento de Control de Folios), ligado al siniestro (CaseId y ClaimCase), con la
+	 *               cuenta, el titular, la póliza y el folio en el asunto.
 	 * @param nuevos: Trigger.new
 	 * @return void
 	 */
 	public static void despuesDeCrear(List<Claim> nuevos) {
-		List<Claim> cambios = new List<Claim>();
-		for (Claim c : [SELECT Id, Name, Folio__c FROM Claim WHERE Id IN :nuevos]) {
-			if (String.isNotBlank(c.Folio__c) && c.Name != c.Folio__c) { cambios.add(new Claim(Id = c.Id, Name = c.Folio__c)); }
+		Schema.RecordTypeInfo tipoCaso = Schema.SObjectType.Case.getRecordTypeInfosByDeveloperName().get(CASO_SINIESTRO);
+		Map<Id, Claim> cambios = new Map<Id, Claim>();
+		Map<Id, Case> casos = new Map<Id, Case>();
+		Map<Id, String> folios = new Map<Id, String>();
+		for (Claim c : [
+			SELECT Id, Name, Folio__c, CaseId, AccountId, Titular__c, PolicyNumberId, LossType, Afectado__c, ClaimReason FROM Claim WHERE Id IN :nuevos
+		]) {
+			String folio = String.isNotBlank(c.Folio__c) ? c.Folio__c : c.Name;
+			folios.put(c.Id, folio);
+			if (folio != c.Name) { cambios.put(c.Id, new Claim(Id = c.Id, Name = folio)); }
+			if (c.CaseId == null && tipoCaso != null) {
+				List<String> asunto = new List<String>{ 'Siniestro ' + folio };
+				if (String.isNotBlank(c.LossType)) { asunto.add(c.LossType); }
+				if (String.isNotBlank(c.Afectado__c)) { asunto.add(c.Afectado__c); }
+				casos.put(c.Id, new Case(RecordTypeId = tipoCaso.getRecordTypeId(), AccountId = c.AccountId, ContactId = c.Titular__c,
+					InsurancePolicy__c = c.PolicyNumberId, Subject = String.join(asunto, ' · ').left(255), Description = c.ClaimReason,
+					Status = CASO_CREADO));
+			}
 		}
-		if (!cambios.isEmpty()) { update cambios; }
+		if (!casos.isEmpty()) {
+			insert casos.values();
+			List<ClaimCase> ligas = new List<ClaimCase>();
+			for (Id claimId : casos.keySet()) {
+				Claim x = cambios.containsKey(claimId) ? cambios.get(claimId) : new Claim(Id = claimId);
+				x.CaseId = casos.get(claimId).Id;
+				cambios.put(claimId, x);
+				ligas.add(new ClaimCase(ClaimId = claimId, CaseId = casos.get(claimId).Id));
+			}
+			insert ligas;
+		}
+		if (!cambios.isEmpty()) { update cambios.values(); }
+	}
+
+	// Estatus del caso del siniestro según el siniestro: concluido al cerrarse; en proceso mientras está en trámite.
+	private static String estatusCaso(Claim c) {
+		if (CERRADOS.contains(c.Status)) { return CASO_CONCLUIDO; }
+		return c.Status == 'Abierto' ? null : CASO_EN_PROCESO;
 	}
 
 	/**
@@ -123,6 +162,7 @@ public with sharing class Siniestros {
 	public static void despuesDeActualizar(List<Claim> nuevos, Map<Id, Claim> anteriores) {
 		List<NotificacionesSiniestro.Aviso> avisos = new List<NotificacionesSiniestro.Aviso>();
 		Set<Id> titulares = new Set<Id>();
+		Map<Id, String> casosPorEstatus = new Map<Id, String>();
 		for (Claim c : nuevos) {
 			Claim ant = anteriores.get(c.Id);
 			Boolean cambio = ant.Status != c.Status || ant.LossType != c.LossType;
@@ -130,6 +170,15 @@ public with sharing class Siniestros {
 				avisos.add(new NotificacionesSiniestro.Aviso(AVISO_AL_CONCEDER.get(c.LossType), c.Id, null));
 			}
 			if (c.Titular__c != null && ant.Status != c.Status && CIERRES_ENCUESTA.contains(c.Status)) { titulares.add(c.Titular__c); }
+			if (ant.Status != c.Status && c.CaseId != null && estatusCaso(c) != null) { casosPorEstatus.put(c.CaseId, estatusCaso(c)); }
+		}
+		// El caso del siniestro sigue al siniestro (sin bajar un caso concluido a menos que el siniestro se reabra).
+		if (!casosPorEstatus.isEmpty()) {
+			List<Case> casos = new List<Case>();
+			for (Case k : [SELECT Id, Status FROM Case WHERE Id IN :casosPorEstatus.keySet()]) {
+				if (k.Status != casosPorEstatus.get(k.Id)) { casos.add(new Case(Id = k.Id, Status = casosPorEstatus.get(k.Id))); }
+			}
+			if (!casos.isEmpty()) { update casos; }
 		}
 		NotificacionesSiniestro.encolar(avisos);
 		if (!titulares.isEmpty()) { new SinCompartir().contarSiniestros(titulares); }
