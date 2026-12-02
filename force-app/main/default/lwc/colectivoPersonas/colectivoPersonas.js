@@ -521,7 +521,7 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             fallas,
             vistas,
             resumen: vistas.map((v) => ({
-                archivo: v.archivo, contratante: v.contratante, aseguradora: nombre(v.encabezado.aseguradoraId) || v.aseguradoraTexto,
+                archivo: v.archivo, contratante: v.contratante, contratantes: v.contratantes || [], aseguradora: nombre(v.encabezado.aseguradoraId) || v.aseguradoraTexto,
                 primaNeta: numero(v.encabezado.primaNeta), primaTotal: this.totalDe(v.encabezado), tamano: this.tamanoDe(v),
                 vigenciaDesde: v.encabezado.vigenciaDesde, vigenciaHasta: v.encabezado.vigenciaHasta, tipoNegocio: v.tipoNegocio
             }))
@@ -693,6 +693,24 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
     contratanteValido(v) {
         const t = this.sinFolio(this.txt(v));
         return /\bcat\b|categ|\bopcion\b|exp global|\(contratante\)|subgrupo|empleados|directivos/.test(fold(t)) ? '' : t;
+    }
+
+    // Empresas contratantes escritas en el encabezado de cada categoría, en el renglón de arriba de la categoría
+    // ("PCE PARAGON SOLUTIONS(MEXICO) SA DE CV 2026-GDL-GM-10-00396" sobre "EXP PROPIA CAT. EMPLEADOS PCE PARAGON
+    // (CONTRATANTE) OPCION 1"), sin el folio. La que más categorías tiene va primero (empate: la primera que aparece).
+    contratantesDeTexto(texto) {
+        const lineas = String(texto || '').split('\n').map((l) => l.trim());
+        const veces = new Map();
+        lineas.forEach((l, i) => {
+            if (i === 0 || !/\(contratante\)/i.test(l) || !/^exp\b|\bcat\b/i.test(fold(l))) { return; }
+            const palabras = lineas[i - 1].split(/\s+/).filter(Boolean);
+            while (palabras.length && /\d/.test(palabras[palabras.length - 1])) { palabras.pop(); }
+            const nombre = this.contratanteValido(palabras.join(' '));
+            if (nombre.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '').length >= 3 && !/cotizaci|\bpoliza\b/.test(fold(nombre))) {
+                veces.set(nombre, (veces.get(nombre) || 0) + 1);
+            }
+        });
+        return [...veces.keys()].sort((a, b) => veces.get(b) - veces.get(a));
     }
 
     // Quita el folio o número de póliza que la aseguradora pone antes o después del nombre ("5-507687 MATERIALES
@@ -929,7 +947,9 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
                 encabezado.primaTotal = total;
             }
         }
-        return { encabezado, categorias, formasPago, avisos, aseguradoraTexto: this.txt(d.aseguradora), contratante: this.contratanteValido(d.contratante) };
+        // Contratante: el que leyó la IA y, si tomó la categoría o no trajo ninguno, el de los encabezados del documento.
+        const contratantes = [...new Set([this.contratanteValido(d.contratante), ...this.contratantesDeTexto(texto)].filter(Boolean))];
+        return { encabezado, categorias, formasPago, avisos, aseguradoraTexto: this.txt(d.aseguradora), contratante: contratantes[0] || '', contratantes };
     }
 
     // Total anual de cada forma de pago: primer pago + subsecuentes; si la aseguradora solo da el importe de cada pago, ese × número de pagos.
