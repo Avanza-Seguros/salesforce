@@ -19,6 +19,7 @@ export default class DatosSolicitudPago extends LightningElement {
     opcionesDocumentacion = [];
     puedeDocumentos = false;
     tiposCargados = false;
+    _inicial = null;
 
     @wire(tiposDocumento)
     tipos({ data, error }) {
@@ -34,6 +35,17 @@ export default class DatosSolicitudPago extends LightningElement {
     }
 
     get sinLicencia() { return this.tiposCargados && !this.puedeDocumentos; }
+
+    // Datos que se encontraron en los documentos del siniestro: llenan lo vacío y suman la documentación.
+    @api
+    get inicial() { return this._inicial; }
+    set inicial(v) {
+        this._inicial = v;
+        if (!v) { return; }
+        if ((this.monto === null || this.monto === '') && v.monto) { this.monto = v.monto; }
+        if (!this.referencia && v.referencia) { this.referencia = v.referencia; }
+        if (v.documentos && v.documentos.length) { this.documentos = [...new Set([...(this.documentos || []), ...v.documentos])]; }
+    }
 
     handleCampo(e) {
         const campo = e.target.dataset.campo;

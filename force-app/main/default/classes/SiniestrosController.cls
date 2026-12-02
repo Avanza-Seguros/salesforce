@@ -582,8 +582,7 @@ public with sharing class SiniestrosController {
 	}
 
 	// El usuario puede crear documentos de la lista de FSC (tiene la licencia Document Checklist y el permiso).
-	@TestVisible
-	private static Boolean puedeRegistrarDocumentos() {
+	public static Boolean puedeRegistrarDocumentos() {
 		Map<String, Schema.SObjectType> objetos = Schema.getGlobalDescribe();
 		Schema.SObjectType documento = objetos.get(OBJ_DOCUMENTO);
 		return documento != null && objetos.containsKey(OBJ_TIPO_DOCUMENTO) && documento.getDescribe().isCreateable();

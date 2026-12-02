@@ -1,0 +1,43 @@
+<template>
+    <div class="documentos">
+        <p class="sub">Sube lo que entregó el cliente (informe médico, aviso, facturas en PDF y XML, estudios, recetas…) y pulsa «Leer documentos» para llenar la captura. Al registrar el siniestro se adjuntan a él y a su solicitud de pago.</p>
+        <lightning-input type="file" label="Documentos del siniestro" variant="label-hidden" multiple
+            accept=".pdf,.xml,.jpg,.jpeg,.png,.heic,.webp,.tif,.tiff" onchange={handleArchivos}></lightning-input>
+        <template lwc:if={hayArchivos}>
+            <table class="slds-table slds-table_cell-buffer slds-table_bordered tabla slds-m-top_x-small">
+                <thead>
+                    <tr class="slds-line-height_reset">
+                        <th scope="col">Archivo</th>
+                        <th scope="col">Lectura</th>
+                        <template lwc:if={puedeTipos}><th scope="col" class="col-tipo">Tipo de documento</th></template>
+                        <th scope="col" class="col-quitar"><span class="slds-assistive-text">Quitar</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template for:each={archivos} for:item="a">
+                        <tr key={a.key}>
+                            <td class="slds-cell-wrap"><span class="nombre">{a.nombre}</span> <span class="sub">{a.tamanoTxt}</span></td>
+                            <td class="slds-cell-wrap"><span class={a.claseEstado}>{a.estado}</span></td>
+                            <template lwc:if={puedeTipos}>
+                                <td>
+                                    <lightning-combobox label="Tipo de documento" variant="label-hidden" options={opcionesTipo}
+                                        value={a.tipoDocumentoId} data-key={a.key} onchange={handleTipo} dropdown-alignment="auto"></lightning-combobox>
+                                </td>
+                            </template>
+                            <td>
+                                <lightning-button-icon icon-name="utility:close" variant="bare" alternative-text="Quitar" title="Quitar"
+                                    data-key={a.key} onclick={handleQuitar}></lightning-button-icon>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+            <div class="acciones slds-m-top_x-small">
+                <lightning-button label={textoBoton} icon-name="utility:einstein" variant="brand-outline" onclick={leer} disabled={leyendo}></lightning-button>
+                <span class="sub">{progreso}</span>
+            </div>
+        </template>
+        <template lwc:if={error}><div class="aviso-error slds-m-top_x-small">{error}</div></template>
+        <template lwc:if={leyendo}><lightning-spinner alternative-text="Leyendo documentos" size="small"></lightning-spinner></template>
+    </div>
+</template>

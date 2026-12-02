@@ -39,7 +39,13 @@
                         <template lwc:if={puedeCambiarPoliza}><lightning-button variant="base" label="Cambiar" onclick={cambiarPoliza}></lightning-button></template>
                     </div>
 
-                    <!-- 2. Lo afectado: asegurado del censo, vehículo o ubicación de la póliza -->
+                    <!-- 2. Documentos: la IA los lee para llenar la captura; se adjuntan al registrar -->
+                    <h3 class="seccion">Documentos</h3>
+                    <c-documentos-siniestro familia={familia} tipos-siniestro={picklists.tipo} causas={picklists.causa}
+                        onleidos={handleLeidos}></c-documentos-siniestro>
+                    <template lwc:if={avisoDocumentos}><div class="aviso-docs slds-m-top_x-small">{avisoDocumentos}</div></template>
+
+                    <!-- 3. Lo afectado: asegurado del censo, vehículo o ubicación de la póliza -->
                     <h3 class="seccion">{tituloAfectado}</h3>
                     <template lwc:if={conBuscador}>
                         <lightning-input type="search" label="Buscar" variant="label-hidden" placeholder={placeholderAfectado}
@@ -54,7 +60,7 @@
                     </template>
                     <p class="sub slds-m-top_xx-small">{ayudaAfectado}</p>
 
-                    <!-- 3. Siniestro -->
+                    <!-- 4. Siniestro -->
                     <h3 class="seccion">Siniestro</h3>
                     <div class="siniestro slds-grid slds-wrap slds-gutters_x-small">
                         <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
@@ -107,12 +113,12 @@
                         </div>
                     </div>
 
-                    <!-- 4. Primera solicitud de pago -->
+                    <!-- 5. Primera solicitud de pago -->
                     <h3 class="seccion">Solicitud de pago</h3>
                     <lightning-input type="checkbox" label={textoSolicitud} checked={conSolicitud}
                         onchange={handleConSolicitud}></lightning-input>
                     <template lwc:if={conSolicitud}>
-                        <div class="slds-m-top_x-small"><c-datos-solicitud-pago></c-datos-solicitud-pago></div>
+                        <div class="slds-m-top_x-small"><c-datos-solicitud-pago inicial={inicialSolicitud}></c-datos-solicitud-pago></div>
                     </template>
                 </template>
             </template>
@@ -142,6 +148,6 @@
                 <lightning-button label="Abrir siniestro" variant="brand" class="slds-m-left_x-small" onclick={abrirSiniestro}></lightning-button>
             </template>
         </footer>
-        <template lwc:if={guardando}><lightning-spinner alternative-text="Registrando" size="small"></lightning-spinner></template>
+        <template lwc:if={guardando}><lightning-spinner alternative-text={textoGuardando} size="small"></lightning-spinner></template>
     </article>
 </template>

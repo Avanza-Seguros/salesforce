@@ -7,6 +7,10 @@
 // Reemplaza el botón Nuevo de los siniestros (c:nuevoSiniestroOverride); desde la póliza se abre en una ventana
 // (c-siniestro-modal) con la póliza fija y, desde un renglón de Asegurados, Vehículos o Ubicaciones, con lo afectado
 // ya elegido: la lista solo trae ese asegurado (y sus dependientes si es titular) o ese bien, sin buscador.
+// Documentos (c-documentos-siniestro): lo que entregó el cliente se lee con la IA y llena los campos vacíos (lo
+// afectado, si se encuentra en la póliza; tipo, causa, fechas, diagnóstico, hospital o lugar, número de siniestro y la
+// solicitud de pago con su monto y su documentación). Al registrar, los archivos de hasta 3 MB se adjuntan al
+// siniestro, a su solicitud y al documento de su tipo; los más pesados se suben en la pantalla final.
 import { LightningElement, api, wire } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
@@ -18,8 +22,19 @@ import datosPoliza from '@salesforce/apex/SiniestrosController.datosPoliza';
 import buscarAsegurados from '@salesforce/apex/SiniestrosController.buscarAsegurados';
 import buscarBienes from '@salesforce/apex/SiniestrosController.buscarBienes';
 import crearSiniestro from '@salesforce/apex/SiniestrosController.crearSiniestro';
+import adjuntarArchivo from '@salesforce/apex/SiniestroDocumentos.adjuntarArchivo';
+import { fold } from 'c/lectorArchivos';
 
 const ESPERA_BUSQUEDA = 350;
+// Archivos que se adjuntan solos al registrar (los más pesados se suben en la pantalla final).
+const MAX_ADJUNTO = 3 * 1024 * 1024;
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const leerBase64 = (file) => new Promise((ok, mal) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => mal(r.error);
+    r.readAsDataURL(file);
+});
 const COLUMNAS_ASEGURADOS = [
     { label: 'Asegurado', fieldName: 'nombre' },
     { label: 'Certificado', fieldName: 'certificado', initialWidth: 130 },
@@ -83,10 +98,17 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
     correoContratante = '';
     correoEditado = false;
     conSolicitud = false;
+    // Datos de la solicitud de pago que se encontraron en los documentos (monto, referencia y documentación).
+    inicialSolicitud = null;
+    avisoDocumentos = '';
     guardando = false;
+    textoGuardando = 'Registrando';
     error = '';
     // Resultado
     creado = null;
+    // Documentos al registrar: cuántos se adjuntaron y cuáles hay que subir a mano.
+    adjuntados = 0;
+    porSubir = [];
 
     connectedCallback() {
         this.delRenglon = this.participanteId || this.bienId || null;
@@ -282,6 +304,85 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
     get fechaMin() { return this.poliza ? this.poliza.inicio : null; }
     get fechaMax() { return this.poliza ? this.poliza.fin : null; }
 
+    // ===== Documentos =====
+    // Lo que la IA encontró en los documentos llena los campos vacíos (no cambia lo que ya se capturó).
+    async handleLeidos(e) {
+        const { datos, montoFacturas, tiposDocumento } = e.detail || {};
+        const d = datos || {};
+        const personas = this.esPersonas;
+        const llenos = [];
+        const cambios = {};
+        const poner = (campo, valor, etiqueta) => {
+            if (valor === null || valor === undefined || valor === '' || this.form[campo]) { return; }
+            cambios[campo] = valor;
+            llenos.push(etiqueta);
+        };
+        poner('tipo', this.valorDe(this.picklists.tipo, d.tipo), 'tipo');
+        poner('causa', this.valorDe(this.picklists.causa, d.causa), 'causa');
+        poner('fecha', FECHA_ISO.test(d.fechaSiniestro || '') ? d.fechaSiniestro : null, 'fecha');
+        poner('diagnostico', d.diagnostico ? String(d.diagnostico).slice(0, 255) : null, personas ? 'diagnóstico' : 'descripción');
+        if (personas) {
+            poner('fechaAtencion', FECHA_ISO.test(d.fechaAtencion || '') ? d.fechaAtencion : null, 'fecha de atención');
+            poner('hospital', d.hospital, 'hospital');
+        } else {
+            poner('lugar', d.lugar ? String(d.lugar).slice(0, 255) : null, 'lugar');
+        }
+        poner('numeroAseguradora', d.numeroSiniestro ? String(d.numeroSiniestro).slice(0, 255) : null, 'número de siniestro');
+        poner('observaciones', d.observaciones, 'observaciones');
+        this.form = { ...this.form, ...cambios };
+        // Un reembolso trae su solicitud de pago, igual que al elegirlo a mano.
+        if (cambios.tipo && personas) { this.conSolicitud = cambios.tipo === 'Reembolso' || this.conSolicitud; }
+        // Solicitud de pago: monto (el de las facturas XML o el que encontró la IA), referencia y documentación.
+        const monto = montoFacturas !== null && montoFacturas !== undefined ? montoFacturas : Number(d.montoReclamado) || null;
+        const documentos = tiposDocumento || [];
+        if (monto || d.referencia || documentos.length) {
+            this.inicialSolicitud = { monto, referencia: d.referencia ? String(d.referencia).slice(0, 255) : null, documentos };
+            if (monto) { this.conSolicitud = true; llenos.push('monto reclamado'); }
+            if (documentos.length) { llenos.push('documentación ingresada'); }
+        }
+        const afectado = await this.buscarAfectado(d);
+        if (afectado) { llenos.unshift(personas ? 'asegurado' : (this.familia === 'autos' ? 'vehículo' : 'ubicación')); }
+        const noEncontrado = !afectado && !this.elegidoId && d.afectado
+            ? ` No se encontró a «${d.afectado}» en la póliza: elígelo en la lista.` : '';
+        this.avisoDocumentos = (llenos.length
+            ? `Se llenó desde los documentos: ${llenos.join(', ')}. Revísalo antes de registrar.`
+            : 'Los documentos no traen datos nuevos para la captura.') + noEncontrado;
+    }
+    // Valor de una lista que corresponde al texto de la IA (por valor o etiqueta, sin acentos ni mayúsculas).
+    valorDe(opciones, texto) {
+        if (!texto) { return null; }
+        const o = (opciones || []).find((x) => fold(x.value) === fold(texto) || fold(x.label) === fold(texto));
+        return o ? o.value : null;
+    }
+    // Lo afectado según los documentos, si aún no se eligió: se busca en la póliza por certificado, serie o placas
+    // y luego por nombre; se elige si queda uno (o el de nombre exacto).
+    async buscarAfectado(d) {
+        if (this.elegidoId || this.delRenglon || !this.poliza) { return false; }
+        const personas = this.esPersonas;
+        const buscados = (personas ? [d.certificado, d.afectado]
+            : this.familia === 'autos' ? [d.serie, d.placas, d.afectado] : [d.lugar, d.afectado])
+            .map((x) => (x ? String(x).trim() : '')).filter((x) => x.length >= 3);
+        for (const t of buscados) {
+            this.texto = t;
+            // eslint-disable-next-line no-await-in-loop
+            await this.buscar();
+            const exacto = this.opciones.filter((o) => fold(o.nombre) === fold(d.afectado));
+            const elegido = this.opciones.length === 1 ? this.opciones[0] : (exacto.length === 1 ? exacto[0] : null);
+            if (elegido) {
+                this.elegidoId = elegido.id;
+                this.ajustarCobertura();
+                this.sugerirCorreo();
+                return true;
+            }
+        }
+        // Sin uno claro: la lista completa para elegir a mano.
+        if (buscados.length) {
+            this.texto = '';
+            await this.buscar();
+        }
+        return false;
+    }
+
     // ===== Guardar =====
     async guardar() {
         this.error = '';
@@ -289,12 +390,20 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         if (!this.elegidoId) { this.error = `Elige ${this.esPersonas ? 'al asegurado afectado' : (this.familia === 'autos' ? 'el vehículo afectado' : 'la ubicación afectada')}.`; return; }
         const campos = [...this.template.querySelectorAll('.siniestro lightning-input, .siniestro lightning-combobox, .siniestro lightning-textarea')];
         if (!campos.reduce((v, c) => c.reportValidity() && v, true)) { return; }
+        const docs = this.template.querySelector('c-documentos-siniestro');
+        const archivos = docs ? docs.archivosParaAdjuntar() : [];
         let solicitud = null;
         if (this.conSolicitud) {
             solicitud = this.template.querySelector('c-datos-solicitud-pago').valores();
             if (!solicitud) { return; }
+            // Cada archivo con tipo tiene su documento en la lista de la solicitud, para adjuntarlo ahí.
+            const tipos = docs ? docs.tiposEntregados() : [];
+            if (tipos.length) {
+                solicitud = { ...solicitud, documentos: [...new Set([...(solicitud.documentos || []), ...tipos])] };
+            }
         }
         this.guardando = true;
+        this.textoGuardando = 'Registrando';
         try {
             const personas = this.esPersonas;
             const r = await crearSiniestro({ datosJson: JSON.stringify({
@@ -303,6 +412,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
                 hospital: personas ? this.form.hospital : null, fechaAtencion: personas ? this.form.fechaAtencion : null,
                 lugar: personas ? null : this.form.lugar, solicitud
             }) });
+            await this.adjuntar(r, archivos);
             this.creado = r;
             this.dispatchEvent(new CustomEvent('creado', { detail: { claimId: r.claimId, folio: r.folio } }));
             this.dispatchEvent(new ShowToastEvent({ title: 'Siniestro', variant: 'success', message: `Se registró el siniestro ${r.folio}.` }));
@@ -312,13 +422,48 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
             this.guardando = false;
         }
     }
+    // Adjunta al siniestro, a su solicitud y al documento de su tipo los archivos que se subieron en Documentos.
+    async adjuntar(r, archivos) {
+        this.adjuntados = 0;
+        this.porSubir = [];
+        let i = 0;
+        for (const a of archivos) {
+            i++;
+            if (a.tamano > MAX_ADJUNTO) { this.porSubir.push(a.nombre); continue; }
+            this.textoGuardando = `Adjuntando documento ${i} de ${archivos.length}`;
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                const base64 = await leerBase64(a.file);
+                // eslint-disable-next-line no-await-in-loop
+                await adjuntarArchivo({ claimId: r.claimId, solicitudId: r.solicitudId || null, nombre: a.nombre, base64,
+                    tipoDocumentoId: a.tipoDocumentoId || null });
+                this.adjuntados++;
+            } catch (e) {
+                this.porSubir.push(a.nombre);
+            }
+        }
+        this.porSubir = [...this.porSubir];
+    }
     get destinoArchivos() { return this.creado ? (this.creado.solicitudId || this.creado.claimId) : null; }
     get textoArchivos() {
-        if (this.creado && this.creado.solicitudId) {
-            return this.esPersonas ? 'Adjunta los documentos del reembolso (facturas, informe médico, estudios…).'
-                : 'Adjunta los documentos de la reclamación (fotos, presupuesto, facturas…).';
+        const partes = [];
+        if (this.adjuntados) {
+            partes.push(`Se adjuntaron ${this.adjuntados} documento(s) al siniestro${this.creado && this.creado.solicitudId ? ' y a su solicitud de pago' : ''}.`);
         }
-        return 'Adjunta los documentos del siniestro.';
+        if (this.porSubir.length) {
+            partes.push(`Sube aquí: ${this.porSubir.join(', ')} (pesan más de 3 MB o no se pudieron adjuntar).`);
+        }
+        if (!partes.length) {
+            if (this.creado && this.creado.solicitudId) {
+                partes.push(this.esPersonas ? 'Adjunta los documentos del reembolso (facturas, informe médico, estudios…).'
+                    : 'Adjunta los documentos de la reclamación (fotos, presupuesto, facturas…).');
+            } else {
+                partes.push('Adjunta los documentos del siniestro.');
+            }
+        } else if (!this.porSubir.length) {
+            partes.push('Si falta alguno, súbelo aquí.');
+        }
+        return partes.join(' ');
     }
     handleArchivos(e) {
         const n = (e.detail.files || []).length;
@@ -338,6 +483,10 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         this.form = { ...this.form, tipo: null, causa: null, fecha: null, diagnostico: '', hospital: '', fechaAtencion: null, lugar: '',
             numeroAseguradora: '', observaciones: '' };
         this.conSolicitud = false;
+        this.inicialSolicitud = null;
+        this.avisoDocumentos = '';
+        this.adjuntados = 0;
+        this.porSubir = [];
         this.correoEditado = false;
         this.ajustarCobertura();
         this.sugerirCorreo();

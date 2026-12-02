@@ -1,0 +1,200 @@
+// documentosSiniestro/documentosSiniestro.js
+// Documentos de Nuevo siniestro: el ejecutivo sube lo que entregó el cliente (informe médico, aviso de accidente,
+// facturas en PDF y XML, estudios, recetas…) y «Leer documentos» saca su texto en el navegador (pdf.js; de una
+// factura XML CFDI, emisor, fecha, total y UUID) y lo manda a la IA (SiniestroDocumentos.leerDocumentos, plantilla
+// Extractor_Siniestro). Avisa con «leidos» los datos encontrados para llenar la captura y el tipo de cada documento.
+// Las imágenes y los PDF escaneados no se leen, pero se adjuntan igual. Al registrar, c-nuevo-siniestro toma los
+// archivos (archivosParaAdjuntar) y los tipos entregados (tiposEntregados) para la documentación de la solicitud.
+import { LightningElement, api, wire } from 'lwc';
+import { paginasPdf, fold } from 'c/lectorArchivos';
+import tiposDocumento from '@salesforce/apex/SiniestrosController.tiposDocumento';
+import leerDocumentos from '@salesforce/apex/SiniestroDocumentos.leerDocumentos';
+
+// Texto que se manda a la IA: por archivo y en total.
+const MAX_POR_ARCHIVO = 15000;
+const MAX_TEXTO = 60000;
+const EXT_PDF = /\.pdf$/i;
+const EXT_XML = /\.xml$/i;
+const EXT_IMAGEN = /\.(jpe?g|png|gif|bmp|heic|webp|tiff?)$/i;
+const FAMILIAS = { personas: 'personas (gastos médicos, vida, accidentes personales)', autos: 'autos', danos: 'daños' };
+
+let siguiente = 0;
+const tamanoTxt = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const moneda = (n) => Number(n).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+
+export default class DocumentosSiniestro extends LightningElement {
+    @api familia = 'personas';
+    // Valores válidos de la captura (tipo de registro del siniestro): la IA responde con ellos.
+    @api tiposSiniestro = [];
+    @api causas = [];
+
+    archivos = [];
+    tipos = [];
+    puedeTipos = false;
+    leyendo = false;
+    progreso = '';
+    error = '';
+
+    @wire(tiposDocumento)
+    cargarTipos({ data }) {
+        if (!data) { return; }
+        this.puedeTipos = data.puede === true;
+        this.tipos = (data.tipos || []).map((t) => ({ label: t.label, value: t.value }));
+        // Las facturas XML que ya estaban quedan con su tipo.
+        this.archivos = this.archivos.map((a) => (a.cfdi && !a.tipoDocumentoId ? { ...a, tipoDocumentoId: this.tipoFacturas } : a));
+    }
+
+    get hayArchivos() { return this.archivos.length > 0; }
+    get opcionesTipo() { return [{ label: 'Sin tipo', value: '' }].concat(this.tipos); }
+    get tipoFacturas() {
+        const t = this.tipos.find((x) => fold(x.label) === 'facturas');
+        return t ? t.value : '';
+    }
+    get textoBoton() { return this.archivos.some((a) => a.texto !== null) ? 'Volver a leer' : 'Leer documentos'; }
+
+    handleArchivos(e) {
+        const nuevos = [...((e.detail && e.detail.files) || [])]
+            .filter((f) => !this.archivos.some((a) => a.nombre === f.name && a.tamano === f.size));
+        this.archivos = this.archivos.concat(nuevos.map((f) => this.nuevoArchivo(f)));
+        this.error = '';
+    }
+    nuevoArchivo(f) {
+        const imagen = EXT_IMAGEN.test(f.name) || (f.type || '').startsWith('image/');
+        return {
+            key: `doc-${++siguiente}`, file: f, nombre: f.name, tamano: f.size, tamanoTxt: tamanoTxt(f.size),
+            tipoDocumentoId: '', texto: null, cfdi: null,
+            estado: imagen ? 'Imagen: no se lee, se adjunta' : 'Por leer', claseEstado: imagen ? 'estado aviso' : 'estado'
+        };
+    }
+    handleQuitar(e) {
+        const k = e.currentTarget.dataset.key;
+        this.archivos = this.archivos.filter((a) => a.key !== k);
+    }
+    handleTipo(e) {
+        const k = e.target.dataset.key;
+        const v = e.detail.value || '';
+        this.archivos = this.archivos.map((a) => (a.key === k ? { ...a, tipoDocumentoId: v } : a));
+    }
+
+    // ===== Lectura =====
+    async leer() {
+        this.error = '';
+        this.leyendo = true;
+        try {
+            const partes = [];
+            const leidos = [];
+            for (const a of this.archivos) {
+                // eslint-disable-next-line no-await-in-loop
+                const x = a.texto === null ? { ...a, ...(await this.leerArchivo(a)) } : a;
+                leidos.push(x);
+                if (x.texto) { partes.push(`=== ARCHIVO: ${x.nombre} ===\n${x.texto.slice(0, MAX_POR_ARCHIVO)}`); }
+            }
+            this.archivos = leidos;
+            if (!partes.length) {
+                this.error = 'No se pudo leer texto de los documentos (¿son imágenes o PDF escaneados?). Llena la captura a mano; los archivos se adjuntan igual al registrar.';
+                return;
+            }
+            this.progreso = 'La IA está leyendo los documentos…';
+            const texto = (this.encabezado() + partes.join('\n')).slice(0, MAX_TEXTO);
+            const datos = JSON.parse(await leerDocumentos({ texto }) || '{}');
+            this.aplicarTipos(datos.documentos);
+            const facturas = this.archivos.filter((a) => a.cfdi && a.cfdi.total !== null);
+            const montoFacturas = facturas.length ? Math.round(facturas.reduce((s, a) => s + a.cfdi.total, 0) * 100) / 100 : null;
+            this.dispatchEvent(new CustomEvent('leidos', { detail: { datos, montoFacturas, tiposDocumento: this.tiposEntregados() } }));
+            this.progreso = 'Listo: revisa los datos que se llenaron.';
+        } catch (e) {
+            this.progreso = '';
+            this.error = (e && e.body && e.body.message) || (e && e.message) || 'No se pudieron leer los documentos.';
+        } finally {
+            this.leyendo = false;
+        }
+    }
+
+    // Texto de un archivo: PDF con pdf.js, factura XML CFDI resumida (otro XML tal cual) e imágenes sin texto.
+    async leerArchivo(a) {
+        try {
+            if (EXT_PDF.test(a.nombre) || a.file.type === 'application/pdf') {
+                const paginas = await paginasPdf(this, a.file, (m) => { this.progreso = `${a.nombre}: ${m}`; });
+                const texto = paginas.join('\n').trim();
+                return texto.length > 20
+                    ? { texto, estado: `Leído (${paginas.length} pág.)`, claseEstado: 'estado ok' }
+                    : { texto: '', estado: 'Sin texto (¿escaneado?): se adjunta', claseEstado: 'estado aviso' };
+            }
+            if (EXT_XML.test(a.nombre) || /xml/.test(a.file.type || '')) {
+                const crudo = await a.file.text();
+                const cfdi = this.leerCfdi(crudo);
+                if (cfdi) {
+                    return { texto: cfdi.texto, cfdi, tipoDocumentoId: a.tipoDocumentoId || this.tipoFacturas,
+                        estado: cfdi.total !== null ? `Factura XML: ${moneda(cfdi.total)}` : 'Factura XML', claseEstado: 'estado ok' };
+                }
+                return { texto: crudo.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), estado: 'Leído', claseEstado: 'estado ok' };
+            }
+            return { texto: '', estado: 'Imagen: no se lee, se adjunta', claseEstado: 'estado aviso' };
+        } catch (e) {
+            return { texto: '', estado: 'No se pudo leer: se adjunta', claseEstado: 'estado aviso' };
+        }
+    }
+
+    // Factura electrónica (CFDI 3.3 o 4.0): emisor, receptor, fecha, folio, total, UUID y conceptos.
+    leerCfdi(crudo) {
+        const doc = new DOMParser().parseFromString(crudo, 'application/xml');
+        const raiz = doc.documentElement;
+        if (!raiz || raiz.localName !== 'Comprobante') { return null; }
+        const uno = (nombre) => doc.getElementsByTagNameNS('*', nombre)[0];
+        const attr = (el, n) => (el ? el.getAttribute(n) || '' : '');
+        const emisor = uno('Emisor');
+        const receptor = uno('Receptor');
+        const timbre = uno('TimbreFiscalDigital');
+        const conceptos = [...doc.getElementsByTagNameNS('*', 'Concepto')].slice(0, 15)
+            .map((c) => `${attr(c, 'Descripcion')} (${attr(c, 'Importe')})`);
+        const total = Number(attr(raiz, 'Total'));
+        const texto = [
+            'FACTURA ELECTRÓNICA CFDI (XML)',
+            `Emisor: ${attr(emisor, 'Nombre')} RFC ${attr(emisor, 'Rfc')}`,
+            `Receptor: ${attr(receptor, 'Nombre')} RFC ${attr(receptor, 'Rfc')}`,
+            `Fecha: ${attr(raiz, 'Fecha')}  Serie y folio: ${attr(raiz, 'Serie')} ${attr(raiz, 'Folio')}`,
+            `Subtotal: ${attr(raiz, 'SubTotal')}  Total: ${attr(raiz, 'Total')} ${attr(raiz, 'Moneda')}`,
+            `UUID: ${attr(timbre, 'UUID')}`,
+            `Conceptos: ${conceptos.join('; ')}`
+        ].join('\n');
+        return { texto, total: isNaN(total) ? null : total };
+    }
+
+    // Lo que la IA necesita saber antes de los documentos: la familia y los valores válidos.
+    encabezado() {
+        const lista = (l) => (l || []).map((o) => o.value).join(' | ');
+        return [
+            `FAMILIA: ${FAMILIAS[this.familia] || FAMILIAS.personas}`,
+            `TIPOS DE SINIESTRO VÁLIDOS: ${lista(this.tiposSiniestro)}`,
+            `CAUSAS VÁLIDAS: ${lista(this.causas)}`,
+            `TIPOS DE DOCUMENTO VÁLIDOS: ${this.tipos.map((t) => t.label).join(' | ')}`,
+            ''
+        ].join('\n');
+    }
+
+    // Tipo de cada archivo según la IA (sin cambiar el que eligió el ejecutivo).
+    aplicarTipos(documentos) {
+        if (!Array.isArray(documentos) || !this.tipos.length) { return; }
+        const porNombre = new Map();
+        // El nombre a veces regresa con su encabezado («=== ARCHIVO: nombre ===»).
+        const limpio = (n) => fold(String(n || '').replace(/^[\s=]*ARCHIVO:\s*/i, '').replace(/[\s=]+$/, ''));
+        documentos.forEach((d) => {
+            const t = d && this.tipos.find((x) => fold(x.label) === fold(d.tipo));
+            if (t) { porNombre.set(limpio(d.archivo), t.value); }
+        });
+        this.archivos = this.archivos.map((a) => (a.tipoDocumentoId || !porNombre.has(fold(a.nombre)) ? a
+            : { ...a, tipoDocumentoId: porNombre.get(fold(a.nombre)) }));
+    }
+
+    // ===== Para registrar =====
+    // Archivos para adjuntar al siniestro, con su tipo de documento.
+    @api
+    archivosParaAdjuntar() {
+        return this.archivos.map((a) => ({ file: a.file, nombre: a.nombre, tamano: a.tamano, tipoDocumentoId: a.tipoDocumentoId || null }));
+    }
+    // Tipos de documento entregados (para la documentación ingresada de la solicitud).
+    @api
+    tiposEntregados() {
+        return [...new Set(this.archivos.map((a) => a.tipoDocumentoId).filter((t) => t))];
+    }
+}

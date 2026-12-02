@@ -1,0 +1,115 @@
+/**
+ * @creation date: 01/12/2026
+ * @author: Sergio Uribe Toledo - Volestra
+ * @description: Documentos de Nuevo siniestro (c-documentos-siniestro): la IA lee el texto de los documentos que se
+ *               suben (informe médico, aviso de accidente, facturas, estudios…; el texto lo saca el navegador: pdf.js y
+ *               las facturas XML) con la plantilla Extractor_Siniestro y regresa los datos para llenar la captura. Al
+ *               registrar el siniestro, cada archivo se adjunta al siniestro, a su solicitud de pago y al documento de
+ *               su tipo en la lista de documentos de FSC (DocumentChecklistItem, si se tiene la licencia Document
+ *               Checklist).
+ */
+public with sharing class SiniestroDocumentos {
+
+	private static final String PROMPT = 'Extractor_Siniestro';
+	private static final String PROMPT_INPUT = 'Input:TextoDocumentos';
+	private static final Integer MAX_TEXTO = 60000;
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Lee con la IA el texto de los documentos del siniestro.
+	 * @param texto: texto de los documentos, cada uno precedido de «=== ARCHIVO: nombre ===»; al inicio, los valores
+	 *               válidos (tipos de siniestro, causas y tipos de documento) para que la IA responda con ellos.
+	 * @return JSON con los datos del siniestro (asegurado o bien, tipo, causa, fechas, diagnóstico, hospital o lugar,
+	 *         número de siniestro, monto, referencia y el tipo de cada documento).
+	 */
+	@AuraEnabled(cacheable=false)
+	public static String leerDocumentos(String texto) {
+		if (String.isBlank(texto)) { throw CensoColectivoController.error('No se recibió texto de los documentos para leer.'); }
+		String respuesta;
+		try {
+			// En pruebas no se llama al modelo: se usa la respuesta de prueba.
+			respuesta = Test.isRunningTest() ? respuestaPrueba : generar(texto.length() > MAX_TEXTO ? texto.substring(0, MAX_TEXTO) : texto);
+		} catch (Exception e) {
+			throw CensoColectivoController.error('No se pudieron leer los documentos: ' + e.getMessage());
+		}
+		if (String.isBlank(respuesta)) { throw CensoColectivoController.error('La IA no devolvió datos de los documentos.'); }
+		return limpiarJson(respuesta);
+	}
+
+	// Respuesta de la IA en las pruebas.
+	@TestVisible
+	private static String respuestaPrueba = '{}';
+
+	// Texto que regresa la plantilla Extractor_Siniestro (null si no regresa nada).
+	@TestVisible
+	private static String generar(String texto) {
+		ConnectApi.WrappedValue valor = new ConnectApi.WrappedValue();
+		valor.value = texto;
+		ConnectApi.EinsteinPromptTemplateGenerationsInput entrada = new ConnectApi.EinsteinPromptTemplateGenerationsInput();
+		entrada.additionalConfig = new ConnectApi.EinsteinLlmAdditionalConfigInput();
+		entrada.additionalConfig.applicationName = 'PromptBuilderPreview';
+		entrada.isPreview = false;
+		entrada.inputParams = new Map<String, ConnectApi.WrappedValue>{ PROMPT_INPUT => valor };
+		ConnectApi.EinsteinPromptTemplateGenerationsRepresentation gen = ConnectApi.EinsteinLLM.generateMessagesForPromptTemplate(PROMPT, entrada);
+		return gen == null || gen.generations == null || gen.generations.isEmpty() ? null : gen.generations[0].text;
+	}
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Adjunta un archivo al siniestro y, si se registró, a su solicitud de pago y al documento de su tipo
+	 *               en la lista de documentos de FSC de esa solicitud.
+	 * @param claimId: siniestro.
+	 * @param solicitudId: solicitud de pago del siniestro (opcional).
+	 * @param nombre: nombre del archivo.
+	 * @param base64: contenido del archivo en Base64.
+	 * @param tipoDocumentoId: tipo de documento (DocumentType) del archivo (opcional).
+	 * @return Id del ContentDocument.
+	 */
+	@AuraEnabled(cacheable=false)
+	public static Id adjuntarArchivo(Id claimId, Id solicitudId, String nombre, String base64, Id tipoDocumentoId) {
+		if (String.isBlank(base64) || String.isBlank(nombre)) { throw CensoColectivoController.error('El archivo está vacío.'); }
+		if ([SELECT COUNT() FROM Claim WHERE Id = :claimId] == 0) { throw CensoColectivoController.error('No tienes acceso al siniestro.'); }
+		if (solicitudId != null && [SELECT COUNT() FROM PaymentRequest WHERE Id = :solicitudId AND ClaimId = :claimId] == 0) {
+			throw CensoColectivoController.error('La solicitud de pago no es de este siniestro.');
+		}
+		String titulo = nombre.contains('.') ? nombre.substringBeforeLast('.') : nombre;
+		ContentVersion cv = new ContentVersion(Title = titulo.left(255), PathOnClient = nombre, VersionData = EncodingUtil.base64Decode(base64),
+			FirstPublishLocationId = claimId);
+		insert cv;
+		Id documentoId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :cv.Id].ContentDocumentId;
+		Set<Id> destinos = new Set<Id>();
+		if (solicitudId != null) {
+			destinos.add(solicitudId);
+			Id item = documentoDeLaLista(solicitudId, tipoDocumentoId);
+			if (item != null) { destinos.add(item); }
+		}
+		List<ContentDocumentLink> links = new List<ContentDocumentLink>();
+		for (Id d : destinos) {
+			links.add(new ContentDocumentLink(ContentDocumentId = documentoId, LinkedEntityId = d, ShareType = 'I', Visibility = 'InternalUsers'));
+		}
+		insert links;
+		return documentoId;
+	}
+
+	// Documento de la lista de FSC de la solicitud con ese tipo (null si no hay licencia o no se registró ese tipo).
+	private static Id documentoDeLaLista(Id solicitudId, Id tipoDocumentoId) {
+		if (tipoDocumentoId == null || !SiniestrosController.puedeRegistrarDocumentos()) { return null; }
+		for (SObject x : Database.query('SELECT Id FROM DocumentChecklistItem WHERE Solicitud_de_Pago__c = :solicitudId'
+			+ ' AND DocumentTypeId = :tipoDocumentoId ORDER BY CreatedDate LIMIT 1')) {
+			return x.Id;
+		}
+		return null;
+	}
+
+	// Respuesta de la IA sin fences de Markdown: del primer «{» al último «}».
+	@TestVisible
+	private static String limpiarJson(String raw) {
+		if (String.isBlank(raw)) { return '{}'; }
+		String p = raw.trim();
+		Integer ini = p.indexOf('{');
+		Integer fin = p.lastIndexOf('}');
+		return (ini >= 0 && fin > ini) ? JsonIa.repararTextos(p.substring(ini, fin + 1)) : '{}';
+	}
+}

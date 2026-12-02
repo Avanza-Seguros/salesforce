@@ -1,0 +1,40 @@
+.documentos {
+    position: relative;
+}
+.sub {
+    color: var(--slds-g-color-neutral-base-50, #747474);
+    font-size: 0.8125rem;
+}
+.tabla td {
+    vertical-align: middle;
+}
+.nombre {
+    font-weight: 600;
+    word-break: break-all;
+}
+.col-tipo {
+    width: 16rem;
+}
+.col-quitar {
+    width: 2.5rem;
+}
+.estado {
+    font-size: 0.8125rem;
+}
+.estado.ok {
+    color: #2e844a;
+}
+.estado.aviso {
+    color: #a96404;
+}
+.acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.aviso-error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #fef1ee;
+    color: #ba0517;
+}

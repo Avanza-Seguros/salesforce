@@ -1,0 +1,121 @@
+/**
+ * @creation date: 01/12/2026
+ * @author: Sergio Uribe Toledo - Volestra
+ * @description: Pruebas de SiniestroDocumentos: lectura de los documentos con la IA (en pruebas no se llama al
+ *               modelo), limpieza de su respuesta y archivos adjuntos al siniestro, a su solicitud de pago y al
+ *               documento de su tipo en la lista de documentos de FSC (si quien corre las pruebas tiene la licencia).
+ */
+@isTest
+private class SiniestroDocumentosTest {
+
+	private static final Datetime INICIO = Datetime.newInstanceGmt(2026, 1, 1, 12, 0, 0);
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Póliza de Gastos médicos con un asegurado.
+	 * @return void
+	 */
+	@testSetup
+	static void setup() {
+		Account empresa = new Account(Name = 'Empresa Documentos Siniestro');
+		insert empresa;
+		InsurancePolicy pol = new InsurancePolicy(Name = 'GMM-DOCS-1', NameInsuredId = empresa.Id, Status = 'Inicial', PremiumAmount = 1000,
+			PaymentDueDate = Date.today().addDays(30), EffectiveDate = INICIO, ExpirationDate = INICIO.addYears(1));
+		pol.put('Ramo__c', 'Gastos medicos');
+		pol.put('Moneda__c', 'MXN');
+		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
+			if (pe.isActive()) { pol.PremiumFrequency = pe.getValue(); break; }
+		}
+		insert pol;
+		insert new InsurancePolicyParticipant(InsurancePolicyId = pol.Id, ParticipantName = 'ASEGURADO DOCUMENTOS', ParticipantCode = '300',
+			Role = InsurancePolicyParticipant.Role.getDescribe().getPicklistValues()[0].getValue(), IsActiveParticipant = true);
+	}
+
+	// Siniestro con su primera solicitud de pago (y, con licencia, el primer tipo de documento entregado).
+	static Map<String, Object> siniestro(List<Id> tipos) {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'GMM-DOCS-1'];
+		Id asegurado = [SELECT Id FROM InsurancePolicyParticipant WHERE ParticipantName = 'ASEGURADO DOCUMENTOS'].Id;
+		return SiniestrosController.crearSiniestro(JSON.serialize(new Map<String, Object>{
+			'policyId' => pol.Id, 'participanteId' => asegurado, 'ramo' => 'Gastos médicos mayores', 'causa' => 'Enfermedad',
+			'tipo' => 'Reembolso', 'fecha' => '2026-03-10',
+			'solicitud' => new Map<String, Object>{ 'monto' => 2500, 'documentos' => tipos }
+		}));
+	}
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Sin texto avisa; con texto regresa el JSON de la IA (en pruebas, vacío); la respuesta se limpia de
+	 *               fences y de texto alrededor.
+	 * @return void
+	 */
+	@isTest
+	static void testLeerDocumentos() {
+		String error;
+		try { SiniestroDocumentos.leerDocumentos(' '); } catch (AuraHandledException e) { error = e.getMessage(); }
+		System.assert(error != null && error.contains('texto'), error);
+		System.assertEquals('{}', SiniestroDocumentos.leerDocumentos('=== ARCHIVO: informe.pdf ===\nDiagnóstico: apendicitis'));
+		// La respuesta de la IA se limpia de fences y de texto alrededor.
+		SiniestroDocumentos.respuestaPrueba = 'Aquí está:\n```json\n{"tipo":"Reembolso"}\n```';
+		System.assertEquals('{"tipo":"Reembolso"}', SiniestroDocumentos.leerDocumentos('texto'));
+		// Sin respuesta avisa.
+		SiniestroDocumentos.respuestaPrueba = '';
+		error = null;
+		try { SiniestroDocumentos.leerDocumentos('texto'); } catch (AuraHandledException e) { error = e.getMessage(); }
+		System.assert(error != null && error.contains('no devolvió'), error);
+		System.assertEquals('{}', SiniestroDocumentos.limpiarJson('sin datos'));
+		System.assertEquals('{}', SiniestroDocumentos.limpiarJson(null));
+		// La llamada al modelo: en pruebas puede no estar disponible; solo se comprueba que no rompa la prueba.
+		try { SiniestroDocumentos.generar('Diagnóstico: apendicitis'); } catch (Exception e) { System.debug('Sin modelo en pruebas: ' + e.getMessage()); }
+	}
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Un archivo se adjunta al siniestro, a su solicitud y (con licencia) al documento de su tipo; uno sin
+	 *               solicitud, solo al siniestro; errores de archivo vacío, de siniestro y de solicitud ajena.
+	 * @return void
+	 */
+	@isTest
+	static void testAdjuntarArchivo() {
+		Boolean conLicencia = SiniestrosController.puedeRegistrarDocumentos();
+		Id tipo = null;
+		Id otroTipo = null;
+		if (conLicencia) {
+			List<Object> tipos = (List<Object>) SiniestrosController.tiposDocumento().get('tipos');
+			tipo = (Id) ((Map<String, Object>) tipos[0]).get('value');
+			otroTipo = (Id) ((Map<String, Object>) tipos[1]).get('value');
+		}
+		Test.startTest();
+		Map<String, Object> r = siniestro(tipo == null ? new List<Id>() : new List<Id>{ tipo });
+		Id claimId = (Id) r.get('claimId');
+		Id solicitudId = (Id) r.get('solicitudId');
+		String base64 = EncodingUtil.base64Encode(Blob.valueOf('%PDF-1.4 informe'));
+		Id doc = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico.pdf', base64, tipo);
+		Id soloSiniestro = SiniestroDocumentos.adjuntarArchivo(claimId, null, 'Foto.jpg', base64, null);
+		// Un tipo que no se entregó con la solicitud: se adjunta al siniestro y a la solicitud, sin documento de la lista.
+		Id sinItem = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Receta.pdf', base64, otroTipo);
+		List<String> errores = new List<String>();
+		try { SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'vacio.pdf', '', null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		try { SiniestroDocumentos.adjuntarArchivo(solicitudId, null, 'x.pdf', base64, null); } catch (Exception e) { errores.add(e.getMessage()); }
+		Map<String, Object> otro = siniestro(new List<Id>());
+		try { SiniestroDocumentos.adjuntarArchivo((Id) otro.get('claimId'), solicitudId, 'x.pdf', base64, null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		Test.stopTest();
+
+		Set<Id> destinos = new Set<Id>();
+		for (ContentDocumentLink l : [SELECT LinkedEntityId FROM ContentDocumentLink WHERE ContentDocumentId = :doc]) { destinos.add(l.LinkedEntityId); }
+		System.assert(destinos.contains(claimId), 'Adjunto al siniestro');
+		System.assert(destinos.contains(solicitudId), 'Adjunto a la solicitud');
+		System.assertEquals('Informe médico', [SELECT Title FROM ContentDocument WHERE Id = :doc].Title);
+		if (conLicencia) {
+			Id item = (Id) Database.query('SELECT Id FROM DocumentChecklistItem WHERE Solicitud_de_Pago__c = :solicitudId LIMIT 1')[0].get('Id');
+			System.assert(destinos.contains(item), 'Adjunto al documento de su tipo en la lista de documentos');
+		}
+		System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :soloSiniestro AND LinkedEntityId = :claimId]);
+		System.assertEquals(0, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :soloSiniestro AND LinkedEntityId = :solicitudId]);
+		System.assertEquals(2, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :sinItem
+			AND LinkedEntityId IN (:claimId, :solicitudId)], 'Siniestro y solicitud');
+		System.assertEquals(3, errores.size(), String.valueOf(errores));
+	}
+}
