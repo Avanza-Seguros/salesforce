@@ -16,6 +16,11 @@
             <lightning-input label="Referencia de la aseguradora" value={referencia} data-campo="referencia" onchange={handleCampo}
                 max-length="255" field-level-help="Número de folio o trámite que da la aseguradora a este reembolso."></lightning-input>
         </div>
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+            <lightning-input class="clabe" label="CLABE para el reembolso" value={clabe} data-campo="clabe" onchange={handleClabe}
+                max-length="18" pattern="[0-9]{18}" message-when-pattern-mismatch="La CLABE son 18 dígitos, sin espacios ni guiones."
+                field-level-help="Cuenta a la que la aseguradora deposita el reembolso (la del formato de solicitud de reembolso o del estado de cuenta)."></lightning-input>
+        </div>
         <template lwc:if={puedeDocumentos}>
             <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
                 <lightning-dual-listbox label="Documentación ingresada" source-label="Por entregar" selected-label="Entregada"

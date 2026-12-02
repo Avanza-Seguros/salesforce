@@ -69,6 +69,11 @@
         <field>DocumentChecklistItem.Solicitud_de_Pago__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>PaymentRequest.Clabe__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Siniestros - Consulta</label>
     <objectPermissions>

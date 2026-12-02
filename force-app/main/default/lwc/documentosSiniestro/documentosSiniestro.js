@@ -18,6 +18,38 @@ const EXT_XML = /\.xml$/i;
 const EXT_IMAGEN = /\.(jpe?g|png|gif|bmp|heic|webp|tiff?)$/i;
 const FAMILIAS = { personas: 'personas (gastos médicos, vida, accidentes personales)', autos: 'autos', danos: 'daños' };
 
+// CLABE válida: 18 dígitos y su dígito de control (pesos 3, 7 y 1).
+const clabeValida = (c) => {
+    if (!/^[0-9]{18}$/.test(c || '')) { return false; }
+    let suma = 0;
+    for (let i = 0; i < 17; i++) { suma += (Number(c[i]) * [3, 7, 1][i % 3]) % 10; }
+    return (10 - (suma % 10)) % 10 === Number(c[17]);
+};
+// CLABE escrita en el texto (puede venir con espacios o guiones entre dígitos: «0 1 2 5 8 0 …»): 18 dígitos con su
+// dígito de control correcto, de preferencia los que siguen a la palabra CLABE. Más segura que la que transcribe la IA.
+const clabeDelTexto = (texto) => {
+    const t = String(texto || '');
+    const re = /\d(?:[\s-]{0,2}\d){17}/g;
+    const candidatos = [];
+    let m = re.exec(t);
+    while (m) {
+        const digitos = m[0].replace(/\D/g, '');
+        if (clabeValida(digitos)) { candidatos.push({ pos: m.index, digitos }); }
+        re.lastIndex = m.index + 1;
+        m = re.exec(t);
+    }
+    if (!candidatos.length) { return null; }
+    const minus = t.toLowerCase();
+    let k = minus.indexOf('clabe');
+    while (k >= 0) {
+        const pos = k;
+        const cerca = candidatos.find((c) => c.pos >= pos && c.pos - pos < 120);
+        if (cerca) { return cerca.digitos; }
+        k = minus.indexOf('clabe', k + 1);
+    }
+    return candidatos[0].digitos;
+};
+
 let siguiente = 0;
 const tamanoTxt = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const moneda = (n) => Number(n).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
@@ -100,7 +132,8 @@ export default class DocumentosSiniestro extends LightningElement {
             this.aplicarTipos(datos.documentos);
             const facturas = this.archivos.filter((a) => a.cfdi && a.cfdi.total !== null);
             const montoFacturas = facturas.length ? Math.round(facturas.reduce((s, a) => s + a.cfdi.total, 0) * 100) / 100 : null;
-            this.dispatchEvent(new CustomEvent('leidos', { detail: { datos, montoFacturas, tiposDocumento: this.tiposEntregados() } }));
+            const clabeTexto = clabeDelTexto(partes.join('\n'));
+            this.dispatchEvent(new CustomEvent('leidos', { detail: { datos, montoFacturas, clabeTexto, tiposDocumento: this.tiposEntregados() } }));
             this.progreso = 'Listo: revisa los datos que se llenaron.';
         } catch (e) {
             this.progreso = '';

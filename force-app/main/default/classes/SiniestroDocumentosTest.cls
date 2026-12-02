@@ -94,8 +94,10 @@ private class SiniestroDocumentosTest {
 		String base64 = EncodingUtil.base64Encode(Blob.valueOf('%PDF-1.4 informe'));
 		Id doc = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico.pdf', base64, tipo);
 		Id soloSiniestro = SiniestroDocumentos.adjuntarArchivo(claimId, null, 'Foto.jpg', base64, null);
-		// Un tipo que no se entregó con la solicitud: se adjunta al siniestro y a la solicitud, sin documento de la lista.
+		// Un tipo que no se entregó con la solicitud: se adjunta al siniestro, a la solicitud y a un documento nuevo de ese tipo.
 		Id sinItem = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Receta.pdf', base64, otroTipo);
+		// Otro archivo del mismo tipo que el primero: FSC admite un archivo por documento, así que va en otro documento.
+		Id segundo = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe médico 2.pdf', base64, tipo);
 		List<String> errores = new List<String>();
 		try { SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'vacio.pdf', '', null); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
 		try { SiniestroDocumentos.adjuntarArchivo(solicitudId, null, 'x.pdf', base64, null); } catch (Exception e) { errores.add(e.getMessage()); }
@@ -109,9 +111,16 @@ private class SiniestroDocumentosTest {
 		System.assert(destinos.contains(solicitudId), 'Adjunto a la solicitud');
 		System.assertEquals('Informe médico', [SELECT Title FROM ContentDocument WHERE Id = :doc].Title);
 		if (conLicencia) {
-			Id item = (Id) Database.query('SELECT Id FROM DocumentChecklistItem WHERE Solicitud_de_Pago__c = :solicitudId LIMIT 1')[0].get('Id');
+			Id item = (Id) Database.query('SELECT Id FROM DocumentChecklistItem WHERE Solicitud_de_Pago__c = :solicitudId ORDER BY CreatedDate LIMIT 1')[0].get('Id');
 			System.assert(destinos.contains(item), 'Adjunto al documento de su tipo en la lista de documentos');
+			List<SObject> delTipo = Database.query('SELECT Id, (SELECT ContentDocumentId FROM ContentDocumentLinks) FROM DocumentChecklistItem'
+				+ ' WHERE Solicitud_de_Pago__c = :solicitudId AND DocumentTypeId = :tipo');
+			System.assertEquals(2, delTipo.size(), 'Un documento por archivo');
+			for (SObject x : delTipo) { System.assertEquals(1, x.getSObjects('ContentDocumentLinks').size()); }
+			System.assertEquals(1, Database.countQuery('SELECT COUNT() FROM DocumentChecklistItem WHERE Solicitud_de_Pago__c = :solicitudId'
+				+ ' AND DocumentTypeId = :otroTipo'), 'El tipo que no se había entregado');
 		}
+		System.assertEquals(2, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :segundo AND LinkedEntityId IN (:claimId, :solicitudId)]);
 		System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :soloSiniestro AND LinkedEntityId = :claimId]);
 		System.assertEquals(0, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :soloSiniestro AND LinkedEntityId = :solicitudId]);
 		System.assertEquals(2, [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :sinItem

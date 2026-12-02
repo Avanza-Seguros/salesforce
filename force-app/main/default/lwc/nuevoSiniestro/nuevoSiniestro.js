@@ -32,6 +32,20 @@ const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const PAGO_VACIO = { activo: false, monto: null, fecha: null, identificador: '', noCubierto: null, deducible: null, coaseguro: null };
 const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const numeroONulo = (v) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v));
+// CLABE válida: 18 dígitos y su dígito de control (pesos 3, 7 y 1).
+const clabeValida = (c) => {
+    if (!/^[0-9]{18}$/.test(c || '')) { return false; }
+    let suma = 0;
+    for (let i = 0; i < 17; i++) { suma += (Number(c[i]) * [3, 7, 1][i % 3]) % 10; }
+    return (10 - (suma % 10)) % 10 === Number(c[17]);
+};
+// Número o folio sin la etiqueta que a veces deja la IA («Claim 973087C2013», «Nº Folio: PB01…»).
+const ETIQUETA = /^(n[º°o]|no|num|n[uú]mero|de|del|siniestro|claim|folio|referencia|tr[aá]mite|[-:#])$/i;
+const sinEtiqueta = (v) => {
+    const partes = String(v || '').trim().split(/\s+/);
+    while (partes.length > 1 && ETIQUETA.test(partes[0].replace(/[.:]$/, ''))) { partes.shift(); }
+    return partes.join(' ');
+};
 // Número de póliza comparable (sin guiones, espacios ni mayúsculas).
 const numeroPoliza = (v) => fold(v).replace(/ /g, '');
 // Mismo nombre: comparten al menos dos palabras (o todas, si uno tiene menos de dos).
@@ -323,7 +337,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
     // ===== Documentos =====
     // Lo que la IA encontró en los documentos llena los campos vacíos (no cambia lo que ya se capturó).
     async handleLeidos(e) {
-        const { datos, montoFacturas, tiposDocumento } = e.detail || {};
+        const { datos, montoFacturas, clabeTexto, tiposDocumento } = e.detail || {};
         const d = datos || {};
         const personas = this.esPersonas;
         const llenos = [];
@@ -343,7 +357,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         } else {
             poner('lugar', d.lugar ? String(d.lugar).slice(0, 255) : null, 'lugar');
         }
-        poner('numeroAseguradora', d.numeroSiniestro ? String(d.numeroSiniestro).slice(0, 255) : null, 'número de siniestro');
+        poner('numeroAseguradora', d.numeroSiniestro ? sinEtiqueta(d.numeroSiniestro).slice(0, 255) : null, 'número de siniestro');
         poner('observaciones', d.observaciones, 'observaciones');
         this.form = { ...this.form, ...cambios };
         // Un reembolso trae su solicitud de pago, igual que al elegirlo a mano.
@@ -351,14 +365,22 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
         // Solicitud de pago: monto (el de las facturas XML o el que encontró la IA), fecha de recepción, referencia y
         // documentación.
         const fin = d.pago && numeroONulo(d.pago.pagado) > 0 ? d.pago : null;
-        const monto = montoFacturas !== null && montoFacturas !== undefined ? montoFacturas
-            : numeroONulo(d.montoReclamado) || (fin ? numeroONulo(fin.montoReclamado) : null);
+        // Lo reclamado: lo que sumó la IA (todas las facturas, PDF o XML, sin repetir la misma); si no, la suma de las
+        // facturas XML; si tampoco, el monto reclamado del finiquito.
+        const monto = numeroONulo(d.montoReclamado) || (montoFacturas !== null && montoFacturas !== undefined ? montoFacturas : null)
+            || (fin ? numeroONulo(fin.montoReclamado) : null);
         const documentos = tiposDocumento || [];
         const fechaRecepcion = FECHA_ISO.test(d.fechaRecepcion || '') ? d.fechaRecepcion : null;
-        if (monto || d.referencia || fechaRecepcion || documentos.length) {
-            this.inicialSolicitud = { monto, fechaRecepcion, referencia: d.referencia ? String(d.referencia).slice(0, 255) : null, documentos };
+        // CLABE del reembolso: la que viene escrita en los documentos (revisada con su dígito de control) o, si no se
+        // encontró así, la que leyó la IA, solo si su dígito de control es correcto.
+        const clabeDocs = d.clabe ? String(d.clabe).replace(/[^0-9]/g, '') : '';
+        const clabe = clabeValida(clabeTexto) ? clabeTexto : (clabeValida(clabeDocs) ? clabeDocs : null);
+        const clabeMala = clabeDocs && !clabe ? ` La CLABE de los documentos (${clabeDocs}) no es válida: captúrala a mano.` : '';
+        if (monto || d.referencia || fechaRecepcion || clabe || documentos.length) {
+            this.inicialSolicitud = { monto, fechaRecepcion, clabe, referencia: d.referencia ? sinEtiqueta(d.referencia).slice(0, 255) : null, documentos };
             if (monto) { this.conSolicitud = true; llenos.push('monto reclamado'); }
             if (fechaRecepcion) { llenos.push('fecha de recepción'); }
+            if (clabe) { this.conSolicitud = true; llenos.push('CLABE'); }
             if (documentos.length) { llenos.push('documentación ingresada'); }
         }
         // Finiquito: la solicitud ya viene pagada, con lo que no pagó la aseguradora.
@@ -366,7 +388,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
             this.conSolicitud = true;
             this.pago = {
                 activo: true, monto: numeroONulo(fin.pagado), fecha: FECHA_ISO.test(fin.fecha || '') ? fin.fecha : hoyIso(),
-                identificador: fin.folio ? String(fin.folio).slice(0, 255) : (d.referencia ? String(d.referencia).slice(0, 255) : ''),
+                identificador: fin.folio ? sinEtiqueta(fin.folio).slice(0, 255) : (d.referencia ? sinEtiqueta(d.referencia).slice(0, 255) : ''),
                 noCubierto: numeroONulo(fin.noCubierto), deducible: numeroONulo(fin.deducible), coaseguro: numeroONulo(fin.coaseguro)
             };
             llenos.push('pago de la aseguradora (finiquito)');
@@ -378,7 +400,7 @@ export default class NuevoSiniestro extends NavigationMixin(LightningElement) {
             ? ` No se encontró a «${d.afectado}» en la póliza: elígelo en la lista.` : '';
         this.avisoDocumentos = (llenos.length
             ? `Se llenó desde los documentos: ${llenos.join(', ')}. Revísalo antes de registrar.`
-            : 'Los documentos no traen datos nuevos para la captura.') + noEncontrado;
+            : 'Los documentos no traen datos nuevos para la captura.') + noEncontrado + clabeMala;
     }
     // Aviso si los documentos son de otra póliza o de otro asegurado (o vehículo) que el elegido.
     get avisoNoCoincide() {

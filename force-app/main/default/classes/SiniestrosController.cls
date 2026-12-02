@@ -63,6 +63,8 @@ public with sharing class SiniestrosController {
 		public Decimal monto;
 		// Documentación ingresada: los tipos de documento (DocumentType) que entregó el asegurado con esta solicitud.
 		public List<Id> documentos;
+		// CLABE a la que la aseguradora deposita el reembolso.
+		public String clabe;
 		public Id proveedorId;
 		public String referencia;
 	}
@@ -466,13 +468,17 @@ public with sharing class SiniestrosController {
 			pagado.put(r, (pagado.containsKey(r) ? pagado.get(r) : 0) + (p.AdjustedAmount == null ? 0 : p.AdjustedAmount));
 		}
 		List<Map<String, Object>> solicitudes = new List<Map<String, Object>>();
+		// CLABE del último trámite que la trae: el complementario se deposita igual, salvo que cambie la cuenta.
+		String clabe = null;
 		for (PaymentRequest r : [
-			SELECT Id, Name, Status, ReceivedDate, TotalRequestedAmount FROM PaymentRequest WHERE ClaimId = :claimId ORDER BY Name
+			SELECT Id, Name, Status, ReceivedDate, TotalRequestedAmount, Clabe__c FROM PaymentRequest WHERE ClaimId = :claimId ORDER BY Name
 		]) {
 			solicitudes.add(new Map<String, Object>{ 'id' => r.Id, 'nombre' => r.Name, 'estatus' => r.Status, 'recibida' => r.ReceivedDate,
 				'reclamado' => r.TotalRequestedAmount, 'pagado' => pagado.get(r.Id) });
+			if (String.isNotBlank(r.Clabe__c)) { clabe = r.Clabe__c; }
 		}
-		return new Map<String, Object>{ 'folio' => l[0].Name, 'estatus' => l[0].Status, 'cerrado' => l[0].IsClosed, 'solicitudes' => solicitudes };
+		return new Map<String, Object>{ 'folio' => l[0].Name, 'estatus' => l[0].Status, 'cerrado' => l[0].IsClosed, 'solicitudes' => solicitudes,
+			'clabe' => clabe };
 	}
 
 	/**
@@ -584,12 +590,17 @@ public with sharing class SiniestrosController {
 		return resumen.Id;
 	}
 
-	// Solicitud de pago con su línea de monto reclamado (el total de la solicitud lo calcula FSC con sus líneas) y su
-	// documentación ingresada.
+	// Solicitud de pago con su línea de monto reclamado (el total de la solicitud lo calcula FSC con sus líneas), la CLABE a
+	// la que se deposita el reembolso, quién lo recibe (el reclamante del siniestro) y su documentación ingresada.
 	private static Id nuevaSolicitud(Id claimId, Id policyId, Id participanteId, DatosSolicitud d) {
+		String clabe = String.isBlank(d.clabe) ? null : d.clabe.replaceAll('[^0-9]', '');
+		if (String.isNotBlank(clabe) && !clabeValida(clabe)) {
+			throw CensoColectivoController.error('la CLABE ' + clabe + ' no es válida: revisa sus 18 dígitos.');
+		}
 		PaymentRequest r = new PaymentRequest(Name = 'Nueva solicitud', ClaimId = claimId, InsurancePolicyId = policyId, Status = 'Recibido',
 			ReceivedDate = String.isBlank(d.fechaRecepcion) ? Date.today() : Date.valueOf(d.fechaRecepcion), SubmissionType = 'Factura',
-			ServiceRecipientId = participanteId, ServiceProviderId = d.proveedorId, ReferenceNumber = texto(d.referencia, 255));
+			ServiceRecipientId = participanteId, ServiceProviderId = d.proveedorId, ReferenceNumber = texto(d.referencia, 255),
+			Clabe__c = String.isBlank(clabe) ? null : clabe, RemittanceAccountId = beneficiarioDe(claimId));
 		insert r;
 		if (d.monto != null && d.monto > 0) {
 			insert new PaymentRequestLine(PaymentRequestId = r.Id, Name = 'Monto reclamado', RequestedAmount = d.monto, Status = 'Recibido',
@@ -657,6 +668,36 @@ public with sharing class SiniestrosController {
 			throw CensoColectivoController.error('algún tipo de documento ya no está activo; vuelve a elegir la documentación ingresada.');
 		}
 		insert documentos;
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: CLABE interbancaria válida: 18 dígitos y su dígito de control (los 17 primeros por los pesos 3, 7 y 1;
+	 *               la suma de cada producto módulo 10; el control es 10 menos esa suma módulo 10, módulo 10).
+	 * @param clabe: CLABE, solo dígitos.
+	 * @return true si es válida.
+	 */
+	public static Boolean clabeValida(String clabe) {
+		if (clabe == null || !Pattern.matches('[0-9]{18}', clabe)) { return false; }
+		List<Integer> pesos = new List<Integer>{ 3, 7, 1 };
+		Integer suma = 0;
+		for (Integer i = 0; i < 17; i++) {
+			suma += Math.mod(Integer.valueOf(clabe.substring(i, i + 1)) * pesos[Math.mod(i, 3)], 10);
+		}
+		return Math.mod(10 - Math.mod(suma, 10), 10) == Integer.valueOf(clabe.substring(17));
+	}
+
+	// Quien recibe el reembolso: el reclamante del siniestro (su asegurado del censo o, en un bien, el contratante).
+	private static Id beneficiarioDe(Id claimId) {
+		for (ClaimParticipant p : [
+			SELECT Roles, InsurancePolicyParticipantId, ParticipantAccountId FROM ClaimParticipant WHERE ClaimId = :claimId ORDER BY CreatedDate
+		]) {
+			if (p.Roles != null && p.Roles.contains('Reclamante')) {
+				return p.InsurancePolicyParticipantId != null ? p.InsurancePolicyParticipantId : p.ParticipantAccountId;
+			}
+		}
+		return null;
 	}
 
 	// Asegurado afectado del siniestro (su participante paciente); null en un siniestro de un bien.

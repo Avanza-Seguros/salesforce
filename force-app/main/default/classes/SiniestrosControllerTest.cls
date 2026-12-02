@@ -9,6 +9,8 @@
 private class SiniestrosControllerTest {
 
 	private static final Datetime INICIO = Datetime.newInstanceGmt(2026, 1, 1, 12, 0, 0);
+	// CLABE de ejemplo con su dígito de control correcto (no es de ningún cliente).
+	private static final String CLABE = '032180000118359719';
 
 	/**
 	 * @creation date: 26/11/2026
@@ -43,7 +45,7 @@ private class SiniestrosControllerTest {
 			'tipo' => 'Reembolso', 'fecha' => '2026-03-10', 'diagnostico' => 'Apendicitis', 'hospital' => 'Hospital Ángeles',
 			'fechaAtencion' => '2026-03-11', 'medio' => 'Web', 'coberturaId' => coberturaId,
 			'solicitud' => monto == null ? null : new Map<String, Object>{ 'fechaRecepcion' => '2026-03-15', 'monto' => monto,
-				'documentos' => tiposPrueba(2), 'referencia' => 'R-1' }
+				'documentos' => tiposPrueba(2), 'referencia' => 'R-1', 'clabe' => CLABE }
 		};
 	}
 
@@ -107,6 +109,7 @@ private class SiniestrosControllerTest {
 			JSON.serialize(new Map<String, Object>{ 'monto' => 5000, 'documentos' => tiposPrueba(1) }));
 		Map<String, Object> ds = SiniestrosController.datosSiniestro(claimId);
 		List<Object> sols = (List<Object>) ds.get('solicitudes');
+		System.assertEquals(CLABE, ds.get('clabe'), 'El complementario propone la CLABE del trámite anterior');
 		SiniestrosController.registrarPago(claimId, JSON.serialize(new Map<String, Object>{
 			'solicitudId' => (Id) ((Map<String, Object>) sols[0]).get('id'), 'monto' => 12000, 'fecha' => '2026-04-01', 'identificador' => 'SPEI-1' }));
 		Test.stopTest();
@@ -127,10 +130,12 @@ private class SiniestrosControllerTest {
 		System.assertEquals(20000, c.EstimatedAmount, 'Reclamado: 15,000 + 5,000');
 		System.assertEquals(12000, c.ActualAmount, 'Pagado por la aseguradora');
 		System.assertEquals(c.Name + '-02', comp.get('folio'));
-		PaymentRequest pagada = [SELECT Status, ReferenceNumber, (SELECT Status, ServiceAmount FROM PaymentRequestLines) FROM PaymentRequest
-			WHERE ClaimId = :claimId AND Name = :(c.Name + '-01')];
+		PaymentRequest pagada = [SELECT Status, ReferenceNumber, Clabe__c, RemittanceAccountId, (SELECT Status, ServiceAmount FROM PaymentRequestLines)
+			FROM PaymentRequest WHERE ClaimId = :claimId AND Name = :(c.Name + '-01')];
 		System.assertEquals('Pagado', pagada.Status);
 		System.assertEquals('R-1', pagada.ReferenceNumber);
+		System.assertEquals(CLABE, pagada.Clabe__c);
+		System.assertEquals(titularId, pagada.RemittanceAccountId, 'El reembolso lo recibe el titular (reclamante)');
 		System.assertEquals('Pagado parcialmente', pagada.PaymentRequestLines[0].Status, '12,000 de 15,000');
 		System.assertEquals(1, [SELECT COUNT() FROM ClaimCoveragePaymentDetail WHERE ClaimCoverage.ClaimId = :claimId AND Status = 'Pagado']);
 		System.assertEquals('SPEI-1', [SELECT PaymentIdentifier FROM ClaimPaymentSummary WHERE ClaimId = :claimId].PaymentIdentifier);
@@ -234,8 +239,11 @@ private class SiniestrosControllerTest {
 		Id claimId = (Id) SiniestrosController.crearSiniestro(JSON.serialize(d)).get('claimId');
 		Map<String, Object> fuera = datos(pol.Id, titular, null, null);
 		fuera.put('fecha', '2028-01-01');
+		// CLABE con el dígito de control equivocado.
+		Map<String, Object> clabeMala = datos(pol.Id, titular, null, 1000);
+		((Map<String, Object>) clabeMala.get('solicitud')).put('clabe', '032180000118359710');
 		List<String> errores = new List<String>();
-		for (Map<String, Object> malo : new List<Map<String, Object>>{ fuera, new Map<String, Object>{ 'policyId' => pol.Id } }) {
+		for (Map<String, Object> malo : new List<Map<String, Object>>{ fuera, new Map<String, Object>{ 'policyId' => pol.Id }, clabeMala }) {
 			try { SiniestrosController.crearSiniestro(JSON.serialize(malo)); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
 		}
 		try { SiniestrosController.registrarPago(claimId, JSON.serialize(new Map<String, Object>{ 'monto' => 0 })); }
@@ -246,7 +254,11 @@ private class SiniestrosControllerTest {
 		System.assert(c.ClaimParticipants[0].Roles.contains('Reclamante'));
 		System.assertEquals('Programación de cirugía', c.ClaimCoverages[0].Name, 'Sin cobertura de la póliza toma el tipo');
 		System.assertEquals(0, c.PaymentRequests.size());
-		System.assertEquals(3, errores.size(), String.valueOf(errores));
+		System.assertEquals(4, errores.size(), String.valueOf(errores));
+		System.assert(errores[2].contains('CLABE'), errores[2]);
+		System.assert(SiniestrosController.clabeValida('002010077777777771'));
+		System.assert(!SiniestrosController.clabeValida('00201007777777777'), '17 dígitos');
+		System.assert(!SiniestrosController.clabeValida(null));
 		System.assertEquals('Vida', SiniestrosController.ramoDe('VIDA GRUPO'));
 		System.assertEquals('Accidentes personales', SiniestrosController.ramoDe('Accidentes personales'));
 		System.assertEquals('Automóviles', SiniestrosController.ramoDe('Automoviles'));

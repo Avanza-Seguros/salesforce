@@ -14,13 +14,18 @@ export default class SiniestroSolicitud extends LightningElement {
     guardando = false;
     error = '';
     creada = null;
+    // La CLABE del trámite anterior: el complementario se deposita igual, salvo que cambie la cuenta.
+    inicialSolicitud = null;
 
     @api
     get recordId() { return this._recordId; }
     set recordId(v) {
         this._recordId = v;
         if (v) {
-            datosSiniestro({ claimId: v }).then((r) => { this.siniestro = r; }).catch((e) => { this.error = this.mensaje(e); });
+            datosSiniestro({ claimId: v }).then((r) => {
+                this.siniestro = r;
+                this.inicialSolicitud = r && r.clabe ? { clabe: r.clabe } : null;
+            }).catch((e) => { this.error = this.mensaje(e); });
         }
     }
 

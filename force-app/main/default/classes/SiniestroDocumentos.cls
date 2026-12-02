@@ -4,9 +4,9 @@
  * @description: Documentos de Nuevo siniestro (c-documentos-siniestro): la IA lee el texto de los documentos que se
  *               suben (informe médico, aviso de accidente, facturas, estudios…; el texto lo saca el navegador: pdf.js y
  *               las facturas XML) con la plantilla Extractor_Siniestro y regresa los datos para llenar la captura. Al
- *               registrar el siniestro, cada archivo se adjunta al siniestro, a su solicitud de pago y al documento de
+ *               registrar el siniestro, cada archivo se adjunta al siniestro, a su solicitud de pago y a un documento de
  *               su tipo en la lista de documentos de FSC (DocumentChecklistItem, si se tiene la licencia Document
- *               Checklist).
+ *               Checklist; un archivo por documento, como lo exige FSC).
  */
 public with sharing class SiniestroDocumentos {
 
@@ -79,28 +79,44 @@ public with sharing class SiniestroDocumentos {
 			FirstPublishLocationId = claimId);
 		insert cv;
 		Id documentoId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :cv.Id].ContentDocumentId;
-		Set<Id> destinos = new Set<Id>();
 		if (solicitudId != null) {
-			destinos.add(solicitudId);
-			Id item = documentoDeLaLista(solicitudId, tipoDocumentoId);
-			if (item != null) { destinos.add(item); }
+			insert vinculo(documentoId, solicitudId);
+			// En la lista de documentos: si algo falla ahí, el archivo queda igual en el siniestro y en la solicitud.
+			Savepoint sp = Database.setSavepoint();
+			try {
+				Id item = documentoDeLaLista(claimId, solicitudId, tipoDocumentoId);
+				if (item != null) { insert vinculo(documentoId, item); }
+			} catch (Exception e) {
+				Database.rollback(sp);
+			}
 		}
-		List<ContentDocumentLink> links = new List<ContentDocumentLink>();
-		for (Id d : destinos) {
-			links.add(new ContentDocumentLink(ContentDocumentId = documentoId, LinkedEntityId = d, ShareType = 'I', Visibility = 'InternalUsers'));
-		}
-		insert links;
 		return documentoId;
 	}
 
-	// Documento de la lista de FSC de la solicitud con ese tipo (null si no hay licencia o no se registró ese tipo).
-	private static Id documentoDeLaLista(Id solicitudId, Id tipoDocumentoId) {
+	private static ContentDocumentLink vinculo(Id documentoId, Id destino) {
+		return new ContentDocumentLink(ContentDocumentId = documentoId, LinkedEntityId = destino, ShareType = 'I', Visibility = 'InternalUsers');
+	}
+
+	// Documento de la lista de FSC de la solicitud para un archivo de ese tipo: el primero de ese tipo que aún no tiene
+	// archivo o, si todos lo tienen (FSC admite un archivo por documento: dos facturas son dos documentos), uno nuevo
+	// de ese tipo. Null si no hay licencia o el archivo no tiene tipo.
+	private static Id documentoDeLaLista(Id claimId, Id solicitudId, Id tipoDocumentoId) {
 		if (tipoDocumentoId == null || !SiniestrosController.puedeRegistrarDocumentos()) { return null; }
-		for (SObject x : Database.query('SELECT Id FROM DocumentChecklistItem WHERE Solicitud_de_Pago__c = :solicitudId'
-			+ ' AND DocumentTypeId = :tipoDocumentoId ORDER BY CreatedDate LIMIT 1')) {
-			return x.Id;
+		for (SObject x : Database.query('SELECT Id, (SELECT Id FROM ContentDocumentLinks LIMIT 1) FROM DocumentChecklistItem'
+			+ ' WHERE Solicitud_de_Pago__c = :solicitudId AND DocumentTypeId = :tipoDocumentoId ORDER BY CreatedDate')) {
+			if (x.getSObjects('ContentDocumentLinks') == null || x.getSObjects('ContentDocumentLinks').isEmpty()) { return x.Id; }
 		}
-		return null;
+		List<SObject> tipos = Database.query('SELECT MasterLabel FROM DocumentType WHERE Id = :tipoDocumentoId');
+		if (tipos.isEmpty()) { return null; }
+		SObject item = Schema.getGlobalDescribe().get('DocumentChecklistItem').newSObject();
+		item.put('Name', ((String) tipos[0].get('MasterLabel')).left(255));
+		item.put('DocumentTypeId', tipoDocumentoId);
+		item.put('ParentRecordId', claimId);
+		item.put('Solicitud_de_Pago__c', solicitudId);
+		Id titularId = [SELECT Titular__c FROM Claim WHERE Id = :claimId].Titular__c;
+		if (titularId != null) { item.put('WhoId', titularId); }
+		insert item;
+		return item.Id;
 	}
 
 	// Respuesta de la IA sin fences de Markdown: del primer «{» al último «}».
