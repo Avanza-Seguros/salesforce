@@ -1,8 +1,14 @@
 <template>
     <div class="documentos">
-        <p class="sub">Sube lo que entregó el cliente (informe médico, aviso, facturas en PDF y XML, estudios, recetas…) y pulsa «Leer documentos» para llenar la captura. Al registrar el siniestro se adjuntan a él y a su solicitud de pago.</p>
-        <lightning-input type="file" label="Documentos del siniestro" variant="label-hidden" multiple
-            accept=".pdf,.xml,.jpg,.jpeg,.png,.heic,.webp,.tif,.tiff" onchange={handleArchivos}></lightning-input>
+        <p class="sub">{textoAyuda}</p>
+        <!-- Zona para soltar archivos: todo el ancho -->
+        <div class={claseZona} ondragenter={handleArrastre} ondragover={handleArrastre} ondragleave={handleSalir} ondrop={handleSoltar}>
+            <lightning-icon icon-name="utility:upload" size="small" class="slds-m-bottom_x-small"></lightning-icon>
+            <p class="zona-titulo">Arrastra y suelta aquí los documentos</p>
+            <p class="sub slds-m-bottom_x-small">PDF, XML de facturas o imágenes; varios a la vez.</p>
+            <lightning-input type="file" label="Documentos del siniestro" variant="label-hidden" multiple
+                accept=".pdf,.xml,.jpg,.jpeg,.png,.heic,.webp,.tif,.tiff" onchange={handleArchivos}></lightning-input>
+        </div>
         <template lwc:if={hayArchivos}>
             <table class="slds-table slds-table_cell-buffer slds-table_bordered tabla slds-m-top_x-small">
                 <thead>

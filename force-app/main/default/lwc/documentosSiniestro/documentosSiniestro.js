@@ -64,12 +64,15 @@ export default class DocumentosSiniestro extends LightningElement {
     @api familia = 'personas';
     // Valores válidos de la captura (tipo de registro del siniestro): la IA responde con ellos.
     @api tiposSiniestro = [];
+    // «nuevo» (Nuevo siniestro) o «siniestro» (ficha de un siniestro ya registrado).
+    @api modo = 'nuevo';
     @api causas = [];
 
     archivos = [];
     tipos = [];
     puedeTipos = false;
     leyendo = false;
+    arrastrando = false;
     // Facturas que ya se registraron en otro siniestro o que vienen dos veces en esta carga.
     repetidas = [];
     progreso = '';
@@ -96,10 +99,33 @@ export default class DocumentosSiniestro extends LightningElement {
     }
     get textoBoton() { return this.archivos.some((a) => a.texto !== null) ? 'Volver a leer' : 'Leer documentos'; }
 
-    handleArchivos(e) {
-        const nuevos = [...((e.detail && e.detail.files) || [])]
-            .filter((f) => !this.archivos.some((a) => a.nombre === f.name && a.tamano === f.size));
+    handleArchivos(e) { this.agregar((e.detail && e.detail.files) || []); }
+    // Zona para soltar archivos.
+    handleArrastre(e) { e.preventDefault(); this.arrastrando = true; }
+    handleSalir(e) { if (!e.currentTarget.contains(e.relatedTarget)) { this.arrastrando = false; } }
+    handleSoltar(e) {
+        e.preventDefault();
+        this.arrastrando = false;
+        this.agregar((e.dataTransfer && e.dataTransfer.files) || []);
+    }
+    get claseZona() { return this.arrastrando ? 'zona activa' : 'zona'; }
+    // Agrega archivos a la lista (el mismo archivo, por nombre y tamaño, no se repite).
+    agregar(files) {
+        const nuevos = [...files].filter((f) => !this.archivos.some((a) => a.nombre === f.name && a.tamano === f.size));
         this.archivos = this.archivos.concat(nuevos.map((f) => this.nuevoArchivo(f)));
+        this.error = '';
+    }
+    get textoAyuda() {
+        return this.modo === 'siniestro'
+            ? 'Sube lo que entregó el cliente y pulsa «Leer documentos»: se proponen los datos para actualizar el siniestro. Al guardar, se adjuntan al siniestro y a la solicitud de pago que elijas.'
+            : 'Sube lo que entregó el cliente (informe médico, aviso, facturas en PDF y XML, estudios, recetas…) y pulsa «Leer documentos» para llenar la captura. Al registrar el siniestro se adjuntan a él y a su solicitud de pago.';
+    }
+    // Vacía la lista (después de guardar los archivos).
+    @api
+    limpiar() {
+        this.archivos = [];
+        this.repetidas = [];
+        this.progreso = '';
         this.error = '';
     }
     nuevoArchivo(f) {

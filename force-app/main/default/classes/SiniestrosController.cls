@@ -598,7 +598,7 @@ public with sharing class SiniestrosController {
 			throw CensoColectivoController.error('la CLABE ' + clabe + ' no es válida: revisa sus 18 dígitos.');
 		}
 		PaymentRequest r = new PaymentRequest(Name = 'Nueva solicitud', ClaimId = claimId, InsurancePolicyId = policyId, Status = 'Recibido',
-			ReceivedDate = String.isBlank(d.fechaRecepcion) ? Date.today() : Date.valueOf(d.fechaRecepcion), SubmissionType = 'Factura',
+			ReceivedDate = mediodia(String.isBlank(d.fechaRecepcion) ? String.valueOf(Date.today()) : d.fechaRecepcion), SubmissionType = 'Factura',
 			ServiceRecipientId = participanteId, ServiceProviderId = d.proveedorId, ReferenceNumber = texto(d.referencia, 255),
 			Clabe__c = String.isBlank(clabe) ? null : clabe, RemittanceAccountId = beneficiarioDe(claimId));
 		insert r;

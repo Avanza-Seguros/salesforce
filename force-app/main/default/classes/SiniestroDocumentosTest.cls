@@ -158,4 +158,53 @@ private class SiniestroDocumentosTest {
 		System.assertEquals(cartaTipo != null, [SELECT Carta_Autorizacion__c FROM ContentVersion WHERE ContentDocumentId = :carta].Carta_Autorizacion__c);
 		System.assertEquals(null, SiniestroDocumentos.normalUuid('123'));
 	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Ficha del siniestro: sus datos, solicitudes y archivos; marcar una carta; actualizar el siniestro y
+	 *               su solicitud con lo aceptado de los documentos; errores de formato, de CLABE y de solicitud ajena.
+	 * @return void
+	 */
+	@isTest
+	static void testFichaDelSiniestro() {
+		Test.startTest();
+		Map<String, Object> r = siniestro(new List<Id>());
+		Id claimId = (Id) r.get('claimId');
+		Id solicitudId = (Id) r.get('solicitudId');
+		Id doc = SiniestroDocumentos.adjuntarArchivo(claimId, solicitudId, 'Informe.pdf', EncodingUtil.base64Encode(Blob.valueOf('x')), null, null);
+		SiniestroDocumentos.marcarCarta(doc, true);
+		SiniestroDocumentos.actualizarSiniestro(claimId, solicitudId, JSON.serialize(new Map<String, Object>{
+			'diagnostico' => 'Apendicitis', 'fecha' => '2026-03-12', 'fechaAtencion' => '2026-03-13', 'hospital' => 'Hospital Prueba',
+			'numeroSiniestro' => 'S-1', 'referencia' => 'PB01', 'clabe' => '0321 8000 0118 3597 19', 'fechaRecepcion' => '2026-03-20' }));
+		Map<String, Object> ficha = SiniestroDocumentos.documentosDeSiniestro(claimId);
+		List<String> errores = new List<String>();
+		for (String malo : new List<String>{ 'no es json', JSON.serialize(new Map<String, Object>{ 'clabe' => '032180000118359710' }) }) {
+			try { SiniestroDocumentos.actualizarSiniestro(claimId, solicitudId, malo); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		}
+		Map<String, Object> otro = siniestro(new List<Id>());
+		try {
+			SiniestroDocumentos.actualizarSiniestro(claimId, (Id) otro.get('solicitudId'), JSON.serialize(new Map<String, Object>{ 'referencia' => 'X' }));
+		} catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		try { SiniestroDocumentos.marcarCarta(claimId, true); } catch (AuraHandledException e) { errores.add(e.getMessage()); }
+		Test.stopTest();
+		Claim c = [SELECT ClaimReason, LossDate, VisitSite, SourceSystemIdentifier FROM Claim WHERE Id = :claimId];
+		System.assertEquals('Apendicitis', c.ClaimReason);
+		System.assertEquals(Date.newInstance(2026, 3, 12), c.LossDate.dateGmt());
+		System.assertEquals('Hospital Prueba', c.VisitSite);
+		System.assertEquals('S-1', c.SourceSystemIdentifier);
+		PaymentRequest pr = [SELECT ReferenceNumber, Clabe__c, ReceivedDate FROM PaymentRequest WHERE Id = :solicitudId];
+		System.assertEquals('PB01', pr.ReferenceNumber);
+		System.assertEquals('032180000118359719', pr.Clabe__c);
+		System.assertEquals(Date.newInstance(2026, 3, 20), pr.ReceivedDate.dateGmt());
+		System.assertEquals('personas', ficha.get('familia'));
+		List<Object> archivos = (List<Object>) ficha.get('archivos');
+		System.assertEquals(1, archivos.size());
+		System.assertEquals(true, ((Map<String, Object>) archivos[0]).get('carta'), 'Marcada como carta');
+		System.assertEquals(1, ((List<Object>) ficha.get('solicitudes')).size());
+		System.assertEquals(4, errores.size(), String.valueOf(errores));
+		String error;
+		try { SiniestroDocumentos.documentosDeSiniestro(solicitudId); } catch (AuraHandledException e) { error = e.getMessage(); }
+		System.assertNotEquals(null, error);
+	}
 }

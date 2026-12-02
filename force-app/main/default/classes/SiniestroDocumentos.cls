@@ -140,6 +140,156 @@ public with sharing class SiniestroDocumentos {
 		}
 	}
 
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Documentos de la ficha del siniestro (c-documentos-siniestro-registro): datos actuales del siniestro
+	 *               y de sus solicitudes de pago (para proponer qué actualizar con lo que lea la IA) y sus archivos (del
+	 *               siniestro, de sus solicitudes y de su lista de documentos), con su tipo y si son carta de autorización.
+	 * @param claimId: siniestro.
+	 * @return familia, recordTypeId, siniestro, solicitudes y archivos.
+	 */
+	@AuraEnabled(cacheable=false)
+	public static Map<String, Object> documentosDeSiniestro(Id claimId) {
+		List<Claim> l = [
+			SELECT Id, Name, RecordTypeId, RecordType.DeveloperName, IsClosed, LossType, ClaimReasonType, LossDate, VisitDate, ClaimReason, VisitSite,
+				IncidentSiteStreet, SourceSystemIdentifier, Summary, PolicyNumber.Name
+			FROM Claim WHERE Id = :claimId LIMIT 1
+		];
+		if (l.isEmpty()) { throw CensoColectivoController.error('No tienes acceso al siniestro.'); }
+		Claim c = l[0];
+		String rt = c.RecordType.DeveloperName;
+		String familia = rt == 'Autos' ? SiniestrosController.AUTOS : (rt == 'Danos' ? SiniestrosController.DANOS : SiniestrosController.PERSONAS);
+		List<Map<String, Object>> solicitudes = new List<Map<String, Object>>();
+		Set<Id> destinos = new Set<Id>{ claimId };
+		for (PaymentRequest r : [
+			SELECT Id, Name, Status, ReceivedDate, ReferenceNumber, Clabe__c, TotalRequestedAmount FROM PaymentRequest WHERE ClaimId = :claimId ORDER BY Name
+		]) {
+			destinos.add(r.Id);
+			solicitudes.add(new Map<String, Object>{ 'id' => r.Id, 'nombre' => r.Name, 'estatus' => r.Status, 'recibida' => r.ReceivedDate,
+				'referencia' => r.ReferenceNumber, 'clabe' => r.Clabe__c, 'reclamado' => r.TotalRequestedAmount });
+		}
+		// Tipo de cada archivo: el del documento de la lista al que está ligado (si hay licencia).
+		Map<Id, String> tipoPorArchivo = new Map<Id, String>();
+		if (SiniestrosController.puedeRegistrarDocumentos()) {
+			Map<Id, String> nombrePorItem = new Map<Id, String>();
+			for (SObject x : Database.query('SELECT Id, Name FROM DocumentChecklistItem WHERE ParentRecordId = :claimId')) {
+				nombrePorItem.put(x.Id, (String) x.get('Name'));
+			}
+			if (!nombrePorItem.isEmpty()) {
+				for (ContentDocumentLink k : [SELECT ContentDocumentId, LinkedEntityId FROM ContentDocumentLink WHERE LinkedEntityId IN :nombrePorItem.keySet()]) {
+					tipoPorArchivo.put(k.ContentDocumentId, nombrePorItem.get(k.LinkedEntityId));
+				}
+			}
+		}
+		Set<Id> docs = new Set<Id>();
+		for (ContentDocumentLink k : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId IN :destinos]) { docs.add(k.ContentDocumentId); }
+		List<Map<String, Object>> archivos = new List<Map<String, Object>>();
+		if (!docs.isEmpty()) {
+			for (ContentVersion v : [
+				SELECT ContentDocumentId, Title, FileExtension, ContentSize, ContentModifiedDate, ContentModifiedBy.Name, Carta_Autorizacion__c, Factura_UUID__c
+				FROM ContentVersion WHERE ContentDocumentId IN :docs AND IsLatest = true ORDER BY ContentModifiedDate DESC
+			]) {
+				archivos.add(new Map<String, Object>{ 'id' => v.ContentDocumentId, 'titulo' => v.Title, 'extension' => v.FileExtension,
+					'tamano' => v.ContentSize, 'fecha' => v.ContentModifiedDate, 'por' => v.ContentModifiedBy == null ? null : v.ContentModifiedBy.Name,
+					'carta' => v.Carta_Autorizacion__c == true, 'uuid' => v.Factura_UUID__c, 'tipo' => tipoPorArchivo.get(v.ContentDocumentId) });
+			}
+		}
+		Map<String, Object> siniestro = new Map<String, Object>{
+			'id' => c.Id, 'folio' => c.Name, 'cerrado' => c.IsClosed, 'poliza' => c.PolicyNumber == null ? null : c.PolicyNumber.Name,
+			'tipo' => c.LossType, 'causa' => c.ClaimReasonType, 'fecha' => c.LossDate == null ? null : c.LossDate.dateGmt(),
+			'fechaAtencion' => c.VisitDate == null ? null : c.VisitDate.dateGmt(), 'diagnostico' => c.ClaimReason, 'hospital' => c.VisitSite,
+			'lugar' => c.IncidentSiteStreet, 'numeroSiniestro' => c.SourceSystemIdentifier, 'observaciones' => c.Summary
+		};
+		return new Map<String, Object>{ 'familia' => familia, 'recordTypeId' => c.RecordTypeId, 'siniestro' => siniestro,
+			'solicitudes' => solicitudes, 'archivos' => archivos };
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Marca o desmarca un archivo como carta de autorización (se adjunta a los avisos al cliente).
+	 * @param contentDocumentId: archivo.
+	 * @param carta: true para marcarlo.
+	 * @return void
+	 */
+	@AuraEnabled(cacheable=false)
+	public static void marcarCarta(Id contentDocumentId, Boolean carta) {
+		List<ContentVersion> v = [SELECT Id FROM ContentVersion WHERE ContentDocumentId = :contentDocumentId AND IsLatest = true LIMIT 1];
+		if (v.isEmpty()) { throw CensoColectivoController.error('No tienes acceso al archivo.'); }
+		update new ContentVersion(Id = v[0].Id, Carta_Autorizacion__c = carta == true);
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Actualiza el siniestro y una de sus solicitudes con los datos que el ejecutivo aceptó de los
+	 *               documentos. Solo los campos conocidos; lo que no viene no se toca.
+	 * @param claimId: siniestro.
+	 * @param solicitudId: solicitud de pago a actualizar (opcional).
+	 * @param cambiosJson: { tipo, causa, fecha, fechaAtencion, diagnostico, hospital, lugar, numeroSiniestro, observaciones,
+	 *                     referencia, clabe, fechaRecepcion } (los que se actualizan).
+	 * @return void
+	 */
+	@AuraEnabled(cacheable=false)
+	public static void actualizarSiniestro(Id claimId, Id solicitudId, String cambiosJson) {
+		Map<String, Object> m;
+		try {
+			m = (Map<String, Object>) JSON.deserializeUntyped(cambiosJson);
+		} catch (Exception e) {
+			throw CensoColectivoController.error('Los cambios no tienen un formato válido.');
+		}
+		if ([SELECT COUNT() FROM Claim WHERE Id = :claimId] == 0) { throw CensoColectivoController.error('No tienes acceso al siniestro.'); }
+		Claim c = new Claim(Id = claimId);
+		Boolean cambiaSiniestro = false;
+		Map<String, String> textos = new Map<String, String>{ 'tipo' => 'LossType', 'causa' => 'ClaimReasonType', 'diagnostico' => 'ClaimReason',
+			'hospital' => 'VisitSite', 'lugar' => 'IncidentSiteStreet', 'numeroSiniestro' => 'SourceSystemIdentifier', 'observaciones' => 'Summary' };
+		Map<String, Integer> largos = new Map<String, Integer>{ 'ClaimReason' => 255, 'IncidentSiteStreet' => 255, 'SourceSystemIdentifier' => 255 };
+		for (String k : textos.keySet()) {
+			if (!m.containsKey(k)) { continue; }
+			String campo = textos.get(k);
+			String v = m.get(k) == null ? null : String.valueOf(m.get(k)).trim();
+			c.put(campo, largos.containsKey(campo) && v != null ? v.left(largos.get(campo)) : v);
+			cambiaSiniestro = true;
+		}
+		for (String k : new List<String>{ 'fecha', 'fechaAtencion' }) {
+			if (!m.containsKey(k)) { continue; }
+			c.put(k == 'fecha' ? 'LossDate' : 'VisitDate', mediodia((String) m.get(k)));
+			cambiaSiniestro = true;
+		}
+		PaymentRequest r = null;
+		if (solicitudId != null && (m.containsKey('referencia') || m.containsKey('clabe') || m.containsKey('fechaRecepcion'))) {
+			if ([SELECT COUNT() FROM PaymentRequest WHERE Id = :solicitudId AND ClaimId = :claimId] == 0) {
+				throw CensoColectivoController.error('La solicitud de pago no es de este siniestro.');
+			}
+			r = new PaymentRequest(Id = solicitudId);
+			if (m.containsKey('referencia')) { r.ReferenceNumber = m.get('referencia') == null ? null : String.valueOf(m.get('referencia')).left(255); }
+			if (m.containsKey('fechaRecepcion') && m.get('fechaRecepcion') != null) { r.ReceivedDate = mediodia((String) m.get('fechaRecepcion')); }
+			if (m.containsKey('clabe')) {
+				String clabe = m.get('clabe') == null ? null : String.valueOf(m.get('clabe')).replaceAll('[^0-9]', '');
+				if (String.isNotBlank(clabe) && !SiniestrosController.clabeValida(clabe)) {
+					throw CensoColectivoController.error('La CLABE ' + clabe + ' no es válida: revisa sus 18 dígitos.');
+				}
+				r.Clabe__c = String.isBlank(clabe) ? null : clabe;
+			}
+		}
+		Savepoint sp = Database.setSavepoint();
+		try {
+			if (cambiaSiniestro) { update c; }
+			if (r != null) { update r; }
+		} catch (Exception e) {
+			Database.rollback(sp);
+			throw CensoColectivoController.error('No se actualizó el siniestro: ' + (e instanceof DmlException ? ((DmlException) e).getDmlMessage(0) : e.getMessage()));
+		}
+	}
+
+	// Fecha AAAA-MM-DD a mediodía (para que no cambie de día por la zona horaria); null si viene vacía.
+	private static Datetime mediodia(String fecha) {
+		if (String.isBlank(fecha)) { return null; }
+		Date d = Date.valueOf(fecha);
+		return Datetime.newInstanceGmt(d.year(), d.month(), d.day(), 12, 0, 0);
+	}
+
 	// Folio fiscal en mayúsculas (null si no tiene la forma de un UUID).
 	@TestVisible
 	private static String normalUuid(String u) {

@@ -137,11 +137,8 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
-                <componentInstanceProperties>
-                    <name>recordId</name>
-                </componentInstanceProperties>
-                <componentName>selectedFiles</componentName>
-                <identifier>c_selectedFiles</identifier>
+                <componentName>documentosSiniestroRegistro</componentName>
+                <identifier>c_documentosSiniestroRegistro</identifier>
             </componentInstance>
         </itemInstances>
         <itemInstances>
