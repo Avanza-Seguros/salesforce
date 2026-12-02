@@ -10,7 +10,9 @@
  *               - Automóviles (Autos) y Daños (Danos): el bien de la póliza (InsurancePolicyAsset del vehículo o de la
  *                 ubicación) en Claim.InsuredAssetId y en InsuranceClaimAsset, con el contratante como reclamante.
  *               La cobertura (ClaimCoverage) se liga a la de la póliza si la tiene. Cada folio de reembolso, inicial o
- *               complementario, es una solicitud de pago (PaymentRequest con su línea de monto reclamado), y lo que paga
+ *               complementario, es una solicitud de pago (PaymentRequest con su línea de monto reclamado); su documentación
+ *               ingresada queda en la lista de documentos de FSC del siniestro (DocumentChecklistItem, un documento por
+ *               tipo de DocumentType, ligado a la solicitud; pide la licencia Document Checklist), y lo que paga
  *               la aseguradora queda como pago por cobertura (ClaimCoveragePaymentDetail) dentro de un pago agrupado
  *               (ClaimPaymentSummary). El siniestro lleva el total reclamado (EstimatedAmount) y el pagado (ActualAmount).
  *               La pestaña Siniestros de la póliza muestra sus siniestros, su siniestralidad (pagado contra prima neta)
@@ -57,10 +59,18 @@ public with sharing class SiniestrosController {
 	public class DatosSolicitud {
 		public String fechaRecepcion;
 		public Decimal monto;
-		public String documentacion;
+		// Documentación ingresada: los tipos de documento (DocumentType) que entregó el asegurado con esta solicitud.
+		public List<Id> documentos;
 		public Id proveedorId;
 		public String referencia;
 	}
+
+	// Lista de documentos de FSC (DocumentChecklistItem) y su catálogo (DocumentType): solo existen para quien tiene la
+	// licencia Document Checklist, así que se usan por su nombre y el código compila y corre también sin ella.
+	private static final String OBJ_DOCUMENTO = 'DocumentChecklistItem';
+	private static final String OBJ_TIPO_DOCUMENTO = 'DocumentType';
+	// Tipos de documento de los siniestros (metadata DocumentType).
+	private static final String PREFIJO_TIPO_DOCUMENTO = 'Siniestro_';
 
 	/** Pago de la aseguradora a una solicitud. */
 	public class DatosPago {
@@ -536,18 +546,80 @@ public with sharing class SiniestrosController {
 		}
 	}
 
-	// Solicitud de pago con su línea de monto reclamado (el total de la solicitud lo calcula FSC con sus líneas).
+	// Solicitud de pago con su línea de monto reclamado (el total de la solicitud lo calcula FSC con sus líneas) y su
+	// documentación ingresada.
 	private static Id nuevaSolicitud(Id claimId, Id policyId, Id participanteId, DatosSolicitud d) {
 		PaymentRequest r = new PaymentRequest(Name = 'Nueva solicitud', ClaimId = claimId, InsurancePolicyId = policyId, Status = 'Recibido',
 			ReceivedDate = String.isBlank(d.fechaRecepcion) ? Date.today() : Date.valueOf(d.fechaRecepcion), SubmissionType = 'Factura',
-			ServiceRecipientId = participanteId, ServiceProviderId = d.proveedorId, ReferenceNumber = texto(d.referencia, 255),
-			Documentacion_Ingresada__c = String.isBlank(d.documentacion) ? null : d.documentacion);
+			ServiceRecipientId = participanteId, ServiceProviderId = d.proveedorId, ReferenceNumber = texto(d.referencia, 255));
 		insert r;
 		if (d.monto != null && d.monto > 0) {
 			insert new PaymentRequestLine(PaymentRequestId = r.Id, Name = 'Monto reclamado', RequestedAmount = d.monto, Status = 'Recibido',
 				ServiceProviderId = d.proveedorId);
 		}
+		documentosIngresados(claimId, r.Id, d.documentos);
 		return r.Id;
+	}
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Tipos de documento de la documentación ingresada de una solicitud de pago (los DocumentType de
+	 *               siniestros, por nombre) y si el usuario puede registrarla: la lista de documentos de FSC
+	 *               (DocumentChecklistItem) pide la licencia Document Checklist.
+	 * @return puede y tipos [{ value: Id del DocumentType, label }].
+	 */
+	@AuraEnabled(cacheable=true)
+	public static Map<String, Object> tiposDocumento() {
+		List<Map<String, Object>> tipos = new List<Map<String, Object>>();
+		Boolean puede = puedeRegistrarDocumentos();
+		if (puede) {
+			for (SObject t : tiposDocumentoDe(null)) {
+				tipos.add(new Map<String, Object>{ 'value' => t.Id, 'label' => (String) t.get('MasterLabel') });
+			}
+		}
+		return new Map<String, Object>{ 'puede' => puede, 'tipos' => tipos };
+	}
+
+	// El usuario puede crear documentos de la lista de FSC (tiene la licencia Document Checklist y el permiso).
+	@TestVisible
+	private static Boolean puedeRegistrarDocumentos() {
+		Map<String, Schema.SObjectType> objetos = Schema.getGlobalDescribe();
+		Schema.SObjectType documento = objetos.get(OBJ_DOCUMENTO);
+		return documento != null && objetos.containsKey(OBJ_TIPO_DOCUMENTO) && documento.getDescribe().isCreateable();
+	}
+
+	// Tipos de documento activos de los siniestros, por nombre (todos, o solo los de ids).
+	private static List<SObject> tiposDocumentoDe(List<Id> ids) {
+		String prefijo = PREFIJO_TIPO_DOCUMENTO + '%';
+		return Database.query('SELECT Id, MasterLabel FROM ' + OBJ_TIPO_DOCUMENTO + ' WHERE IsActive = true AND DeveloperName LIKE :prefijo'
+			+ (ids == null ? '' : ' AND Id IN :ids') + ' ORDER BY MasterLabel');
+	}
+
+	// Documentación ingresada de una solicitud: un documento de la lista de FSC por tipo, del siniestro (ParentRecordId)
+	// y ligado a su solicitud; queda Nuevo para que se revise (Aceptado o Rechazado). Quien recibe los avisos del
+	// siniestro (su titular) es quien entregó.
+	private static void documentosIngresados(Id claimId, Id solicitudId, List<Id> tipoIds) {
+		if (tipoIds == null || tipoIds.isEmpty()) { return; }
+		if (!puedeRegistrarDocumentos()) {
+			throw CensoColectivoController.error('registrar la documentación ingresada pide la licencia Document Checklist.');
+		}
+		Id titularId = [SELECT Titular__c FROM Claim WHERE Id = :claimId].Titular__c;
+		Schema.SObjectType tipoObjeto = Schema.getGlobalDescribe().get(OBJ_DOCUMENTO);
+		List<SObject> documentos = new List<SObject>();
+		for (SObject t : tiposDocumentoDe(tipoIds)) {
+			SObject x = tipoObjeto.newSObject();
+			x.put('Name', ((String) t.get('MasterLabel')).left(255));
+			x.put('DocumentTypeId', t.Id);
+			x.put('ParentRecordId', claimId);
+			x.put('Solicitud_de_Pago__c', solicitudId);
+			if (titularId != null) { x.put('WhoId', titularId); }
+			documentos.add(x);
+		}
+		if (documentos.size() != new Set<Id>(tipoIds).size()) {
+			throw CensoColectivoController.error('algún tipo de documento ya no está activo; vuelve a elegir la documentación ingresada.');
+		}
+		insert documentos;
 	}
 
 	// Asegurado afectado del siniestro (su participante paciente); null en un siniestro de un bien.

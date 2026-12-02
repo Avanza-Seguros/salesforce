@@ -2,28 +2,38 @@
 // Datos de una solicitud de pago de un siniestro (PaymentRequest: el folio de un reembolso, inicial o complementario):
 // fecha en que se recibió, monto reclamado, documentación entregada, proveedor y número de referencia. Lo usan
 // c-nuevo-siniestro (primera solicitud) y c-siniestro-solicitud (reembolso complementario).
+// La documentación entregada queda en la lista de documentos de FSC del siniestro (un documento por tipo de
+// documento); solo la registra quien tiene la licencia Document Checklist.
 import { LightningElement, api, wire } from 'lwc';
-import { getPicklistValuesByRecordType } from 'lightning/uiObjectInfoApi';
-import PAYMENT_REQUEST from '@salesforce/schema/PaymentRequest';
+import tiposDocumento from '@salesforce/apex/SiniestrosController.tiposDocumento';
 
-// Tipo de registro maestro (PaymentRequest no tiene tipos de registro propios).
-const MAESTRO = '012000000000000AAA';
 // Fecha de hoy en la hora local (toISOString daría la de UTC: de noche, el día siguiente).
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export default class DatosSolicitudPago extends LightningElement {
     fechaRecepcion = hoy();
     monto = null;
-    documentacion = [];
+    documentos = [];
     proveedorId = null;
     referencia = '';
     opcionesDocumentacion = [];
+    puedeDocumentos = false;
+    tiposCargados = false;
 
-    @wire(getPicklistValuesByRecordType, { objectApiName: PAYMENT_REQUEST, recordTypeId: MAESTRO })
-    picklists({ data }) {
-        const f = data && data.picklistFieldValues && data.picklistFieldValues.Documentacion_Ingresada__c;
-        this.opcionesDocumentacion = f ? f.values.map((v) => ({ label: v.label, value: v.value })) : [];
+    @wire(tiposDocumento)
+    tipos({ data, error }) {
+        if (data) {
+            this.puedeDocumentos = data.puede === true;
+            this.opcionesDocumentacion = (data.tipos || []).map((t) => ({ label: t.label, value: t.value }));
+            this.tiposCargados = true;
+        } else if (error) {
+            this.puedeDocumentos = false;
+            this.opcionesDocumentacion = [];
+            this.tiposCargados = true;
+        }
     }
+
+    get sinLicencia() { return this.tiposCargados && !this.puedeDocumentos; }
 
     handleCampo(e) {
         const campo = e.target.dataset.campo;
@@ -40,7 +50,7 @@ export default class DatosSolicitudPago extends LightningElement {
         return {
             fechaRecepcion: this.fechaRecepcion || null,
             monto: this.monto === null || this.monto === '' ? null : Number(this.monto),
-            documentacion: (this.documentacion || []).join(';'),
+            documentos: this.puedeDocumentos ? [...(this.documentos || [])] : [],
             proveedorId: this.proveedorId,
             referencia: this.referencia || null
         };

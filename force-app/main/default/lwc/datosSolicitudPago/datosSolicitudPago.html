@@ -16,9 +16,17 @@
             <lightning-input label="Referencia de la aseguradora" value={referencia} data-campo="referencia" onchange={handleCampo}
                 max-length="255" field-level-help="Número de folio o trámite que da la aseguradora a este reembolso."></lightning-input>
         </div>
-        <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
-            <lightning-dual-listbox label="Documentación ingresada" source-label="Por entregar" selected-label="Entregada"
-                options={opcionesDocumentacion} value={documentacion} data-campo="documentacion" onchange={handleCampo} size="6"></lightning-dual-listbox>
-        </div>
+        <template lwc:if={puedeDocumentos}>
+            <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                <lightning-dual-listbox label="Documentación ingresada" source-label="Por entregar" selected-label="Entregada"
+                    options={opcionesDocumentacion} value={documentos} data-campo="documentos" onchange={handleCampo} size="6"
+                    field-level-help="Cada documento entregado queda en la lista de documentos del siniestro, ligado a esta solicitud, para revisarlo (aceptado o rechazado)."></lightning-dual-listbox>
+            </div>
+        </template>
+        <template lwc:if={sinLicencia}>
+            <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                <p class="slds-text-body_small slds-text-color_weak">La documentación ingresada la registra quien tiene la licencia Document Checklist, en la lista de documentos del siniestro.</p>
+            </div>
+        </template>
     </div>
 </template>

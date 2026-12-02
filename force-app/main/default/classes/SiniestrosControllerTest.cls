@@ -23,6 +23,7 @@ private class SiniestrosControllerTest {
 		InsurancePolicy pol = new InsurancePolicy(Name = 'GMM-REEMB-1', NameInsuredId = empresa.Id, Status = 'Inicial', PremiumAmount = 1000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = INICIO, ExpirationDate = INICIO.addYears(1));
 		pol.put('Ramo__c', 'Gastos medicos');
+		pol.put('Moneda__c', 'MXN');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { pol.PremiumFrequency = pe.getValue(); break; }
 		}
@@ -42,8 +43,30 @@ private class SiniestrosControllerTest {
 			'tipo' => 'Reembolso', 'fecha' => '2026-03-10', 'diagnostico' => 'Apendicitis', 'hospital' => 'Hospital Ángeles',
 			'fechaAtencion' => '2026-03-11', 'medio' => 'Web', 'coberturaId' => coberturaId,
 			'solicitud' => monto == null ? null : new Map<String, Object>{ 'fechaRecepcion' => '2026-03-15', 'monto' => monto,
-				'documentacion' => 'Facturas;Informe médico', 'referencia' => 'R-1' }
+				'documentos' => tiposPrueba(2), 'referencia' => 'R-1' }
 		};
+	}
+
+	// Los primeros n tipos de documento de siniestros; ninguno si quien corre las pruebas no tiene la licencia Document
+	// Checklist (sin ella la lista de documentos de FSC es de solo lectura).
+	static List<Id> tiposPrueba(Integer n) {
+		List<Id> ids = new List<Id>();
+		for (Object o : (List<Object>) SiniestrosController.tiposDocumento().get('tipos')) {
+			if (ids.size() < n) { ids.add((Id) ((Map<String, Object>) o).get('value')); }
+		}
+		return ids;
+	}
+
+	// Documentación ingresada del siniestro (lista de documentos de FSC) por solicitud de pago.
+	static Map<Id, Integer> documentosPorSolicitud(Id claimId) {
+		Map<Id, Integer> res = new Map<Id, Integer>();
+		if (!SiniestrosController.puedeRegistrarDocumentos()) { return res; }
+		for (SObject x : Database.query('SELECT Solicitud_de_Pago__c, Status FROM DocumentChecklistItem WHERE ParentRecordId = :claimId')) {
+			Id s = (Id) x.get('Solicitud_de_Pago__c');
+			System.assertEquals('Nuevo', x.get('Status'), 'Queda por revisar');
+			res.put(s, (res.containsKey(s) ? res.get(s) : 0) + 1);
+		}
+		return res;
 	}
 
 	/**
@@ -81,7 +104,7 @@ private class SiniestrosControllerTest {
 		Map<String, Object> r = SiniestrosController.crearSiniestro(JSON.serialize(datos(pol.Id, (Id) hijos[0].get('id'), coberturaId, 15000)));
 		Id claimId = (Id) r.get('claimId');
 		Map<String, Object> comp = SiniestrosController.crearSolicitud(claimId,
-			JSON.serialize(new Map<String, Object>{ 'monto' => 5000, 'documentacion' => 'Facturas' }));
+			JSON.serialize(new Map<String, Object>{ 'monto' => 5000, 'documentos' => tiposPrueba(1) }));
 		Map<String, Object> ds = SiniestrosController.datosSiniestro(claimId);
 		List<Object> sols = (List<Object>) ds.get('solicitudes');
 		SiniestrosController.registrarPago(claimId, JSON.serialize(new Map<String, Object>{
@@ -111,6 +134,48 @@ private class SiniestrosControllerTest {
 		System.assertEquals('Pagado parcialmente', pagada.PaymentRequestLines[0].Status, '12,000 de 15,000');
 		System.assertEquals(1, [SELECT COUNT() FROM ClaimCoveragePaymentDetail WHERE ClaimCoverage.ClaimId = :claimId AND Status = 'Pagado']);
 		System.assertEquals('SPEI-1', [SELECT PaymentIdentifier FROM ClaimPaymentSummary WHERE ClaimId = :claimId].PaymentIdentifier);
+		// Documentación ingresada: 2 documentos con la primera solicitud y 1 con el complementario (si hay licencia).
+		Map<Id, Integer> docs = documentosPorSolicitud(claimId);
+		if (SiniestrosController.puedeRegistrarDocumentos()) {
+			System.assertEquals(2, docs.get(pagada.Id), 'Folio inicial');
+			System.assertEquals(1, docs.get((Id) comp.get('solicitudId')), 'Folio complementario');
+		} else {
+			System.assert(docs.isEmpty());
+		}
+	}
+
+	/**
+	 * @creation date: 01/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Sin la licencia Document Checklist no se ofrecen tipos de documento; con ella, solo los activos de
+	 *               siniestros, y un tipo que no es de siniestros no se registra.
+	 * @return void
+	 */
+	@isTest
+	static void testTiposDocumento() {
+		Profile p = [SELECT Id FROM Profile WHERE UserType = 'Standard' AND PermissionsModifyAllData = false LIMIT 1];
+		User sinLicencia = new User(Alias = 'sinlic', Email = 'sin.licencia@avanzaseguro.com', EmailEncodingKey = 'UTF-8',
+			LastName = 'Sin Licencia', LanguageLocaleKey = 'es', LocaleSidKey = 'es_MX', ProfileId = p.Id,
+			TimeZoneSidKey = 'America/Mexico_City', Username = 'sin.licencia.' + Datetime.now().getTime() + '@prueba.avanza.com');
+		insert sinLicencia;
+		Map<String, Object> res;
+		System.runAs(sinLicencia) {
+			res = SiniestrosController.tiposDocumento();
+		}
+		System.assertEquals(false, res.get('puede'), 'Sin licencia no registra documentos');
+		System.assert(((List<Object>) res.get('tipos')).isEmpty());
+		if (SiniestrosController.puedeRegistrarDocumentos()) {
+			System.assert(!((List<Object>) SiniestrosController.tiposDocumento().get('tipos')).isEmpty(), 'Tipos de siniestros');
+			InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'GMM-REEMB-1'];
+			Id titular = [SELECT Id FROM InsurancePolicyParticipant WHERE ParticipantName = 'TITULAR PRUEBA'].Id;
+			Map<String, Object> d = datos(pol.Id, titular, null, 1000);
+			// Un Id que no es de un tipo de documento de siniestros: no se registra nada.
+			((Map<String, Object>) d.get('solicitud')).put('documentos', new List<Id>{ pol.Id });
+			String error;
+			try { SiniestrosController.crearSiniestro(JSON.serialize(d)); } catch (AuraHandledException e) { error = e.getMessage(); }
+			System.assert(error != null && error.contains('tipo de documento'), error);
+			System.assertEquals(0, [SELECT COUNT() FROM Claim WHERE PolicyNumberId = :pol.Id], 'Todo o nada');
+		}
 	}
 
 	/**
@@ -155,6 +220,7 @@ private class SiniestrosControllerTest {
 		InsurancePolicy pol = new InsurancePolicy(Name = numero, NameInsuredId = cuentaId, Status = 'Inicial', PremiumAmount = 50000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = INICIO, ExpirationDate = INICIO.addYears(1));
 		pol.put('Ramo__c', ramo);
+		pol.put('Moneda__c', 'MXN');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { pol.PremiumFrequency = pe.getValue(); break; }
 		}

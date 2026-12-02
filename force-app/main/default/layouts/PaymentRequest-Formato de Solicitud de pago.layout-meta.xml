@@ -133,6 +133,12 @@
         <fields>ServiceCode</fields>
         <relatedList>PaymentRequestLines</relatedList>
     </relatedLists>
+    <relatedLists>
+        <fields>Name</fields>
+        <fields>Status</fields>
+        <fields>CreatedDate</fields>
+        <relatedList>DocumentChecklistItem.Solicitud_de_Pago__c</relatedList>
+    </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>
     <showSubmitAndAttachButton>false</showSubmitAndAttachButton>
