@@ -659,16 +659,12 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             for (let i = 0; i < partes.length; i++) {
                 this.avance(`Analizando la cotización con IA (parte ${i + 1} de ${partes.length})…`);
                 // eslint-disable-next-line no-await-in-loop
-                const json = await analizarCotizacionColectiva({
-                    textoCotizacion: `PARTE ${i + 1} DE ${partes.length}\n${partes[i]}`.substring(0, 60000), ramo: this.ramo || null
-                });
-                resultados.push(this.parsearJsonIA(json));
+                resultados.push(await this.leerConIA(`PARTE ${i + 1} DE ${partes.length}\n${partes[i]}`.substring(0, 60000)));
             }
             datos = this.unirPartes(resultados);
         } else {
             this.avance('Analizando la cotización con IA…');
-            const json = await analizarCotizacionColectiva({ textoCotizacion: (partes ? partes[0] : texto).substring(0, 60000), ramo: this.ramo || null });
-            datos = this.parsearJsonIA(json);
+            datos = await this.leerConIA((partes ? partes[0] : texto).substring(0, 60000));
         }
         const vista = this.normalizar(datos, vigencia, texto);
         // Colectivas: solo aseguradora, vigencia y primas; los asegurados, autos o ubicaciones no se guardan.
@@ -766,6 +762,20 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         }
     }
 
+    // Pasa el texto por la IA y lee su JSON. La IA a veces responde con el JSON roto (notas o montos a medias): se le
+    // vuelve a pedir hasta 2 veces antes de avisar al usuario.
+    async leerConIA(textoCotizacion) {
+        for (let intento = 1; ; intento++) {
+            // eslint-disable-next-line no-await-in-loop
+            const json = await analizarCotizacionColectiva({ textoCotizacion, ramo: this.ramo || null });
+            try {
+                return this.parsearJsonIA(json);
+            } catch (e) {
+                if (intento >= 3) { throw e; }
+            }
+        }
+    }
+
     // JSON de la IA; si trae operaciones en lugar de números ("962+300.1"), se calculan antes de leerlo.
     parsearJsonIA(texto) {
         try {
@@ -774,7 +784,9 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             // Valor de propiedad o elemento de lista: se repite hasta que no quede ninguna operación.
             const patron = /([:[,]\s*)(-?\d+(?:\.\d+)?(?:\s*[-+*/]\s*\d+(?:\.\d+)?)+)(\s*[,}\]])/g;
             // Un monto con signo de interrogación ("192665?") es un dato dudoso: queda en null.
-            let limpio = String(texto).replace(/-?\d+(?:\.\d+)?\?(?=\s*[,}\]])/g, 'null');
+            // Un monto que quedó con la operación a medias ("217 -") se queda con el número.
+            let limpio = this.sinComentariosJson(String(texto)).replace(/-?\d+(?:\.\d+)?\?(?=\s*[,}\]])/g, 'null')
+                .replace(/(\d)\s*[-+*/]\s*(?=[,}\]])/g, '$1');
             let antes;
             do {
                 antes = limpio;
@@ -785,6 +797,34 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             }
         }
     }
+    // La IA a veces deja notas en el JSON ("primaTotal": 607,  // Note: data in source inconsistent) o una coma antes
+    // de cerrar: se quitan los comentarios // y /* */ y esas comas, sin tocar lo que va entre comillas.
+    sinComentariosJson(t) {
+        let out = '';
+        let enTexto = false;
+        for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (enTexto) {
+                out += c;
+                if (c === '\\') { out += t[i + 1] || ''; i++; } else if (c === '"') { enTexto = false; }
+            } else if (c === '"') {
+                enTexto = true;
+                out += c;
+            } else if (c === '/' && t[i + 1] === '/') {
+                while (i < t.length && t[i] !== '\n') { i++; }
+                out += '\n';
+            } else if (c === '/' && t[i + 1] === '*') {
+                const fin = t.indexOf('*/', i + 2);
+                i = fin < 0 ? t.length : fin + 1;
+            } else if (c === ',' && /^\s*[}\]]/.test(t.substring(i + 1, i + 200))) {
+                // coma sobrante antes de } o ]
+            } else {
+                out += c;
+            }
+        }
+        return out;
+    }
+
     // Suma/resta de productos simples, sin eval ("962+300.1", "3*1200-5").
     calcular(expr) {
         const terminos = expr.replace(/\s/g, '').match(/[-+]?[^-+]+/g) || [];
