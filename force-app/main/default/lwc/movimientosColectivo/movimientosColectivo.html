@@ -941,8 +941,20 @@
                                     </div>
                                 </template>
                                 <template if:true={avisoReenvio}><p class="sub slds-m-bottom_small">{avisoReenvio}</p></template>
-                                <lightning-combobox label="Plantilla" placeholder="Selecciona la plantilla" options={plantillas}
-                                    value={correo.plantilla} onchange={cambiarPlantilla} required></lightning-combobox>
+                                <lightning-combobox label="Plantilla" placeholder="Selecciona la plantilla" options={opcionesPlantilla}
+                                    value={correo.plantilla} onchange={cambiarPlantilla} required
+                                    field-level-help="Automática: a cada asegurado la de su movimiento en el ramo de la póliza (Bienvenida, Baja o Cambio). Elige otra para enviar la misma a todos."></lightning-combobox>
+                                <template lwc:if={esAutomatica}>
+                                    <ul class="sub slds-m-top_xx-small">
+                                        <template for:each={lineasAutomatica} for:item="l"><li key={l.key}>{l.texto}</li></template>
+                                    </ul>
+                                    <template lwc:if={hayFaltanAutomatica}>
+                                        <div class="slds-text-color_error slds-m-top_xx-small">
+                                            <p>A estos no se les enviará; elige su plantilla a mano:</p>
+                                            <template for:each={faltanAutomatica} for:item="f"><p key={f.key}>{f.texto}</p></template>
+                                        </div>
+                                    </template>
+                                </template>
                                 <template lwc:if={esRenovacionGmm}>
                                     <p class="sub slds-m-top_x-small">Cada titular recibe un correo con su familia, la prima de cada asegurado y el total a pagar (los dependientes no reciben uno propio).</p>
                                     <div class="slds-grid slds-gutters_small slds-m-top_x-small">

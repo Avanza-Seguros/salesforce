@@ -42,8 +42,12 @@ const enviarCorreoSitio = (p) => llamar('Participantes.enviarCorreo', p, enviarC
 const enviarRenovacionGmmSitio = (p) => llamar('RenovacionGmm.enviar', p, enviarRenovacionGmm);
 // Plantilla de renovación de GMM contributorio: un correo por titular con su familia; pide fecha límite y derecho de póliza.
 const PLANTILLA_RENOVACION_GMM = 'Renovacion_GMM_Contributoria';
-// Plantilla de cambio de datos (se elige sola al enviar a quienes tienen un cambio; la versión más reciente).
-const PREFIJO_PLANTILLA_CAMBIO = 'Cambio_GMM';
+// Plantilla automática: a cada asegurado la de su tipo de movimiento en el ramo de la póliza («<prefijo>_<ramo>», por
+// ejemplo Bienvenida_GMM, Baja_GMM, Cambio_GMM). El servidor elige con la misma regla
+// (ParticipantesPolizaController.plantillasAutomaticas).
+const PLANTILLA_AUTOMATICA = 'auto';
+const PREFIJO_PLANTILLA = { Alta: 'Bienvenida', Baja: 'Baja', Cambio: 'Cambio' };
+const NOMBRE_TIPO = { Alta: ['alta', 'altas'], Baja: ['baja', 'bajas'], Cambio: ['cambio', 'cambios'] };
 // Asegurados por llamada al enviar correo: menos si van con adjuntos (límite de memoria de Apex).
 const LOTE_CORREO = 25;
 const LOTE_CORREO_ADJUNTOS = 5;
@@ -811,7 +815,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
     }
     async abrirCorreo(ids, reenvio) {
-        this.correo = { ...this.correo, ids, reenvio, enviando: false, avance: '', errores: [], cambiados: {} };
+        // Cada vez que se abre empieza en la automática.
+        this.correo = { ...this.correo, ids, reenvio, plantilla: '', enviando: false, avance: '', errores: [], cambiados: {} };
         this.modal = 'correo';
         try {
             await this.cargarPlantillas();
@@ -820,17 +825,41 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             this.correo = { ...this.correo, errores: [this.textoError(err)] };
         }
     }
-    // Si todos a quienes se envía tienen un cambio, se elige sola la plantilla de cambio. Si estaba elegida y ya no son
-    // cambios, se quita (para no enviarla a un alta o una baja); si no, se deja la que estaba.
-    plantillaPara(ids, actual) {
-        const cambio = this.plantillas.filter((p) => (p.clave || '').startsWith(PREFIJO_PLANTILLA_CAMBIO))
-            .sort((a, b) => b.clave.localeCompare(a.clave, 'es', { numeric: true }))[0];
-        if (!cambio) { return actual; }
-        const elegidos = new Set(ids || []);
-        const lista = this.miembros.filter((m) => elegidos.has(m.id));
-        if (lista.length && lista.every((m) => m.tipoMovimiento === 'Cambio')) { return cambio.value; }
-        return actual === cambio.value ? '' : actual;
+    // Por omisión, la automática (cada uno recibe la de su movimiento); la que se eligió a mano se respeta.
+    plantillaPara(ids, actual) { return actual || PLANTILLA_AUTOMATICA; }
+    get esAutomatica() { return this.correo.plantilla === PLANTILLA_AUTOMATICA; }
+    get opcionesPlantilla() {
+        return [{ value: PLANTILLA_AUTOMATICA, label: 'Automática según el movimiento' }, ...this.plantillas];
     }
+    // Plantilla automática de un tipo de movimiento en el ramo de la póliza (null si no existe).
+    plantillaAutomatica(tipo) {
+        const ramo = ((this.datos && this.datos.ramo) || '').trim();
+        if (!ramo || !PREFIJO_PLANTILLA[tipo]) { return null; }
+        const clave = `${PREFIJO_PLANTILLA[tipo]}_${ramo}`.toLowerCase();
+        return this.plantillas.find((p) => (p.clave || '').toLowerCase() === clave) || null;
+    }
+    // Qué plantilla le toca a cada tipo de movimiento de los destinatarios y quiénes no tienen.
+    get resumenAutomatico() {
+        const grupos = new Map();
+        this.destinatarios.forEach((m) => {
+            const tipo = PREFIJO_PLANTILLA[m.tipoMovimiento] ? m.tipoMovimiento : 'Alta';
+            if (!grupos.has(tipo)) { grupos.set(tipo, []); }
+            grupos.get(tipo).push(m);
+        });
+        const lineas = [];
+        const faltan = [];
+        ['Alta', 'Baja', 'Cambio'].filter((t) => grupos.has(t)).forEach((tipo) => {
+            const lista = grupos.get(tipo);
+            const p = this.plantillaAutomatica(tipo);
+            const n = `${lista.length} ${NOMBRE_TIPO[tipo][lista.length === 1 ? 0 : 1]}`;
+            if (p) { lineas.push({ key: tipo, texto: `${n} → ${p.label}` }); }
+            else { faltan.push(`${n} (no hay plantilla ${PREFIJO_PLANTILLA[tipo]}_${(this.datos && this.datos.ramo) || '<ramo>'}): ${lista.map((m) => m.nombre).join(', ')}`); }
+        });
+        return { lineas, faltan, alguna: lineas.length > 0 };
+    }
+    get lineasAutomatica() { return this.resumenAutomatico.lineas; }
+    get faltanAutomatica() { return this.resumenAutomatico.faltan.map((t, i) => ({ key: String(i), texto: t })); }
+    get hayFaltanAutomatica() { return this.esAutomatica && this.resumenAutomatico.faltan.length > 0; }
     // Bajas: el correo al que se envía se puede cambiar (el de un dependiente es, por omisión, el de su titular).
     get bajasCorreo() {
         const ids = new Set(this.correo.ids);
@@ -881,7 +910,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     get avisoReenvio() { return this.correo.reenvio ? 'A este asegurado ya se le envió un correo; se enviará de nuevo.' : ''; }
     get hayErroresCorreo() { return this.correo.errores.length > 0; }
     get erroresCorreo() { return this.correo.errores.map((t, i) => ({ key: String(i), texto: t })); }
-    get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || this.correo.enviando || (this.esRenovacionGmm && !this.correo.fechaLimite); }
+    get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || (this.esAutomatica && !this.resumenAutomatico.alguna) || this.correo.enviando || (this.esRenovacionGmm && !this.correo.fechaLimite); }
     get textoBotonCorreo() { return this.correo.enviando ? 'Enviando…' : (this.concluye ? 'Enviar y concluir' : 'Enviar'); }
     async enviarCorreos() {
         const validos = [...this.template.querySelectorAll('.correo-baja')].reduce((ok, c) => c.reportValidity() && ok, true);
@@ -906,7 +935,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 const r = this.esRenovacionGmm
                     ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote),
                         fechaLimite: this.correo.fechaLimite, derecho: this.correo.derecho, copias: this.correo.copias })
-                    : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote), plantillaId: plantilla, adjuntarArchivos: adjuntar,
+                    : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote), plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
                         correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
                 enviados += r.enviados || 0;
                 errores.push(...(r.errores || []));

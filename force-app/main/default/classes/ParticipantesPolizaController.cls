@@ -177,7 +177,8 @@ public inherited sharing class ParticipantesPolizaController {
 	 *               opcionalmente con sus archivos adjuntos, y marca al participante como «correo enviado».
 	 * @param policyId: póliza.
 	 * @param participanteIds: participantes a los que se envía (máximo 50 por llamada).
-	 * @param plantillaId: plantilla de correo.
+	 * @param plantillaId: plantilla de correo; vacía, a cada uno la de su tipo de movimiento en el ramo de la póliza
+	 *        (Bienvenida_<ramo>, Baja_<ramo> o Cambio_<ramo>); a quien no tiene plantilla de su tipo no se le envía (va en errores).
 	 * @param adjuntarArchivos: adjunta los archivos del participante (contacto, cuenta o participante).
 	 * @param correosJson: { participanteId: correo } de los dados de baja a los que se les cambió el correo (opcional). Sin
 	 *        cambio, el de un dependiente dado de baja le llega a su titular.
@@ -191,9 +192,13 @@ public inherited sharing class ParticipantesPolizaController {
 		if (participanteIds == null || participanteIds.isEmpty()) { throw CensoColectivoController.error('Selecciona al menos un participante.'); }
 		if (participanteIds.size() > 50) { throw CensoColectivoController.error('Envía máximo 50 correos a la vez.'); }
 		List<String> cc = RenovacionGmmContributoria.correos(copias);
-		List<EmailTemplate> tpls = [SELECT Id, Name FROM EmailTemplate WHERE Id = :plantillaId AND IsActive = true LIMIT 1];
-		if (tpls.isEmpty()) { throw CensoColectivoController.error('Selecciona una plantilla de correo activa.'); }
-		EmailTemplate tpl = tpls[0];
+		// Sin plantilla elegida: la de cada asegurado según su movimiento y el ramo de la póliza (ver plantillaAutomatica).
+		EmailTemplate elegida;
+		if (plantillaId != null) {
+			List<EmailTemplate> tpls = [SELECT Id, Name FROM EmailTemplate WHERE Id = :plantillaId AND IsActive = true LIMIT 1];
+			if (tpls.isEmpty()) { throw CensoColectivoController.error('Selecciona una plantilla de correo activa.'); }
+			elegida = tpls[0];
+		}
 		Map<Id, String> correosBaja = correosDeBaja(correosJson);
 		List<InsurancePolicyParticipant> ps = [
 			SELECT Id, ParticipantName, ParticipantCode, PrimaryParticipantContactId, PrimaryParticipantAccountId,
@@ -201,7 +206,7 @@ public inherited sharing class ParticipantesPolizaController {
 			FROM InsurancePolicyParticipant WHERE Id IN :participanteIds AND InsurancePolicyId = :policyId
 		];
 		// Datos de la póliza para las plantillas con marcadores {{...}}.
-		InsurancePolicy pol = [SELECT Id, Name, EffectiveDate, ExpirationDate, NameInsured.Name, SourceQuoteId FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
+		InsurancePolicy pol = [SELECT Id, Name, Ramo__c, EffectiveDate, ExpirationDate, NameInsured.Name, SourceQuoteId FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
 		String vigencia = pol.EffectiveDate == null ? '' : pol.EffectiveDate.format('dd/MM/yyyy')
 			+ (pol.ExpirationDate == null ? '' : ' al ' + pol.ExpirationDate.format('dd/MM/yyyy'));
 		String aseguradora = aseguradoraDe(policyId);
@@ -230,6 +235,7 @@ public inherited sharing class ParticipantesPolizaController {
 		Map<Id, Movimiento_Poliza__c> ultimoMov = new Map<Id, Movimiento_Poliza__c>();
 		Map<Id, Movimiento_Poliza__c> ultimoCambio = new Map<Id, Movimiento_Poliza__c>();
 		ultimosMovimientos(new Map<Id, InsurancePolicyParticipant>(ps).keySet(), ultimoMov, ultimoCambio);
+		Map<String, EmailTemplate> automaticas = elegida == null ? plantillasAutomaticas(pol.Ramo__c) : new Map<String, EmailTemplate>();
 		Map<String, String> planes = planesDe(pol.SourceQuoteId);
 		// Nombre de pila para el saludo: el del contacto del asegurado o, si no tiene, el de su nombre completo.
 		Set<Id> propios = new Set<Id>();
@@ -243,7 +249,16 @@ public inherited sharing class ParticipantesPolizaController {
 		List<String> errores = new List<String>();
 		List<Messaging.SingleEmailMessage> mensajes = new List<Messaging.SingleEmailMessage>();
 		List<InsurancePolicyParticipant> destinos = new List<InsurancePolicyParticipant>();
+		List<EmailTemplate> usadas = new List<EmailTemplate>();
 		for (InsurancePolicyParticipant p : ps) {
+			String tipo = tipoMovimiento(p, ultimoMov.get(p.Id));
+			EmailTemplate tpl = elegida != null ? elegida : automaticas.get(tipo);
+			if (tpl == null) {
+				errores.add(p.ParticipantName + ': no hay plantilla de ' + tipo.toLowerCase() + ' para '
+					+ (String.isBlank(pol.Ramo__c) ? 'una póliza sin ramo' : 'el ramo ' + pol.Ramo__c)
+					+ ' (' + clavePlantilla(tipo, pol.Ramo__c) + '); envíalo eligiendo la plantilla.');
+				continue;
+			}
 			Map<String, Object> c = p.PrimaryParticipantContactId != null ? contactosM.get(p.PrimaryParticipantContactId)
 				: (p.PrimaryParticipantAccountId != null ? cuentasM.get(p.PrimaryParticipantAccountId) : null);
 			String correo = c == null ? null : (String) c.get('correo');
@@ -302,6 +317,7 @@ public inherited sharing class ParticipantesPolizaController {
 			if (adjuntos.containsKey(p.Id)) { m.setFileAttachments(adjuntos.get(p.Id)); }
 			mensajes.add(m);
 			destinos.add(p);
+			usadas.add(tpl);
 		}
 		Integer enviados = 0;
 		Map<String, Object> conclusion = new Map<String, Object>();
@@ -317,7 +333,7 @@ public inherited sharing class ParticipantesPolizaController {
 			for (Integer i = 0; i < res.size(); i++) {
 				if (res[i].isSuccess()) {
 					InsurancePolicyParticipant x = new InsurancePolicyParticipant(Id = destinos[i].Id, Correo_Enviado__c = true,
-						Fecha_Envio_Correo__c = Datetime.now(), Plantilla_Correo__c = tpl.Name.left(255));
+						Fecha_Envio_Correo__c = Datetime.now(), Plantilla_Correo__c = usadas[i].Name.left(255));
 					// El correo que se cambió al enviar la baja queda como su correo personal.
 					if (esBaja(destinos[i]) && String.isNotBlank(correosBaja.get(destinos[i].Id))) { x.Correo_Personal__c = correosBaja.get(destinos[i].Id); }
 					marcar.add(x);
@@ -656,6 +672,62 @@ public inherited sharing class ParticipantesPolizaController {
 	// Dado de baja: tiene motivo de baja, o está inactivo con fecha de fin.
 	private static Boolean esBaja(InsurancePolicyParticipant p) {
 		return p.Motivo_Baja__c != null || (p.IsActiveParticipant == false && p.EffectiveToDate != null);
+	}
+
+	// Plantilla automática de cada tipo de movimiento: «<prefijo>_<ramo>» (por ejemplo Bienvenida_GMM, Baja_GMM, Cambio_GMM).
+	static final Map<String, String> PREFIJO_PLANTILLA = new Map<String, String>{ 'Alta' => 'Bienvenida', 'Baja' => 'Baja', 'Cambio' => 'Cambio' };
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Tipo de movimiento del asegurado, igual que en la tabla de movimientos (ver
+	 *               MovimientosColectivoController.ponerMovimiento): el de su último movimiento si sigue vigente o si es una baja;
+	 *               sin movimiento, baja si está dado de baja y alta si no.
+	 * @param p: participante.
+	 * @param ultimo: su último movimiento (puede ser null).
+	 * @return 'Alta', 'Baja' o 'Cambio'.
+	 */
+	@TestVisible
+	private static String tipoMovimiento(InsurancePolicyParticipant p, Movimiento_Poliza__c ultimo) {
+		Boolean activo = !esBaja(p);
+		if (ultimo != null && String.isNotBlank(ultimo.Tipo__c) && (activo || ultimo.Tipo__c == 'Baja')) { return ultimo.Tipo__c; }
+		return activo ? 'Alta' : 'Baja';
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Nombre (DeveloperName) de la plantilla automática de un tipo de movimiento en un ramo.
+	 * @param tipo: 'Alta', 'Baja' o 'Cambio'.
+	 * @param ramo: valor de InsurancePolicy.Ramo__c (GMM, Vida...).
+	 * @return por ejemplo 'Bienvenida_GMM'; null sin ramo o con un tipo desconocido.
+	 */
+	@TestVisible
+	private static String clavePlantilla(String tipo, String ramo) {
+		if (String.isBlank(ramo) || !PREFIJO_PLANTILLA.containsKey(tipo)) { return null; }
+		return PREFIJO_PLANTILLA.get(tipo) + '_' + ramo.trim();
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Plantillas automáticas activas del ramo.
+	 * @param ramo: valor de InsurancePolicy.Ramo__c.
+	 * @return { tipo de movimiento: plantilla }; sin las que no existen.
+	 */
+	@TestVisible
+	private static Map<String, EmailTemplate> plantillasAutomaticas(String ramo) {
+		Map<String, String> tipoPorClave = new Map<String, String>();
+		for (String tipo : PREFIJO_PLANTILLA.keySet()) {
+			String clave = clavePlantilla(tipo, ramo);
+			if (clave != null) { tipoPorClave.put(clave.toLowerCase(), tipo); }
+		}
+		Map<String, EmailTemplate> r = new Map<String, EmailTemplate>();
+		if (tipoPorClave.isEmpty()) { return r; }
+		for (EmailTemplate t : [SELECT Id, Name, DeveloperName FROM EmailTemplate WHERE DeveloperName IN :tipoPorClave.keySet() AND IsActive = true]) {
+			r.put(tipoPorClave.get(t.DeveloperName.toLowerCase()), t);
+		}
+		return r;
 	}
 
 	// Constancia de baja en PDF armada con los datos del participante y de su movimiento de baja.

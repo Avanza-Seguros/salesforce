@@ -27,6 +27,8 @@ private class ParticipantesPolizaControllerTest {
 		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-PART-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 50000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', 'Vida');
+		// La póliza necesita su moneda (PolicyCurrencyService).
+		pol.put('Moneda__c', 'MXN');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { pol.PremiumFrequency = pe.getValue(); break; }
 		}
@@ -201,12 +203,65 @@ private class ParticipantesPolizaControllerTest {
 			Assert.isTrue(e.getMessage().contains('no es válido'), e.getMessage());
 		}
 
-		for (List<Object> caso : new List<List<Object>>{ new List<Object>{ new List<Id>(), tpl.Id }, new List<Object>{ new List<Id>{ titular.Id }, null } }) {
+		// Sin participantes o con una plantilla que no existe (o inactiva): no se envía nada.
+		for (List<Object> caso : new List<List<Object>>{ new List<Object>{ new List<Id>(), tpl.Id }, new List<Object>{ new List<Id>{ titular.Id }, juan.Id } }) {
 			try {
 				ParticipantesPolizaController.enviarCorreo(pol.Id, (List<Id>) caso[0], (Id) caso[1], false, null, null);
 				Assert.fail('Debió fallar');
 			} catch (AuraHandledException e) {
 				Assert.isNotNull(e.getMessage());
+			}
+		}
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Plantilla automática: a cada asegurado la de su tipo de movimiento en el ramo de la póliza
+	 *               (Bienvenida_<ramo>, Baja_<ramo>, Cambio_<ramo>); a quien no tiene plantilla de su tipo no se le envía.
+	 * @return void
+	 */
+	@isTest
+	static void testPlantillaAutomatica() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-PART-1' LIMIT 1];
+		update new InsurancePolicy(Id = pol.Id, Ramo__c = 'Mascotas');
+		EmailTemplate alta = new EmailTemplate(Name = 'Bienvenida Mascotas Test', DeveloperName = 'Bienvenida_Mascotas',
+			TemplateType = 'text', FolderId = UserInfo.getUserId(), IsActive = true, Subject = 'Bienvenido {{NOMBRE}}', Body = 'Hola {{NOMBRE}}');
+		System.runAs(new User(Id = UserInfo.getUserId())) { insert alta; }
+		Contact juan = [SELECT Id FROM Contact WHERE FirstName = 'Juan' LIMIT 1];
+		InsurancePolicyParticipant titular = [SELECT Id FROM InsurancePolicyParticipant WHERE PrimaryParticipantContactId = :juan.Id AND ParticipantCode = '1' LIMIT 1];
+		InsurancePolicyParticipant dep = [SELECT Id FROM InsurancePolicyParticipant WHERE RelatedInsPolicyParticipantId = :titular.Id AND BeneficiarySharePercentage = null LIMIT 1];
+
+		// Reglas: clave por tipo y ramo, y tipo de movimiento como en la tabla.
+		Assert.areEqual('Bienvenida_GMM', ParticipantesPolizaController.clavePlantilla('Alta', 'GMM'));
+		Assert.areEqual('Baja_GMM', ParticipantesPolizaController.clavePlantilla('Baja', 'GMM'));
+		Assert.areEqual('Cambio_Vida', ParticipantesPolizaController.clavePlantilla('Cambio', 'Vida'));
+		Assert.isNull(ParticipantesPolizaController.clavePlantilla('Alta', null));
+		InsurancePolicyParticipant vigente = new InsurancePolicyParticipant(IsActiveParticipant = true);
+		InsurancePolicyParticipant baja = new InsurancePolicyParticipant(IsActiveParticipant = false, EffectiveToDate = Date.today());
+		Assert.areEqual('Alta', ParticipantesPolizaController.tipoMovimiento(vigente, null));
+		Assert.areEqual('Baja', ParticipantesPolizaController.tipoMovimiento(baja, null));
+		Assert.areEqual('Cambio', ParticipantesPolizaController.tipoMovimiento(vigente, new Movimiento_Poliza__c(Tipo__c = 'Cambio')));
+		Assert.areEqual('Baja', ParticipantesPolizaController.tipoMovimiento(baja, new Movimiento_Poliza__c(Tipo__c = 'Cambio')), 'Dado de baja: su baja');
+		Map<String, EmailTemplate> autos = ParticipantesPolizaController.plantillasAutomaticas('Mascotas');
+		Assert.areEqual(alta.Id, autos.get('Alta').Id);
+		Assert.isFalse(autos.containsKey('Baja'));
+
+		// Envío sin plantilla elegida: el titular (alta) recibe la de bienvenida; la baja no tiene plantilla y se avisa.
+		update new InsurancePolicyParticipant(Id = dep.Id, IsActiveParticipant = false, EffectiveToDate = Date.today(), Correo_Personal__c = 'dep@prueba.test');
+		Test.startTest();
+		Map<String, Object> r;
+		try {
+			r = ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ titular.Id, dep.Id }, null, false, null, null);
+		} catch (AuraHandledException e) {
+			Assert.isNotNull(e.getMessage());
+		}
+		Test.stopTest();
+		if (r != null) {
+			String errores = String.join((List<String>) r.get('errores'), ' ');
+			Assert.isTrue(errores.contains('no hay plantilla de baja') && errores.contains('Baja_Mascotas'), errores);
+			if ((Integer) r.get('enviados') == 1) {
+				Assert.areEqual('Bienvenida Mascotas Test', [SELECT Plantilla_Correo__c FROM InsurancePolicyParticipant WHERE Id = :titular.Id].Plantilla_Correo__c);
 			}
 		}
 	}
