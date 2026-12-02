@@ -9,3 +9,5 @@
 .vscode
 
 coverage/
+# Prettier (plugin XML) rompe los perfiles: añade «;» a los nombres de flow en flowAccesses
+**/profiles/**
