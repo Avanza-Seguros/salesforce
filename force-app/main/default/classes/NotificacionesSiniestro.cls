@@ -132,7 +132,7 @@ public without sharing class NotificacionesSiniestro implements Queueable {
 			m.setUseSignature(true);
 			m.setSubject(combinar(t.Subject, valores, false));
 			String html = String.isNotBlank(t.HtmlValue) ? t.HtmlValue : (t.Body == null ? '' : t.Body.escapeHtml4().replace('\n', '<br/>'));
-			m.setHtmlBody(combinar(html, valores, true));
+			m.setHtmlBody(sinMarcasDeMarketing(combinar(html, valores, true)));
 			List<Messaging.EmailFileAttachment> adjuntos = new List<Messaging.EmailFileAttachment>();
 			if (cartas.containsKey(c.Id)) { adjuntos.addAll(cartas.get(c.Id)); }
 			if (r != null && cartas.containsKey(r.Id)) { adjuntos.addAll(cartas.get(r.Id)); }
@@ -190,6 +190,15 @@ public without sharing class NotificacionesSiniestro implements Queueable {
 		}
 		partes.add(texto.substring(inicio));
 		return String.join(partes, '');
+	}
+
+	// Quita lo que viene de Marketing Cloud y Salesforce no llena: los enlaces a %%...%% (p. ej. «Ver la versión web»,
+	// que en la plantilla de Reembolso apunta a %%view_email_url%%) y cualquier otro %%...%% que quede en el texto.
+	@TestVisible
+	private static String sinMarcasDeMarketing(String html) {
+		if (String.isBlank(html)) { return html; }
+		return html.replaceAll('(?is)<a\\b[^>]*href\\s*=\\s*["\']?%%[^"\'>]*["\']?[^>]*>.*?</a>', '')
+			.replaceAll('%%[A-Za-z0-9_=]+%%', '');
 	}
 
 	// Aseguradora con carta de programación: Seguros Monterrey New York Life o Allianz.

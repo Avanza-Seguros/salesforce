@@ -112,5 +112,7 @@ private class NotificacionesSiniestroTest {
 		System.assertEquals('smnyl', NotificacionesSiniestro.claveAseguradora('SMNYL'));
 		System.assertEquals('a &amp; b', NotificacionesSiniestro.combinar('{!Control_de_Folios__c.Titular__c}',
 			new Map<String, String>{ 'Titular__c' => 'a & b' }, true));
+		System.assertEquals('<div align="center">\r\n </div><p>Hola</p>', NotificacionesSiniestro.sinMarcasDeMarketing(
+			'<div align="center">\r\n <a href="%%view_email_url%%" style="color: #000;">Ver la versi&oacute;n web</a></div><p>Hola%%FirstName%%</p>'));
 	}
 }
