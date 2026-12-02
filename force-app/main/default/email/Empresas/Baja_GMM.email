@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{NOMBRE}}, confirmación de baja de tu Seguro de Gastos Médicos Mayores</title>
 <style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
   @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
   @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
   @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
@@ -15,7 +17,7 @@
 </style>
 </head>
 <body style="margin:0;padding:0;background:#E9EDF5;font-family:'Gilroy', Arial, Helvetica, sans-serif;font-weight:500;">
-<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Adjuntamos tu documento de baja. Te explicamos qué significa y cómo puedes seguir protegido.</div>
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Adjuntamos tu documento de baja. Te explicamos qué signi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ica y cómo puedes seguir protegido.</div>
 <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
 <tr><td align="center" style="padding:24px 8px;">
 <table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
@@ -23,7 +25,7 @@
 <tr><td background="{{IMG_HERO_FONDO_BAJA}}" bgcolor="#5A3FB8" valign="top" style="background:#5A3FB8 url('{{IMG_HERO_FONDO_BAJA}}') center top / cover no-repeat;padding:0;height:340px;">
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="padding:40px 20px 0 20px;text-align:center;">
     <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="210" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto 36px auto;border:0;width:210px;height:auto;">
-    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:42px;line-height:1.1;font-weight:800;color:#F2F5FB;">Confirmación de baja</div>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:42px;line-height:1.1;font-weight:800;color:#F2F5FB;">Con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmación de baja</div>
     <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;color:#F2F5FB;padding:14px 0 0 0;">de tu Seguro de <strong style="color:#21CCFF;">Gastos Médicos Mayores</strong></div>
     <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:18px;color:#E6E0FF;padding:12px 0 60px 0;">Que nada te detenga</div>
   </td></tr></table>
@@ -52,14 +54,14 @@
         <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{ASEGURADORA}}</td></tr>
     <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Póliza</td>
         <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{POLIZA}}</td></tr>
-    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Certificado</td>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado</td>
         <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{CERTIFICADO}}</td></tr>
   </table>
 </td></tr>
 <tr><td style="padding:20px 40px 0 40px;">
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
     <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
-    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Qué significa tu baja?</div></td>
+    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Qué signi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ica tu baja?</div></td>
   </tr></table>
   
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
@@ -100,7 +102,7 @@
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
     <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PORTAPAPELES}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
     <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
-      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por confiar en nosotros!</div>
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iar en nosotros!</div>
       <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Fue un gusto acompañarte. Cuando quieras volver a proteger tu salud y la de tu familia, <span style="white-space:nowrap;">aquí estaremos.</span></div>
       <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
     </td>
@@ -113,7 +115,7 @@
     <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
     Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
   <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
-<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información confidencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style="white-space:nowrap;">y elimínalo.</span></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>idencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style="white-space:nowrap;">y elimínalo.</span></div>
 </td></tr>
 </table>
 </td></tr></table>
