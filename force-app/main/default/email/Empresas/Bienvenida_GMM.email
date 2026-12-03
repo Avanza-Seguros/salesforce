@@ -7,6 +7,7 @@
   @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
   @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
   @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
   body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
   strong, b, th { font-weight:800; }
   body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
@@ -32,7 +33,7 @@
   <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE}}: nos encanta que formes parte de nuestra familia.</div>
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
     <td valign="top">
-      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Ya estás protegido con tu Seguro de Gastos Médicos Mayores con <strong style='color:#6C6C6B;'>{{ASEGURADORA}}</strong>. Aquí encontrarás todo lo que tu seguro tiene para ofrecerte: tus documentos, tus beneficios y a quién llamar cuando lo necesites, en un solo lugar.</p>
+      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Ya estás protegido con tu Seguro de Gastos Médicos Mayores con <strong style='color:#6C6C6B;'>{{ASEGURADORA}}</strong>. Aquí encontrarás todo lo que tu seguro tiene para ofrecerte: tus documentos, tus bene<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icios y a quién llamar cuando lo necesites, en un solo lugar.</p>
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
         <td align="center" style="background:#EEEEEE;border-radius:14px;padding:14px 16px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;text-align:center;" bgcolor="#EEEEEE">¡Hola! Soy la <strong style="color:#005AB4;">Doctora Dalia</strong> y te acompañaré a conocer tu seguro.</td>
       </tr></table>
@@ -49,14 +50,30 @@
   
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:0;" bgcolor="#EEEEEE"><tr>
     <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_CREDENCIAL}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
-    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Certificado y credencial individual</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">De tu Seguro de Gastos Médicos Mayores con {{ASEGURADORA}}. Los encontrarás adjuntos a este correo.</div></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado y credencial individual</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">De tu Seguro de Gastos Médicos Mayores con {{ASEGURADORA}}. Los encontrarás adjuntos a este correo.</div></td>
   </tr></table>
+  <!-- SI:LINK_FORMATO_REEMBOLSO -->
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr><td style="padding:16px 18px 22px 18px;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+      <td width="48" valign="middle"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+      <td valign="middle" style="padding:0 2px 0 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Formatos</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Descarga los formatos que podrías necesitar para tus trámites con tu aseguradora.</div></td>
+    </tr></table>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+      <!-- SI:LINK_FORMATO_REEMBOLSO --><td width="50%" align="center" valign="middle" style="padding:0 6px 0 0;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_FORMATO_REEMBOLSO}}" style="display:block;padding:14px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#022843;text-decoration:none;white-space:nowrap;border-radius:40px;">Formato de reembolso</a></td></tr></table></td><!-- FIN:LINK_FORMATO_REEMBOLSO -->
+      <!-- SI:LINK_FORMATO_VERACIDAD --><td width="50%" align="center" valign="middle" style="padding:0 0 0 6px;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_FORMATO_VERACIDAD}}" style="display:block;padding:14px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#022843;text-decoration:none;white-space:nowrap;border-radius:40px;">Formato de veracidad</a></td></tr></table></td><!-- FIN:LINK_FORMATO_VERACIDAD -->
+    </tr></table>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:12px;"><tr>
+      <!-- SI:LINK_INFORME_MEDICO --><td width="50%" align="center" valign="middle" style="padding:0 6px 0 0;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_INFORME_MEDICO}}" style="display:block;padding:14px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#022843;text-decoration:none;white-space:nowrap;border-radius:40px;">Informe médico</a></td></tr></table></td><!-- FIN:LINK_INFORME_MEDICO -->
+      <!-- SI:LINK_AVISO_ACCIDENTE --><td width="50%" align="center" valign="middle" style="padding:0 0 0 6px;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_AVISO_ACCIDENTE}}" style="display:block;padding:14px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#022843;text-decoration:none;white-space:nowrap;border-radius:40px;">Aviso de accidente</a></td></tr></table></td><!-- FIN:LINK_AVISO_ACCIDENTE -->
+    </tr></table>
+  </td></tr></table>
+  <!-- FIN:LINK_FORMATO_REEMBOLSO -->
   <img src="{{IMG_CREDENCIALES}}" width="520" alt="Credencial {{ASEGURADORA}} (frente y reverso)" style="display:block;margin:16px auto 0 auto;border:0;width:520px;max-width:100%;height:auto;">
   <!-- SI:LINK_CONDICIONES_GENERALES -->
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#022843;border-radius:18px;margin-top:12px;" bgcolor="#022843"><tr><td style="padding:22px 24px 26px 24px;">
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
       <td width="48" valign="top"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
-      <td valign="middle" style="padding-left:20px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#FFFFFF;">Conoce tus condiciones generales y endosos</div><div style="font-size:15px;line-height:1.5;color:#C6D7E6;padding-top:3px;">Para conocer más sobre tu Seguro de Gastos Médicos Mayores, descarga las condiciones generales y endosos.</div></td>
+      <td valign="middle" style="padding-left:20px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#FFFFFF;">Conoce tus condiciones generales y endosos</div><div style="font-size:15px;line-height:1.5;color:#C6D7E6;padding-top:3px;">Para conocer más sobre tu Seguro de Gastos Médicos Mayores, da clic en los siguientes enlaces.</div></td>
     </tr></table>
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:20px;"><tr>
       <td width="64%" align="center" valign="middle" style="padding:0 6px 0 0;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_CONDICIONES_GENERALES}}" style="display:block;padding:14px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#022843;text-decoration:none;white-space:nowrap;border-radius:40px;">Descarga condiciones generales</a></td></tr></table></td><!-- SI:LINK_ENDOSOS -->
@@ -68,7 +85,7 @@
 <tr><td style="padding:30px 40px 0 40px;">
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
     <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
-    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Tus beneficios</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Tu póliza tiene muchos beneficios que puedes utilizar</div></td>
+    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Tus bene<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icios</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Tu póliza tiene muchos bene<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icios que puedes utilizar</div></td>
   </tr></table>
   
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
@@ -118,23 +135,15 @@
     <td width="50%" valign="top" style="padding:0 6px;">
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#0A3858;border:1px solid #1C4A6E;border-radius:16px;" bgcolor="#0A3858"><tr><td style="padding:18px 12px 20px 12px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
         <div style="font-size:11px;font-weight:800;color:#21CCFF;letter-spacing:2px;text-transform:uppercase;">Primer contacto</div>
-        <div style="font-size:17px;font-weight:800;color:#FFFFFF;padding-top:6px;">Dr. Jesús Gutiérrez</div>
-        <div style="font-size:14px;line-height:1.75;color:#FFFFFF;padding-top:10px;"><strong style="color:#21CCFF;">Celular</strong> <a href="https://wa.me/523326192670" style="color:#FFFFFF;text-decoration:none;white-space:nowrap;">33 2619 2670</a><br><strong style="color:#21CCFF;">Correo</strong> <a href="mailto:gmmfii@avanzaseguro.com" style="color:#FFFFFF;text-decoration:none;">gmmfii@avanzaseguro.com</a></div>
+        <div style="font-size:17px;font-weight:800;color:#FFFFFF;padding-top:6px;">Dra. Irma Morán</div><div style="font-size:13px;color:#C6D7E6;padding-top:2px;">Inplant Foxconn</div>
+        <div style="font-size:14px;line-height:1.75;color:#FFFFFF;padding-top:10px;"><strong style="color:#21CCFF;">Celular</strong> <a href="https://wa.me/523323729870" style="color:#FFFFFF;text-decoration:none;white-space:nowrap;">33 2372 9870</a><br><strong style="color:#21CCFF;">Correo</strong> <a href="mailto:gmmfii@avanzaseguro.com" style="color:#FFFFFF;text-decoration:none;">gmmfii@avanzaseguro.com</a></div>
       </td></tr></table></td>
     <td width="50%" valign="top" style="padding:0 6px;">
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#0A3858;border:1px solid #1C4A6E;border-radius:16px;" bgcolor="#0A3858"><tr><td style="padding:18px 12px 20px 12px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
         <div style="font-size:11px;font-weight:800;color:#21CCFF;letter-spacing:2px;text-transform:uppercase;">Segundo contacto</div>
-        <div style="font-size:17px;font-weight:800;color:#FFFFFF;padding-top:6px;">Dr. Jesús Gutiérrez</div>
-        <div style="font-size:14px;line-height:1.75;color:#FFFFFF;padding-top:10px;"><strong style="color:#21CCFF;">Celular</strong> <a href="https://wa.me/523326192670" style="color:#FFFFFF;text-decoration:none;white-space:nowrap;">33 2619 2670</a><br><strong style="color:#21CCFF;">Correo</strong> <a href="mailto:gmmfii@avanzaseguro.com" style="color:#FFFFFF;text-decoration:none;">gmmfii@avanzaseguro.com</a></div>
-      </td></tr></table></td>
-  </tr></table>
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:12px;"><tr>
-    <td width="25%"></td><td width="50%" valign="top" style="padding:0 6px;">
-      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#0A3858;border:1px solid #1C4A6E;border-radius:16px;" bgcolor="#0A3858"><tr><td style="padding:18px 12px 20px 12px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
-        <div style="font-size:11px;font-weight:800;color:#21CCFF;letter-spacing:2px;text-transform:uppercase;">Tercer contacto</div>
         <div style="font-size:17px;font-weight:800;color:#FFFFFF;padding-top:6px;">Dra. Isabel Santoyo</div><div style="font-size:13px;color:#C6D7E6;padding-top:2px;">Gerente de Gastos Médicos Mayores</div>
-        <div style="font-size:14px;line-height:1.75;color:#FFFFFF;padding-top:10px;"><strong style="color:#21CCFF;">Celular</strong> <a href="https://wa.me/523334416944" style="color:#FFFFFF;text-decoration:none;white-space:nowrap;">33 3441 6944</a><br><strong style="color:#21CCFF;">Correo</strong> <a href="mailto:gmm@avanzaseguro.com" style="color:#FFFFFF;text-decoration:none;">gmm@avanzaseguro.com</a></div>
-      </td></tr></table></td><td width="25%"></td>
+        <div style="font-size:14px;line-height:1.75;color:#FFFFFF;padding-top:10px;"><strong style="color:#21CCFF;">Celular</strong> <a href="https://wa.me/523334416944" style="color:#FFFFFF;text-decoration:none;white-space:nowrap;">33 3441 6944</a><br><strong style="color:#21CCFF;">Correo</strong> <a href="mailto:gmmfii@avanzaseguro.com" style="color:#FFFFFF;text-decoration:none;">gmmfii@avanzaseguro.com</a></div>
+      </td></tr></table></td>
   </tr></table>
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#005AB4;border-radius:18px;margin-top:22px;" bgcolor="#005AB4"><tr><td style="padding:22px 24px 24px 24px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
     <div style="font-size:15px;color:#DCE8F3;">Si necesitas programar servicio de ambulancia, llama al</div>
@@ -220,20 +229,14 @@
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
         <tr><td style="padding:10px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.55;color:#6C6C6B;">
           <div style="font-size:11px;font-weight:800;color:#005AB4;letter-spacing:2px;text-transform:uppercase;">Primer contacto</div>
-          <strong style="color:#6C6C6B;">Dr. Jesús Gutiérrez</strong><br>
-          <strong style="color:#6C6C6B;">Celular:</strong> <a href='https://wa.me/523326192670' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>33 2619 2670</a><br>
+          <strong style="color:#6C6C6B;">Dra. Irma Morán</strong><br><span style="color:#6C6C6B;">Inplant Foxconn</span><br>
+          <strong style="color:#6C6C6B;">Celular:</strong> <a href='https://wa.me/523323729870' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>33 2372 9870</a><br>
           <strong style="color:#6C6C6B;">Correo:</strong> <a href='mailto:gmmfii@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>gmmfii@avanzaseguro.com</a></td></tr>
         <tr><td style="padding:10px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.55;color:#6C6C6B;">
           <div style="font-size:11px;font-weight:800;color:#005AB4;letter-spacing:2px;text-transform:uppercase;">Segundo contacto</div>
-          <strong style="color:#6C6C6B;">Dr. Jesús Gutiérrez</strong><br>
-          <strong style="color:#6C6C6B;">Celular:</strong> <a href='https://wa.me/523326192670' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>33 2619 2670</a><br>
-          <strong style="color:#6C6C6B;">Correo:</strong> <a href='mailto:gmmfii@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>gmmfii@avanzaseguro.com</a></td></tr>
-        <tr><td style="padding:12px 0 0 0;"></td></tr>
-        <tr><td style="padding:10px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.55;color:#6C6C6B;">
-          
-          <strong style="color:#6C6C6B;"><span style='font-weight:500;color:#6C6C6B;'>Ó a la</span> Dra. Isabel Santoyo</strong><br><span style="color:#6C6C6B;">Gerente de Gastos Médicos Mayores</span><br>
+          <strong style="color:#6C6C6B;">Dra. Isabel Santoyo</strong><br><span style="color:#6C6C6B;">Gerente de Gastos Médicos Mayores</span><br>
           <strong style="color:#6C6C6B;">Celular:</strong> <a href='https://wa.me/523334416944' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>33 3441 6944</a><br>
-          <strong style="color:#6C6C6B;">Correo:</strong> <a href='mailto:gmm@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>gmm@avanzaseguro.com</a></td></tr>
+          <strong style="color:#6C6C6B;">Correo:</strong> <a href='mailto:gmmfii@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>gmmfii@avanzaseguro.com</a></td></tr>
       </table>
     </td></tr></table>
   
