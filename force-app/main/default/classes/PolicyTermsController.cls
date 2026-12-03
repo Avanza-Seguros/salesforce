@@ -33,6 +33,9 @@ public with sharing class PolicyTermsController {
 		public String status;
 		@AuraEnabled
 		public Decimal premium;
+		// Moneda de la vigencia (MXN, USD o UDI): la de su prima, lo pagado y lo pendiente.
+		@AuraEnabled
+		public String currencyCode;
 		// Solo en una poliza de largo plazo: hasta cuando se pagan primas.
 		@AuraEnabled
 		public Date premiumPaymentEndDate;
@@ -152,6 +155,7 @@ public with sharing class PolicyTermsController {
 					EffectiveDate,
 					Status,
 					PremiumAmount,
+					Moneda__c,
 					premiumPaymentEndDate__c,
 					PriorPolicyId,
 					PriorPolicy.Name
@@ -167,6 +171,7 @@ public with sharing class PolicyTermsController {
 				EffectiveDate,
 				Status,
 				PremiumAmount,
+				Moneda__c,
 				premiumPaymentEndDate__c,
 				PriorPolicyId,
 				PriorPolicy.Name
@@ -183,6 +188,9 @@ public with sharing class PolicyTermsController {
 		term.effectiveDate = policy.EffectiveDate;
 		term.status = policy.Status;
 		term.premium = policy.PremiumAmount;
+		term.currencyCode = String.isBlank(policy.Moneda__c)
+			? 'MXN'
+			: policy.Moneda__c;
 		term.premiumPaymentEndDate = policy.premiumPaymentEndDate__c;
 		term.isCurrent = policy.Id == currentId;
 		term.hasPrevious = policy.PriorPolicyId != null;

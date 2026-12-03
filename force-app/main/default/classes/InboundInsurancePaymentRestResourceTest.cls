@@ -523,6 +523,7 @@ private class InboundInsurancePaymentRestResourceTest {
 		];
 
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = policyNumber,
 			PolicyName = 'Test Policy',
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

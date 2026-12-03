@@ -23,6 +23,7 @@ private class FleetIncisoServiceTest {
 
 	private static InsurancePolicy policy(String num, String carrierName) {
 		InsurancePolicy p = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = num,
 			PolicyName = 'Flotilla ' + num,
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

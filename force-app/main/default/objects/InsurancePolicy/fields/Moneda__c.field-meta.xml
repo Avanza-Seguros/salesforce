@@ -1,11 +1,34 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Moneda__c</fullName>
+    <description
+	>Moneda de la póliza: MXN, USD o UDI. Todo lo que entra (alta desde el PDF, carga masiva, canal de pólizas) se lleva a su código antes de guardarse; un texto que no es moneda no se guarda.</description>
     <externalId>false</externalId>
+    <inlineHelpText
+	>Moneda en la que está la póliza y toda su cobranza.</inlineHelpText>
     <label>Moneda</label>
-    <length>20</length>
     <required>false</required>
     <trackHistory>false</trackHistory>
-    <type>Text</type>
-    <unique>false</unique>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>false</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>MXN</fullName>
+                <default>false</default>
+                <label>Pesos (MXN)</label>
+            </value>
+            <value>
+                <fullName>USD</fullName>
+                <default>false</default>
+                <label>Dólares (USD)</label>
+            </value>
+            <value>
+                <fullName>UDI</fullName>
+                <default>false</default>
+                <label>UDI</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
 </CustomField>

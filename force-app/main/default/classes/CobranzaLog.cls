@@ -194,6 +194,8 @@ public with sharing class CobranzaLog {
 	public static final String EVENT_CARRIER_POLICY_STATUS_FAILED = 'CARRIER_POLICY_STATUS_FAILED';
 	// Llego un cobro de una poliza que la aseguradora da por cancelada: lo revisa una persona.
 	public static final String EVENT_PAYMENT_ON_CANCELLED_POLICY = 'PAYMENT_ON_CANCELLED_POLICY';
+	// Llego un cobro en una moneda distinta a la de su poliza: no se concilia solo, lo revisa una persona.
+	public static final String EVENT_PAYMENT_CURRENCY_MISMATCH = 'PAYMENT_CURRENCY_MISMATCH';
 	// Llego un cobro de una aseguradora cuyos datos se cargan desde Handle: se guarda sin aplicarlo.
 	public static final String EVENT_PAYMENT_HELD_BY_DATA_SOURCE = 'PAYMENT_HELD_BY_DATA_SOURCE';
 	// Llego una comunicacion de poliza de una aseguradora cuyos datos se cargan desde Handle.

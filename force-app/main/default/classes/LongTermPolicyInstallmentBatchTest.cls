@@ -98,6 +98,7 @@ private class LongTermPolicyInstallmentBatchTest {
 		Date premiumPaymentEnd
 	) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = name,
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

@@ -298,6 +298,7 @@ private class EstimatedInstallmentAdoptionServiceTest {
 	@IsTest
 	static void anAnnualPlanAmountIsTheSumOfItsLiveInstallments() {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'VEA-008',
 			PolicyName = 'VEA-008',
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),
@@ -559,6 +560,7 @@ private class EstimatedInstallmentAdoptionServiceTest {
 
 	private static InsurancePolicy longTermPolicy(String name) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = name,
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

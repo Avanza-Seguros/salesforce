@@ -36,18 +36,24 @@ const COLUMNS = [
 		label: "Prima",
 		fieldName: "premium",
 		type: "currency",
+		// Cada vigencia en su moneda; la UDI no tiene símbolo y sale «UDI 3,915.50».
+		typeAttributes: { currencyCode: { fieldName: "currencyCode" } },
 		cellAttributes: { alignment: "right" }
 	},
 	{
 		label: "Pagado",
 		fieldName: "paid",
 		type: "currency",
+		// Cada vigencia en su moneda; la UDI no tiene símbolo y sale «UDI 3,915.50».
+		typeAttributes: { currencyCode: { fieldName: "currencyCode" } },
 		cellAttributes: { alignment: "right" }
 	},
 	{
 		label: "Pendiente",
 		fieldName: "outstanding",
 		type: "currency",
+		// Cada vigencia en su moneda; la UDI no tiene símbolo y sale «UDI 3,915.50».
+		typeAttributes: { currencyCode: { fieldName: "currencyCode" } },
 		cellAttributes: { alignment: "right" }
 	},
 	{

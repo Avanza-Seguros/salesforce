@@ -397,6 +397,7 @@ private class LongTermPolicyInstallmentServiceTest {
 	@IsTest
 	static void aLeapDayStartFallsOnTheTwentyEighthAndBackOnTheTwentyNinth() {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			EffectiveDate = PolicyStatusService.mexicoMidnight(
 				Date.newInstance(2024, 2, 29)
 			),
@@ -452,6 +453,7 @@ private class LongTermPolicyInstallmentServiceTest {
 		Date premiumPaymentEnd
 	) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = name,
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

@@ -1,7 +1,16 @@
-const MONEY = new Intl.NumberFormat("es-MX", {
-	style: "currency",
-	currency: "MXN"
-});
+const MONEY_BY_CURRENCY = {};
+
+/** Formato de importe en la moneda de la póliza; la UDI no tiene símbolo y sale «UDI 3,915.50». */
+function moneyFormat(currencyCode) {
+	const code = currencyCode || "MXN";
+	if (!MONEY_BY_CURRENCY[code]) {
+		MONEY_BY_CURRENCY[code] = new Intl.NumberFormat("es-MX", {
+			style: "currency",
+			currency: code
+		});
+	}
+	return MONEY_BY_CURRENCY[code];
+}
 const COUNT = new Intl.NumberFormat("es-MX");
 
 export const PAGE_SIZE = 200;
@@ -31,8 +40,10 @@ export function formatCount(value) {
 	return COUNT.format(value || 0);
 }
 
-export function formatMoney(value) {
-	return value === null || value === undefined ? "" : MONEY.format(value);
+export function formatMoney(value, currencyCode) {
+	return value === null || value === undefined
+		? ""
+		: moneyFormat(currencyCode).format(value);
 }
 
 /** Fecha en la zona horaria del usuario; las de la póliza se guardan como fecha y hora. */
@@ -73,7 +84,7 @@ export function buildRow(policy, labels, timeZone) {
 		frequencyLabel: label(labels, "PremiumFrequency", policy.PremiumFrequency),
 		effectiveLabel: formatDate(policy.EffectiveDate, timeZone),
 		expirationLabel: formatDate(policy.ExpirationDate, timeZone),
-		premiumLabel: formatMoney(policy.PremiumAmount),
+		premiumLabel: formatMoney(policy.PremiumAmount, policy.Moneda__c),
 		statusLabel: label(labels, "Status", policy.Status),
 		insuredSubject: policy.insuredSubject__c || "",
 		createdLabel: formatDate(policy.CreatedDate, timeZone)

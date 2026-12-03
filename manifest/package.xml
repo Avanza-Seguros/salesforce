@@ -107,11 +107,16 @@
         <members>ExchangeRateScheduler</members>
         <members>ExchangeRateSchedulerTest</members>
         <members>ExchangeRateService</members>
+        <members>PolicyCurrencyService</members>
+        <members>PolicyCurrencyServiceTest</members>
+        <members>CurrencyCodeService</members>
+        <members>CurrencyCodeServiceTest</members>
         <members>ExchangeRateServiceTest</members>
         <members>IntegrationHttpClient</members>
         <members>IntegrationHttpClientTest</members>
         <members>IntegrationConfigService</members>
         <members>IntegrationDataUtils</members>
+        <members>IntegrationDataUtilsTest</members>
         <name>ApexClass</name>
     </types>
     <types>
@@ -251,6 +256,7 @@
         <members>PaymentPlan__c.insurancePolicy__c</members>
         <members>PaymentPlan__c.planStatus__c</members>
         <members>PaymentPlan__c.planType__c</members>
+        <members>PaymentPlan__c.policyCurrency__c</members>
         <members>PaymentPlan__c.premiumFrequency__c</members>
         <members>PaymentPlan__c.previousPlan__c</members>
         <members>PaymentPlan__c.replacedOn__c</members>
@@ -280,6 +286,7 @@
         <members>PolicyPaymentReceipt__c.paymentPlan__c</members>
         <members>PolicyPaymentReceipt__c.paymentPlanInstallment__c</members>
         <members>PolicyPaymentReceipt__c.paymentReconciliation__c</members>
+        <members>PolicyPaymentReceipt__c.policyCurrency__c</members>
         <members>PolicyPaymentReceipt__c.receiptAmount__c</members>
         <members>PolicyPaymentReceipt__c.receiptDate__c</members>
         <members>PolicyPaymentReceipt__c.receiptNumber__c</members>
@@ -321,7 +328,9 @@
         <members>PaymentPlanInstallment__c.replacesInstallment__c</members>
         <members>InsurancePolicy.insuredAssetDescription__c</members>
         <members>InsurancePolicy.insuredSubject__c</members>
+        <members>InsurancePolicy.Moneda__c</members>
         <members>PaymentPlanInstallment__c.policyAsset__c</members>
+        <members>PaymentPlanInstallment__c.policyCurrency__c</members>
         <members>PaymentPlanInstallment__c.policyParticipant__c</members>
         <members>CustomerProperty.RegistrationNumber</members>
         <members>InsurancePolicy.planPremiumAmount__c</members>

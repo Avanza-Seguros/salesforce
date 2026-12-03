@@ -423,6 +423,7 @@ private class LongTermPolicyLifecycleTest {
 		Date start
 	) {
 		return new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = name,
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

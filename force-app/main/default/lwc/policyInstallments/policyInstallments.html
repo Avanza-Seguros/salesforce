@@ -84,7 +84,7 @@
 						<lightning-formatted-number
 							value={premiumAmount}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 					<span class="slds-text-color_weak">
@@ -92,7 +92,7 @@
 						<lightning-formatted-number
 							value={expectedTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 					<span class="slds-text-color_success">
@@ -100,7 +100,7 @@
 						<lightning-formatted-number
 							value={matchedTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 					<span>
@@ -108,7 +108,7 @@
 						<lightning-formatted-number
 							value={outstandingTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 				</div>
@@ -129,7 +129,7 @@
 						<lightning-formatted-number
 							value={estimatedTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 						: la aseguradora aún no informó su recibo, así que se calcularon con
 						la prima y la forma de pago, y su importe y su fecha pueden no ser

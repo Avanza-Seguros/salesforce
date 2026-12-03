@@ -397,6 +397,7 @@ private class PaymentReconciliationQueueableTest {
 
 	private static InsurancePolicy createPolicy(String name, Id accountId) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = name,
 			NameInsuredId = accountId,

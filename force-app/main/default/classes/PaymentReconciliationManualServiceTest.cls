@@ -569,6 +569,7 @@ private class PaymentReconciliationManualServiceTest {
 		Scenario sc = new Scenario();
 
 		sc.policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = policyName,
 			PolicyName = policyName,
 			NameInsuredId = accountId,

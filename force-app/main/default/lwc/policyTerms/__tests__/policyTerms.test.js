@@ -45,6 +45,25 @@ describe("c-policy-terms", () => {
 		}
 	});
 
+	it("cada vigencia muestra sus importes en su moneda", async () => {
+		const element = render();
+		getTermsByPolicy.emit([
+			term({ currencyCode: "UDI" }),
+			term({ policyId: "0YT000000000002" })
+		]);
+		await flush();
+
+		const table = element.shadowRoot.querySelector("lightning-datatable");
+		const amounts = table.columns.filter((c) => c.type === "currency");
+		expect(amounts).toHaveLength(3);
+		amounts.forEach((c) =>
+			expect(c.typeAttributes).toEqual({
+				currencyCode: { fieldName: "currencyCode" }
+			})
+		);
+		expect(table.data.map((row) => row.currencyCode)).toEqual(["UDI", "MXN"]);
+	});
+
 	it("una póliza de largo plazo muestra hasta cuándo paga y lo explica", async () => {
 		const element = render();
 		getTermsByPolicy.emit([term({ premiumPaymentEndDate: "2027-05-03" })]);

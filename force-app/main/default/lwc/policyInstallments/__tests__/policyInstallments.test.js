@@ -77,6 +77,38 @@ describe("c-policy-installments", () => {
 		jest.clearAllMocks();
 	});
 
+	it("los importes salen en la moneda de la póliza", async () => {
+		const element = render();
+		getInstallmentsByPolicy.emit(LONG_TERM_INSTALLMENTS.slice(0, 2));
+		getRecord.emit(policyRecord({ PremiumAmount: 1200, Moneda__c: "UDI" }));
+		await flush();
+
+		const grid = element.shadowRoot.querySelector("lightning-tree-grid");
+		const amounts = grid.columns.filter((column) => column.type === "currency");
+		expect(amounts).toHaveLength(3);
+		amounts.forEach((column) =>
+			expect(column.typeAttributes).toMatchObject({ currencyCode: "UDI" })
+		);
+		const totals = element.shadowRoot.querySelectorAll(
+			"lightning-formatted-number"
+		);
+		totals.forEach((total) => expect(total.currencyCode).toBe("UDI"));
+	});
+
+	it("sin moneda en la póliza, los importes salen en pesos", async () => {
+		const element = render();
+		getInstallmentsByPolicy.emit(LONG_TERM_INSTALLMENTS.slice(0, 2));
+		getRecord.emit(policyRecord({ PremiumAmount: 1200 }));
+		await flush();
+
+		const grid = element.shadowRoot.querySelector("lightning-tree-grid");
+		grid.columns
+			.filter((column) => column.type === "currency")
+			.forEach((column) =>
+				expect(column.typeAttributes).toMatchObject({ currencyCode: "MXN" })
+			);
+	});
+
 	it("una póliza de largo plazo agrupa por año, abre el año en curso y avisa hasta cuándo paga", async () => {
 		const element = render();
 		getInstallmentsByPolicy.emit(LONG_TERM_INSTALLMENTS);

@@ -173,6 +173,19 @@ private class PolicyTermsControllerTest {
 	}
 
 	@IsTest
+	static void eachTermCarriesItsCurrency() {
+		InsurancePolicy policy = buildTerm(2026, null);
+		policy.Moneda__c = 'UDI';
+		insert policy;
+
+		List<PolicyTermsController.Term> terms = PolicyTermsController.getTermsByPolicy(
+			policy.Id
+		);
+
+		Assert.areEqual('UDI', terms[0].currencyCode);
+	}
+
+	@IsTest
 	static void withoutPolicyReturnsNothing() {
 		Assert.areEqual(0, PolicyTermsController.getTermsByPolicy(null).size());
 	}

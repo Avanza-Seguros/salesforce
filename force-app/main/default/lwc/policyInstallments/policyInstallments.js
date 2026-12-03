@@ -5,6 +5,7 @@ import PREMIUM_FIELD from "@salesforce/schema/InsurancePolicy.PremiumAmount";
 import INSURED_SUBJECT_FIELD from "@salesforce/schema/InsurancePolicy.insuredSubject__c";
 import EFFECTIVE_DATE_FIELD from "@salesforce/schema/InsurancePolicy.EffectiveDate";
 import PREMIUM_PAYMENT_END_FIELD from "@salesforce/schema/InsurancePolicy.premiumPaymentEndDate__c";
+import CURRENCY_FIELD from "@salesforce/schema/InsurancePolicy.Moneda__c";
 import { buildRows, dayMonthYear, isFleet } from "./installmentRows";
 
 const COLUMNS = [
@@ -129,6 +130,19 @@ const YEAR_COLUMNS = [
 
 const ALL_YEARS = "todos";
 
+/** Las columnas de importes en la moneda de la póliza (la UDI no tiene símbolo: sale «UDI 3,915.50»). */
+function inCurrency(columns, currencyCode) {
+	return columns.map((column) => {
+		if (column.type !== "currency") {
+			return column;
+		}
+		return {
+			...column,
+			typeAttributes: { currencyCode, currencyDisplayAs: "symbol" }
+		};
+	});
+}
+
 /** Hoy en la zona horaria del usuario, como "AAAA-MM-DD". */
 function todayIso() {
 	const now = new Date();
@@ -166,7 +180,8 @@ export default class PolicyInstallments extends LightningElement {
 		optionalFields: [
 			INSURED_SUBJECT_FIELD,
 			EFFECTIVE_DATE_FIELD,
-			PREMIUM_PAYMENT_END_FIELD
+			PREMIUM_PAYMENT_END_FIELD,
+			CURRENCY_FIELD
 		]
 	})
 	wiredPolicy(result) {
@@ -268,10 +283,16 @@ export default class PolicyInstallments extends LightningElement {
 	}
 
 	get columns() {
+		let columns = this.byYear ? YEAR_COLUMNS : COLUMNS;
 		if (this.fleet) {
-			return FLEET_COLUMNS;
+			columns = FLEET_COLUMNS;
 		}
-		return this.byYear ? YEAR_COLUMNS : COLUMNS;
+		return inCurrency(columns, this.currencyCode);
+	}
+
+	/** Moneda de la póliza; sin ella, pesos. */
+	get currencyCode() {
+		return getFieldValue(this.policy.data, CURRENCY_FIELD) || "MXN";
 	}
 
 	/** Filas que tienen algo colgando (recibos reemplazados, los recibos de un inciso o las cuotas de un año). */
