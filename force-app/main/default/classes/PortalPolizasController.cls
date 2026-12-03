@@ -40,6 +40,10 @@ public without sharing class PortalPolizasController {
 		@AuraEnabled public String descripcion;
 		@AuraEnabled public String titular;
 		@AuraEnabled public String miRol;
+		/** Solo en el listado: datos de la carátula para identificar la póliza. */
+		@AuraEnabled public Integer asegurados;
+		@AuraEnabled public String categoria;
+		@AuraEnabled public Decimal sumaAsegurada;
 	}
 
 	public class Documento {
@@ -489,11 +493,80 @@ public without sharing class PortalPolizasController {
 			for (InsurancePolicy p : Database.query(consulta() + ' WHERE Id IN :ids ORDER BY ExpirationDate DESC NULLS LAST, Name')) {
 				salida.add(convertir(p, roles.get(p.Id)));
 			}
+			datosCaratula(salida);
 			return salida;
 		} catch (AuraHandledException e) {
 			throw e;
 		} catch (Exception e) {
 			throw error(e);
+		}
+	}
+
+	/** Roles que no son asegurados (misma regla que PortalPolizasPestanas.esAsegurado). */
+	static final List<String> ROLES_NO_ASEGURADO = new List<String>{ 'contrat', 'benefic', 'pagador', 'owner', 'policyholder' };
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Datos de la carátula que ayudan a distinguir pólizas parecidas en el listado (p. ej. varias GMM
+	 * colectivas del mismo contratante): asegurados vigentes, la categoría (la de la carátula o, si la póliza no la
+	 * tiene, las de sus asegurados) y la suma asegurada de la cobertura básica.
+	 * Los asegurados solo se cuentan en las pólizas donde el usuario es el contratante.
+	 * @param polizas: Pólizas del listado
+	 * @return void
+	 */
+	@TestVisible
+	static void datosCaratula(List<Poliza> polizas) {
+		Map<Id, Poliza> porId = new Map<Id, Poliza>();
+		Set<Id> propias = new Set<Id>();
+		for (Poliza p : polizas) {
+			porId.put(p.id, p);
+			if (p.miRol == 'Titular') { propias.add(p.id); }
+		}
+		if (porId.isEmpty()) { return; }
+		Map<Id, Set<String>> categorias = new Map<Id, Set<String>>();
+		if (!propias.isEmpty()) {
+			// Role es selección múltiple (no se agrupa): se excluyen en el filtro los valores que no son asegurado.
+			List<String> excluidos = new List<String>();
+			for (Schema.PicklistEntry pe : InsurancePolicyParticipant.Role.getDescribe().getPicklistValues()) {
+				String v = pe.getValue().toLowerCase();
+				for (String r : ROLES_NO_ASEGURADO) {
+					if (v.contains(r)) { excluidos.add('\'' + String.escapeSingleQuotes(pe.getValue()) + '\''); break; }
+				}
+			}
+			String soql = 'SELECT InsurancePolicyId pol, Categoria__c cat, COUNT(Id) n FROM InsurancePolicyParticipant '
+				+ 'WHERE InsurancePolicyId IN :propias AND Motivo_Baja__c = null '
+				+ 'AND (IsActiveParticipant != false OR EffectiveToDate = null) '
+				+ (excluidos.isEmpty() ? '' : 'AND Role EXCLUDES (' + String.join(excluidos, ',') + ') ')
+				+ 'GROUP BY InsurancePolicyId, Categoria__c LIMIT 2000';
+			for (AggregateResult ar : (List<AggregateResult>) Database.query(soql)) {
+				Id pid = (Id) ar.get('pol');
+				Poliza p = porId.get(pid);
+				p.asegurados = (p.asegurados == null ? 0 : p.asegurados) + (Integer) ar.get('n');
+				String cat = (String) ar.get('cat');
+				if (String.isNotBlank(cat)) {
+					if (!categorias.containsKey(pid)) { categorias.put(pid, new Set<String>()); }
+					categorias.get(pid).add(cat.trim());
+				}
+			}
+		}
+		for (Id pid : categorias.keySet()) {
+			// La categoría de la carátula (campo de la póliza) tiene prioridad sobre los códigos de los asegurados.
+			if (porId.get(pid).categoria != null) { continue; }
+			List<String> l = new List<String>(categorias.get(pid));
+			l.sort();
+			porId.get(pid).categoria = l.size() > 3
+				? String.join(new List<String>{ l[0], l[1], l[2] }, ', ') + '…' : String.join(l, ', ');
+		}
+		Set<Id> ids = porId.keySet();
+		for (InsurancePolicyCoverage c : [
+			SELECT InsurancePolicyId, LimitAmount FROM InsurancePolicyCoverage
+			WHERE InsurancePolicyId IN :ids AND (CoverageName LIKE 'BÁSICA%' OR CoverageName LIKE 'BASICA%')
+				AND LimitAmount > 0
+			LIMIT 2000
+		]) {
+			Poliza p = porId.get(c.InsurancePolicyId);
+			if (p.sumaAsegurada == null || c.LimitAmount > p.sumaAsegurada) { p.sumaAsegurada = c.LimitAmount; }
 		}
 	}
 
@@ -523,6 +596,7 @@ public without sharing class PortalPolizasController {
 				WHERE LinkedEntityId = :policyId AND Visibility = 'AllUsers'
 				ORDER BY ContentDocument.LastModifiedDate DESC LIMIT 50
 			]) {
+				if (esCaratula(l.ContentDocument.Title)) { continue; }
 				Documento doc = new Documento();
 				doc.id = l.ContentDocumentId;
 				doc.titulo = l.ContentDocument.Title;
@@ -537,6 +611,18 @@ public without sharing class PortalPolizasController {
 		} catch (Exception e) {
 			throw error(e);
 		}
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Las carátulas de póliza no se muestran ni se descargan en el sitio, aunque estén publicadas.
+	 * @param titulo: Título del archivo
+	 * @return true si el título dice «carátula» (con o sin acento, sin importar mayúsculas)
+	 */
+	@TestVisible
+	static Boolean esCaratula(String titulo) {
+		return titulo != null && titulo.toLowerCase().replace('á', 'a').contains('caratula');
 	}
 
 	/** Tope del archivo que se entrega por Apex (la respuesta va en base64 y crece ~33%). */
@@ -573,6 +659,9 @@ public without sharing class PortalPolizasController {
 				SELECT Title, FileExtension, FileType, ContentSize, VersionData
 				FROM ContentVersion WHERE ContentDocumentId = :documentId AND IsLatest = true LIMIT 1
 			];
+			if (esCaratula(v.Title)) {
+				throw new AuraHandledException('El documento no existe o no tienes acceso a él.');
+			}
 			if (v.ContentSize > MAX_BYTES_DESCARGA) {
 				throw new AuraHandledException('El documento es demasiado grande para descargarlo aquí. Pídelo a tu asesor.');
 			}
@@ -722,7 +811,7 @@ public without sharing class PortalPolizasController {
 	static String consulta() {
 		return 'SELECT Id, Name, toLabel(Ramo__c), toLabel(PolicyType), Aseguradora__r.Name, toLabel(Status), IsActive, '
 			+ 'EffectiveDate, ExpirationDate, PremiumAmount, Moneda__c, toLabel(PremiumFrequency), PaymentDueDate, '
-			+ 'PastDueAmount, CurrentDueAmount, insuredAssetDescription__c, PolicyDescription, NameInsured.Name '
+			+ 'PastDueAmount, CurrentDueAmount, insuredAssetDescription__c, PolicyDescription, NameInsured.Name, Categoria__c '
 			+ 'FROM InsurancePolicy';
 	}
 
@@ -754,6 +843,7 @@ public without sharing class PortalPolizasController {
 		o.bienAsegurado = p.insuredAssetDescription__c;
 		o.descripcion = p.PolicyDescription;
 		o.titular = p.NameInsured?.Name;
+		o.categoria = String.isBlank(p.Categoria__c) ? null : p.Categoria__c;
 		o.miRol = rol;
 		return o;
 	}
