@@ -22,14 +22,7 @@
 <tr><td align="center" style="padding:24px 8px;">
 <table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
 
-<tr><td background="{{IMG_HERO_FONDO}}" bgcolor="#022843" valign="top" style="background:#022843 url('{{IMG_HERO_FONDO}}') center top / cover no-repeat;padding:0;height:340px;">
-  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="padding:40px 20px 0 20px;text-align:center;">
-    <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="210" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto 36px auto;border:0;width:210px;height:auto;">
-    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:40px;line-height:1.1;font-weight:800;color:#F2F5FB;">¡Te damos la bienvenida!</div>
-    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;color:#F2F5FB;padding:14px 0 0 0;">a tu Seguro de <strong style="color:#21CCFF;">Gastos Médicos Mayores</strong></div>
-    <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:18px;color:#A7BDD2;padding:12px 0 60px 0;">Que nada te detenga</div>
-  </td></tr></table>
-</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:0;font-size:0;line-height:0;"><img src="{{IMG_HERO_BIENVENIDA}}" width="600" alt="¡Te damos la bienvenida! A tu Seguro de Gastos Médicos Mayores. Que nada te detenga" style="display:block;border:0;width:100%;max-width:600px;height:auto;"></td></tr>
 <tr><td style="padding:30px 40px 0 40px;">
   <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE}}: nos encanta que formes parte de nuestra familia.</div>
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
@@ -266,8 +259,7 @@
   </tr></table>
 </td></tr>
 <tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
-  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
-  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <img src="{{IMG_PIE_LOGO}}" width="277" alt="Avanza Seguro Consultores. Que nada te detenga" style="display:block;margin:0 auto 20px auto;border:0;width:277px;height:auto;">
   <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
     <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
     Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
