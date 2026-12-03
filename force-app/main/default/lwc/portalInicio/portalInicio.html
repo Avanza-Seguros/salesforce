@@ -62,17 +62,19 @@
         <div lwc:if={hayPolizas} class="grid g3">
             <section class="card">
                 <div class="card-h">
-                    <h2 class="t2">Mis pólizas</h2>
+                    <div>
+                        <h2 class="t2">Mis pólizas</h2>
+                        <p lwc:if={resumenPolizas} class="pol-resumen">{resumenPolizas}</p>
+                    </div>
                     <a class="enlace" href={urlMisPolizas}>{masPolizas}</a>
                 </div>
-                <div lwc:if={hayTarjetas}>
+                <div lwc:if={hayTarjetas} class="pol-lista">
                     <template for:each={tarjetasPolizas} for:item="p">
-                        <a key={p.id} class="list-row" href={p.url}>
+                        <a key={p.id} class="pol-fila" href={p.url}>
+                            <span class="pol-icono" aria-hidden="true"><lightning-icon icon-name="utility:description" size="x-small"></lightning-icon></span>
                             <span class="fila-tx">
-                                <span class="nm">{p.numero}</span>
-                                <span class="sb">{p.ramo}<template lwc:if={p.aseguradora}> · {p.aseguradora}</template></span>
-                                <span lwc:if={p.bien} class="sb ell">{p.bien}</span>
-                                <span class="sb">{p.vigencia}</span>
+                                <span class="pol-numero">{p.numero}</span>
+                                <span lwc:if={p.hayDetalle} class="sb ell">{p.detalle}</span>
                             </span>
                             <span class={p.chipClase}>{p.chip}</span>
                         </a>

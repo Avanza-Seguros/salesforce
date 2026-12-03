@@ -235,27 +235,59 @@ export default class PortalInicio extends LightningElement {
 
     // ---------- Mis pólizas (tarjetas) ----------
 
+    // Lo que todas las pólizas de la lista comparten (ramo, aseguradora, fin de vigencia, contratante) se dice una vez
+    // bajo el título; cada renglón solo lleva lo que la distingue.
+    get polizasLista() {
+        return [...this.vigentes]
+            .sort((a, b) => String(a.finVigencia || '9999').localeCompare(String(b.finVigencia || '9999'))
+                || String(a.numero || '').localeCompare(String(b.numero || ''), 'es', { numeric: true }))
+            .slice(0, MAX_POLIZAS);
+    }
+    get comunPolizas() {
+        const lista = this.polizasLista;
+        const igual = (f) => {
+            const v = lista.map(f);
+            return v.length > 0 && v.every((x) => x === v[0]) ? v[0] : null;
+        };
+        return {
+            ramo: igual((p) => p.ramo || p.tipo || ''),
+            aseguradora: igual((p) => p.aseguradora || ''),
+            fin: igual((p) => p.finVigencia || ''),
+            titular: igual((p) => p.titular || '')
+        };
+    }
+    get resumenPolizas() {
+        const c = this.comunPolizas;
+        if (this.polizasLista.length < 2) return '';
+        return [c.ramo, c.aseguradora, c.fin ? `vigentes hasta ${this.fecha(c.fin, true)}` : '']
+            .filter((t) => t).join(' · ');
+    }
     get tarjetasPolizas() {
         const hoy = new Date();
         hoy.setHours(0, 0, 0, 0);
-        return [...this.vigentes]
-            .sort((a, b) => String(a.finVigencia || '9999').localeCompare(String(b.finVigencia || '9999')))
-            .slice(0, MAX_POLIZAS)
-            .map((p) => {
-                const dias = p.finVigencia ? Math.round((this.aFecha(p.finVigencia) - hoy) / 86400000) : null;
-                const renovar = dias !== null && dias >= 0 && dias <= DIAS_RENOVACION;
-                return {
-                    id: p.id,
-                    ramo: p.ramo || p.tipo || 'Póliza',
-                    numero: `Póliza ${p.numero}`,
-                    aseguradora: p.aseguradora || '',
-                    bien: p.bienAsegurado || p.descripcion || '',
-                    vigencia: `Vigente hasta ${this.fecha(p.finVigencia, true)}`,
-                    chip: renovar ? `Renueva en ${dias} día${dias === 1 ? '' : 's'}` : 'Vigente',
-                    chipClase: `badge ${renovar ? 'b-amber' : 'b-green'}`,
-                    url: `${basePath || ''}/mis-polizas?poliza=${p.id}`
-                };
-            });
+        const sola = this.polizasLista.length < 2;
+        const c = sola ? {} : this.comunPolizas;
+        return this.polizasLista.map((p) => {
+            const dias = p.finVigencia ? Math.round((this.aFecha(p.finVigencia) - hoy) / 86400000) : null;
+            const renovar = dias !== null && dias >= 0 && dias <= DIAS_RENOVACION;
+            const ramo = c.ramo === null || sola ? (p.ramo || p.tipo || '') : '';
+            const aseguradora = c.aseguradora === null || sola ? (p.aseguradora || '') : '';
+            const detalle = [
+                c.titular === null ? p.titular : '',
+                [ramo, aseguradora].filter((t) => t).join(' · '),
+                (c.fin === null || sola) && p.finVigencia ? `Hasta ${this.fecha(p.finVigencia, true)}` : '',
+                p.bienAsegurado || ''
+            ].filter((t) => t);
+            return {
+                id: p.id,
+                numero: p.numero,
+                detalle: detalle.join(' · '),
+                hayDetalle: detalle.length > 0,
+                chip: renovar ? `Renueva en ${dias} día${dias === 1 ? '' : 's'}` : 'Vigente',
+                chipClase: `badge ${renovar ? 'b-amber' : 'b-green'}`,
+                url: `${basePath || ''}/mis-polizas?poliza=${p.id}`
+            };
+        });
     }
     get hayTarjetas() {
         return this.tarjetasPolizas.length > 0;
