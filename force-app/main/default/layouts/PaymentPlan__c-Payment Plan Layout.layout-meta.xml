@@ -50,6 +50,14 @@
                 <field>expectedTotalAmount__c</field>
             </layoutItems>
             <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>policyCurrency__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>expectedTotalAmountMxn__c</field>
+            </layoutItems>
+            <layoutItems>
                 <behavior>Edit</behavior>
                 <field>installmentCount__c</field>
             </layoutItems>

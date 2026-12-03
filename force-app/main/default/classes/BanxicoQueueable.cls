@@ -18,6 +18,8 @@ public with sharing class BanxicoQueueable implements Queueable, Database.Allows
 	public void execute(QueueableContext context) {
 		if (!isHistorical) {
 			BanxicoExchangeRateService.fetchLatestRates();
+			// Con los tipos nuevos ya se pueden pasar a pesos los cobros y cuotas que se quedaron sin tipo.
+			ExchangeRateBackfillBatch.runIfNeeded();
 			return;
 		}
 
@@ -50,6 +52,7 @@ public with sharing class BanxicoQueueable implements Queueable, Database.Allows
 		} else {
 			// Último tramo: el tipo de hoy ya puede salir del histórico completo.
 			ExchangeRateService.refreshToday(Date.today());
+			ExchangeRateBackfillBatch.runIfNeeded();
 		}
 	}
 }

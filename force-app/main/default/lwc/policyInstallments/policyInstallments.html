@@ -112,6 +112,29 @@
 						></lightning-formatted-number>
 					</span>
 				</div>
+				<template if:true={showsPesos}>
+					<div
+						class="slds-text-body_small slds-p-horizontal_xx-small slds-p-bottom_x-small"
+					>
+						En pesos: pagado&nbsp;
+						<lightning-formatted-number
+							value={matchedMxnTotal}
+							format-style="currency"
+							currency-code="MXN"
+						></lightning-formatted-number>
+						&nbsp;(al tipo de cada pago) · pendiente&nbsp;
+						<lightning-formatted-number
+							value={outstandingMxnTotal}
+							format-style="currency"
+							currency-code="MXN"
+						></lightning-formatted-number>
+						&nbsp;(al tipo de hoy) · {todayRateText}.
+						<template if:true={missingMxn}>
+							Hay importes sin tipo de cambio para su fecha: no se suman en
+							pesos.
+						</template>
+					</div>
+				</template>
 				<p
 					class="slds-text-color_weak slds-text-body_small slds-p-bottom_x-small"
 				>

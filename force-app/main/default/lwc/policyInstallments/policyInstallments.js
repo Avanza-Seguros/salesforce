@@ -1,6 +1,7 @@
 import { LightningElement, api, wire } from "lwc";
 import { getRecord, getFieldValue } from "lightning/uiRecordApi";
 import getInstallmentsByPolicy from "@salesforce/apex/PolicyInstallmentsController.getInstallmentsByPolicy";
+import getTodayExchangeRate from "@salesforce/apex/PolicyInstallmentsController.getTodayExchangeRate";
 import PREMIUM_FIELD from "@salesforce/schema/InsurancePolicy.PremiumAmount";
 import INSURED_SUBJECT_FIELD from "@salesforce/schema/InsurancePolicy.insuredSubject__c";
 import EFFECTIVE_DATE_FIELD from "@salesforce/schema/InsurancePolicy.EffectiveDate";
@@ -129,6 +130,10 @@ const YEAR_COLUMNS = [
 ];
 
 const ALL_YEARS = "todos";
+const FOREIGN_CURRENCIES = ["UDI", "USD"];
+const RATE_FORMAT = new Intl.NumberFormat("es-MX", {
+	maximumFractionDigits: 6
+});
 
 /** Las columnas de importes en la moneda de la póliza (la UDI no tiene símbolo: sale «UDI 3,915.50»). */
 function inCurrency(columns, currencyCode) {
@@ -167,6 +172,8 @@ export default class PolicyInstallments extends LightningElement {
 	yearFilter = ALL_YEARS;
 	expandedRows = [];
 	totals = { expected: 0, matched: 0, outstanding: 0, estimated: 0, count: 0 };
+	todayRate = {};
+	requestedRateFor;
 	error;
 	loaded = false;
 
@@ -186,6 +193,7 @@ export default class PolicyInstallments extends LightningElement {
 	})
 	wiredPolicy(result) {
 		this.policy = result;
+		this.loadTodayRate();
 		if (result.data && this.loaded) {
 			this.rebuild();
 		}
@@ -288,6 +296,49 @@ export default class PolicyInstallments extends LightningElement {
 			columns = FLEET_COLUMNS;
 		}
 		return inCurrency(columns, this.currencyCode);
+	}
+
+	/** El tipo de hoy de la moneda de la póliza, para el pie en pesos. */
+	loadTodayRate() {
+		const code = this.currencyCode;
+		if (!FOREIGN_CURRENCIES.includes(code) || this.requestedRateFor === code) {
+			return;
+		}
+		this.requestedRateFor = code;
+		getTodayExchangeRate({ currencyCode: code })
+			.then((rate) => {
+				this.todayRate = rate || {};
+			})
+			.catch(() => {
+				this.todayRate = {};
+			});
+	}
+
+	/** Una póliza en UDI o dólares muestra también sus totales en pesos. */
+	get showsPesos() {
+		return this.hasRows && FOREIGN_CURRENCIES.includes(this.currencyCode);
+	}
+
+	get matchedMxnTotal() {
+		return this.totals.matchedMxn;
+	}
+
+	get outstandingMxnTotal() {
+		return this.totals.outstandingMxn;
+	}
+
+	get missingMxn() {
+		return !!this.totals.missingMxn;
+	}
+
+	/** «1 UDI = 8.951775 pesos al 03/12/2026», o «sin tipo de cambio». */
+	get todayRateText() {
+		const { value, rateDate } = this.todayRate || {};
+		if (value === null || value === undefined) {
+			return "sin tipo de cambio";
+		}
+		const day = rateDate ? ` al ${dayMonthYear(rateDate)}` : "";
+		return `1 ${this.currencyCode} = ${RATE_FORMAT.format(value)} pesos${day}`;
 	}
 
 	/** Moneda de la póliza; sin ella, pesos. */

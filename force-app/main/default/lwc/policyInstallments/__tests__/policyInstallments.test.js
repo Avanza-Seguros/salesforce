@@ -2,6 +2,7 @@ import { createElement } from "lwc";
 import PolicyInstallments from "c/policyInstallments";
 import { getRecord } from "lightning/uiRecordApi";
 import getInstallmentsByPolicy from "@salesforce/apex/PolicyInstallmentsController.getInstallmentsByPolicy";
+import getTodayExchangeRate from "@salesforce/apex/PolicyInstallmentsController.getTodayExchangeRate";
 
 jest.mock(
 	"@salesforce/apex/PolicyInstallmentsController.getInstallmentsByPolicy",
@@ -9,6 +10,12 @@ jest.mock(
 		const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
 		return { default: createApexTestWireAdapter(jest.fn()) };
 	},
+	{ virtual: true }
+);
+
+jest.mock(
+	"@salesforce/apex/PolicyInstallmentsController.getTodayExchangeRate",
+	() => ({ default: jest.fn() }),
 	{ virtual: true }
 );
 
@@ -77,6 +84,72 @@ describe("c-policy-installments", () => {
 		jest.clearAllMocks();
 	});
 
+	it("una póliza en UDI suma en el pie lo pagado y lo pendiente en pesos, con el tipo de hoy", async () => {
+		getTodayExchangeRate.mockResolvedValue({
+			value: 8.951775,
+			rateDate: "2026-12-03"
+		});
+		const element = render();
+		const pagada = {
+			...cuota("m1", 1, "2026-10-03", "Conciliado"),
+			matchedAmountMxn__c: 890.5,
+			outstandingAmountMxn__c: 0
+		};
+		const abierta = {
+			...cuota("m2", 2, "2026-11-03", "Vencido"),
+			matchedAmountMxn__c: 0,
+			outstandingAmountMxn__c: 895.18
+		};
+		const cancelada = {
+			...cuota("m3", 3, "2026-12-03", "Cancelado"),
+			matchedAmountMxn__c: 0,
+			outstandingAmountMxn__c: 880
+		};
+		getInstallmentsByPolicy.emit([pagada, abierta, cancelada]);
+		getRecord.emit(policyRecord({ PremiumAmount: 1200, Moneda__c: "UDI" }));
+		await flush();
+		await flush();
+
+		expect(getTodayExchangeRate).toHaveBeenCalledWith({ currencyCode: "UDI" });
+		const text = element.shadowRoot.textContent;
+		expect(text).toContain("En pesos: pagado");
+		expect(text).toContain("1 UDI = 8.951775 pesos al 03/12/2026");
+		const pesos = Array.from(
+			element.shadowRoot.querySelectorAll("lightning-formatted-number")
+		).filter((n) => n.currencyCode === "MXN");
+		// La cancelada no suma, igual que en su moneda.
+		expect(pesos.map((n) => n.value)).toEqual([890.5, 895.18]);
+		expect(text).not.toContain("sin tipo de cambio");
+	});
+
+	it("sin tipo de cambio para un importe, lo dice y no lo suma en pesos", async () => {
+		getTodayExchangeRate.mockResolvedValue({});
+		const element = render();
+		const sinTipo = {
+			...cuota("n1", 1, "2026-11-03", "Vencido"),
+			matchedAmountMxn__c: 0,
+			outstandingAmountMxn__c: null
+		};
+		getInstallmentsByPolicy.emit([sinTipo]);
+		getRecord.emit(policyRecord({ PremiumAmount: 1200, Moneda__c: "USD" }));
+		await flush();
+		await flush();
+
+		const text = element.shadowRoot.textContent;
+		expect(text).toContain("sin tipo de cambio");
+		expect(text).toContain("Hay importes sin tipo de cambio para su fecha");
+	});
+
+	it("una póliza en pesos no muestra el pie en pesos", async () => {
+		const element = render();
+		getInstallmentsByPolicy.emit([cuota("p1", 1, "2026-11-03", "Vencido")]);
+		getRecord.emit(policyRecord({ PremiumAmount: 1200, Moneda__c: "MXN" }));
+		await flush();
+
+		expect(element.shadowRoot.textContent).not.toContain("En pesos:");
+		expect(getTodayExchangeRate).not.toHaveBeenCalled();
+	});
+
 	it("los importes salen en la moneda de la póliza", async () => {
 		const element = render();
 		getInstallmentsByPolicy.emit(LONG_TERM_INSTALLMENTS.slice(0, 2));
@@ -92,7 +165,15 @@ describe("c-policy-installments", () => {
 		const totals = element.shadowRoot.querySelectorAll(
 			"lightning-formatted-number"
 		);
-		totals.forEach((total) => expect(total.currencyCode).toBe("UDI"));
+		// Los totales en su moneda; solo los dos del pie «En pesos» van en MXN.
+		const enUdi = Array.from(totals).filter(
+			(total) => total.currencyCode === "UDI"
+		);
+		const enPesos = Array.from(totals).filter(
+			(total) => total.currencyCode === "MXN"
+		);
+		expect(enUdi.length).toBe(totals.length - 2);
+		expect(enPesos).toHaveLength(2);
 	});
 
 	it("sin moneda en la póliza, los importes salen en pesos", async () => {

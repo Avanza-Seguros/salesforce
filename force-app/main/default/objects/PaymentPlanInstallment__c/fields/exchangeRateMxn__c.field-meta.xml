@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>exchangeRateMxn__c</fullName>
+    <description
+	>Pesos por unidad de la moneda de la póliza que se aplica a lo pendiente de la cuota: el de hoy (Tipo de cambio vigente); el del día en que se canceló o condonó si está cerrada; 1 en pesos. Vacío si no hay tipo.</description>
+    <externalId>false</externalId>
+    <formula
+	>IF(OR(policyCurrency__c = 'UDI', policyCurrency__c = 'USD'), IF(OR(ISPICKVAL(installmentStatus__c, 'Cancelado'), ISPICKVAL(installmentStatus__c, 'Condonado')), closedExchangeRate__c, IF(policyCurrency__c = 'UDI', $Setup.ExchangeRateToday__c.UDI__c, $Setup.ExchangeRateToday__c.USD__c)), 1)</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <inlineHelpText
+	>Pesos por UDI o dólar con que se pasa a pesos lo pendiente de esta cuota.</inlineHelpText>
+    <label>Tipo de cambio aplicado</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>6</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

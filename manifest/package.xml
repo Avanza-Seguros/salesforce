@@ -111,6 +111,9 @@
         <members>PolicyCurrencyServiceTest</members>
         <members>CurrencyCodeService</members>
         <members>CurrencyCodeServiceTest</members>
+        <members>CollectionExchangeRateService</members>
+        <members>CollectionExchangeRateServiceTest</members>
+        <members>ExchangeRateBackfillBatch</members>
         <members>ExchangeRateServiceTest</members>
         <members>IntegrationHttpClient</members>
         <members>IntegrationHttpClientTest</members>
@@ -257,6 +260,7 @@
         <members>PaymentPlan__c.planStatus__c</members>
         <members>PaymentPlan__c.planType__c</members>
         <members>PaymentPlan__c.policyCurrency__c</members>
+        <members>PaymentPlan__c.expectedTotalAmountMxn__c</members>
         <members>PaymentPlan__c.premiumFrequency__c</members>
         <members>PaymentPlan__c.previousPlan__c</members>
         <members>PaymentPlan__c.replacedOn__c</members>
@@ -287,6 +291,9 @@
         <members>PolicyPaymentReceipt__c.paymentPlanInstallment__c</members>
         <members>PolicyPaymentReceipt__c.paymentReconciliation__c</members>
         <members>PolicyPaymentReceipt__c.policyCurrency__c</members>
+        <members>PolicyPaymentReceipt__c.amountMxn__c</members>
+        <members>PolicyPaymentReceipt__c.exchangeRate__c</members>
+        <members>PolicyPaymentReceipt__c.exchangeRateDate__c</members>
         <members>PolicyPaymentReceipt__c.receiptAmount__c</members>
         <members>PolicyPaymentReceipt__c.receiptDate__c</members>
         <members>PolicyPaymentReceipt__c.receiptNumber__c</members>
@@ -329,8 +336,15 @@
         <members>InsurancePolicy.insuredAssetDescription__c</members>
         <members>InsurancePolicy.insuredSubject__c</members>
         <members>InsurancePolicy.Moneda__c</members>
+        <members>InsurancePolicy.premiumAmountMxn__c</members>
         <members>PaymentPlanInstallment__c.policyAsset__c</members>
         <members>PaymentPlanInstallment__c.policyCurrency__c</members>
+        <members>PaymentPlanInstallment__c.closedExchangeRate__c</members>
+        <members>PaymentPlanInstallment__c.closedExchangeRateDate__c</members>
+        <members>PaymentPlanInstallment__c.exchangeRateMxn__c</members>
+        <members>PaymentPlanInstallment__c.expectedAmountMxn__c</members>
+        <members>PaymentPlanInstallment__c.matchedAmountMxn__c</members>
+        <members>PaymentPlanInstallment__c.outstandingAmountMxn__c</members>
         <members>PaymentPlanInstallment__c.policyParticipant__c</members>
         <members>CustomerProperty.RegistrationNumber</members>
         <members>InsurancePolicy.planPremiumAmount__c</members>

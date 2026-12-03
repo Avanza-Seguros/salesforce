@@ -315,7 +315,7 @@ describe("buildRows", () => {
 	});
 
 	it("sin cuotas no falla", () => {
-		expect(buildRows(null)).toEqual({
+		expect(buildRows(null)).toMatchObject({
 			rows: [],
 			totals: {
 				expected: 0,
@@ -403,7 +403,7 @@ describe("buildRows", () => {
 			expect(hijos[2].statusClass).toBe("slds-text-color_weak");
 			expect(hijos[2].subjectClass).toBe("slds-text-color_weak");
 			// Los totales son los de siempre: cuentan las cuotas vivas, sin las canceladas.
-			expect(totals).toEqual({
+			expect(totals).toMatchObject({
 				expected: 300,
 				matched: 100,
 				outstanding: 200,

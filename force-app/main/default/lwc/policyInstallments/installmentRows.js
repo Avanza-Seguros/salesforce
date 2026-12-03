@@ -168,7 +168,27 @@ function liveRow({ live, chain }, label) {
 }
 
 function emptyTotals() {
-	return { expected: 0, matched: 0, outstanding: 0, estimated: 0, count: 0 };
+	return {
+		expected: 0,
+		matched: 0,
+		outstanding: 0,
+		estimated: 0,
+		count: 0,
+		matchedMxn: 0,
+		outstandingMxn: 0,
+		missingMxn: false
+	};
+}
+
+/** Suma un importe en pesos; si falta (sin tipo de cambio) y el original no es 0, lo apunta. */
+function addMxn(totals, key, mxn, original) {
+	if (mxn === null || mxn === undefined) {
+		if (original) {
+			totals.missingMxn = true;
+		}
+		return;
+	}
+	totals[key] += mxn;
 }
 
 /** Suma lo que cuenta para el cobro: las canceladas y condonadas ya no se deben. */
@@ -178,6 +198,18 @@ function addToTotals(totals, live) {
 		totals.expected += live.expectedAmount__c || 0;
 		totals.matched += live.matchedAmount__c || 0;
 		totals.outstanding += live.outstandingAmount__c || 0;
+		addMxn(
+			totals,
+			"matchedMxn",
+			live.matchedAmountMxn__c,
+			live.matchedAmount__c
+		);
+		addMxn(
+			totals,
+			"outstandingMxn",
+			live.outstandingAmountMxn__c,
+			live.outstandingAmount__c
+		);
 		if (live.isEstimated__c) {
 			totals.estimated += live.expectedAmount__c || 0;
 		}

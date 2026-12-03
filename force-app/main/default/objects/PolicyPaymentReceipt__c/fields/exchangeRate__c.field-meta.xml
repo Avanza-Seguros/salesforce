@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>exchangeRate__c</fullName>
+    <description
+	>Pesos por unidad de la moneda de la póliza (UDI o dólar) el día del pago; 1 en pesos. Se fija al crear el cobro y no vuelve a cambiar.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+	>Pesos por cada UDI o dólar del día en que se pagó; 1 si la póliza está en pesos.</inlineHelpText>
+    <label>Tipo de cambio del cobro</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>6</scale>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

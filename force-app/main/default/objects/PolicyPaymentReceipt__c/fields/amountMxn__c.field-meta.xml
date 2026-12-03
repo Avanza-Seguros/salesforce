@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>amountMxn__c</fullName>
+    <description
+	>Importe del recibo por el tipo de cambio de su fecha de pago. Informativo: no cambia aunque cambie el tipo de cambio. Vacío si aún no hay tipo para esa fecha.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+	>Lo que valió el cobro en pesos el día en que se pagó.</inlineHelpText>
+    <label>Importe en pesos</label>
+    <precision>16</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackHistory>false</trackHistory>
+    <type>Currency</type>
+</CustomField>

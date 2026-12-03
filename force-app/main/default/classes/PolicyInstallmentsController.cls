@@ -39,6 +39,8 @@ public with sharing class PolicyInstallmentsController {
 				expectedAmount__c,
 				matchedAmount__c,
 				outstandingAmount__c,
+				matchedAmountMxn__c,
+				outstandingAmountMxn__c,
 				installmentStatus__c,
 				daysOverdue__c,
 				agingStatus__c,
@@ -75,5 +77,33 @@ public with sharing class PolicyInstallmentsController {
 			WHERE paymentPlan__r.insurancePolicy__c = :policyId
 			ORDER BY dueDate__c ASC NULLS LAST, sequenceNumber__c ASC
 		];
+	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Javier Torres - Volestra
+	 * @description: Tipo de cambio de hoy de una moneda («Tipo de cambio vigente»), para mostrar junto a los
+	 *               totales en pesos.
+	 * @param currencyCode: UDI o USD.
+	 * @return Mapa con value (pesos por unidad) y rateDate (día del tipo); vacío en pesos o si no hay tipo.
+	 */
+	@AuraEnabled(cacheable=true)
+	public static Map<String, Object> getTodayExchangeRate(String currencyCode) {
+		Map<String, Object> result = new Map<String, Object>();
+		ExchangeRateToday__c vigente = ExchangeRateToday__c.getOrgDefaults();
+		if (vigente == null) {
+			return result;
+		}
+		if (currencyCode == ExchangeRateService.UDI && vigente.UDI__c != null) {
+			result.put('value', vigente.UDI__c);
+			result.put('rateDate', vigente.UDIDate__c);
+		} else if (
+			currencyCode == ExchangeRateService.USD &&
+			vigente.USD__c != null
+		) {
+			result.put('value', vigente.USD__c);
+			result.put('rateDate', vigente.USDDate__c);
+		}
+		return result;
 	}
 }
