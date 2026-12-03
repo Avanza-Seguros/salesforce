@@ -1111,6 +1111,9 @@ public inherited sharing class PolicyController {
 			// NameInsured es Maestro-Detalle a Cuenta (o Contacto según el org).
 			Id insuredId = pol.NameInsuredId;
 			if (insuredId.getSObjectType() == Account.SObjectType) {
+				// Solo una persona es asegurado: la empresa contratante (cuenta de negocio) no se agrega como
+				// asegurado; sus asegurados llegan del censo, del PDF o de los movimientos.
+				if (!esCuentaPersonal(insuredId)) { return creados; }
 				p.PrimaryParticipantAccountId = insuredId;
 				for (Account a : [SELECT Name FROM Account WHERE Id = :insuredId LIMIT 1]) { participante = a.Name; }
 			} else if (insuredId.getSObjectType() == Contact.SObjectType) {
@@ -1128,6 +1131,22 @@ public inherited sharing class PolicyController {
 		aplicarDatosParticipante(p, policyId, p.PrimaryParticipantAccountId);
 		insert p;
 		return creados + 1;
+	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Indica si la cuenta es de una persona (cuenta personal); una empresa no es asegurado.
+	 * @param accountId: Id de la cuenta
+	 * @return true si es cuenta personal
+	 */
+	@TestVisible
+	private static Boolean esCuentaPersonal(Id accountId) {
+		if (accountId == null || !Schema.SObjectType.Account.fields.getMap().containsKey('ispersonaccount')) { return false; }
+		for (SObject a : Database.query('SELECT IsPersonAccount FROM Account WHERE Id = :accountId LIMIT 1')) {
+			return a.get('IsPersonAccount') == true;
+		}
+		return false;
 	}
 
 	/**
