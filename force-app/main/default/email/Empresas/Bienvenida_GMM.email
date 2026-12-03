@@ -42,7 +42,18 @@
 </td></tr>
 <!-- SI:LINK_VIDEO -->
 <tr><td style="padding:22px 40px 0 40px;">
-  <a href="{{LINK_VIDEO}}" style="text-decoration:none;"><img src="{{IMG_VIDEO_PORTADA}}" width="520" alt="Ver video explicativo: Conoce tu Seguro de Gastos Médicos Mayores" style="display:block;border:0;width:520px;max-width:100%;height:auto;border-radius:18px;"></a>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#04182E;background-image:linear-gradient(120deg,#062A4D 0%,#04182E 55%,#020B17 100%);border-radius:18px;" bgcolor="#04182E"><tr>
+    <td valign="middle" style="padding:26px 10px 26px 28px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;">Video explicativo</div>
+      <div style="font-size:24px;line-height:1.2;font-weight:800;color:#FFFFFF;padding-top:10px;">Conoce tu Seguro de Gastos Médicos Mayores</div>
+      <div style="font-size:15px;line-height:1.5;color:#C6D7E6;padding-top:8px;">Todo lo que necesitas saber, explicado por la Doctora Dalia.</div>
+      <table cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+        <td width="52" height="52" align="center" valign="middle" style="background:#21CCFF;border-radius:26px;border:6px solid #0B3A5C;" bgcolor="#21CCFF"><a href="{{LINK_VIDEO}}" style="display:block;font-size:20px;line-height:52px;color:#04182E;text-decoration:none;padding-left:4px;">&#9654;</a></td>
+        <td valign="middle" style="padding-left:14px;"><a href="{{LINK_VIDEO}}" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;text-decoration:none;">Ver video</a></td>
+      </tr></table>
+    </td>
+    <td width="150" valign="bottom" align="right" style="padding:16px 18px 0 0;"><a href="{{LINK_VIDEO}}" style="text-decoration:none;"><img src="{{IMG_DRA_SALUDANDO}}" width="130" alt="Doctora Dalia" style="display:block;border:0;width:130px;height:auto;"></a></td>
+  </tr></table>
 </td></tr>
 <!-- FIN:LINK_VIDEO -->
 <tr><td style="padding:30px 40px 0 40px;">
