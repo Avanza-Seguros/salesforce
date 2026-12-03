@@ -52,7 +52,7 @@
         <td valign="middle" style="padding-left:14px;"><a href="{{LINK_VIDEO}}" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;text-decoration:none;">Ver video</a></td>
       </tr></table>
     </td>
-    <td width="150" valign="bottom" align="right" style="padding:16px 18px 0 0;"><a href="{{LINK_VIDEO}}" style="text-decoration:none;"><img src="{{IMG_DRA_SALUDANDO}}" width="130" alt="Doctora Dalia" style="display:block;border:0;width:130px;height:auto;"></a></td>
+    <td width="150" valign="middle" align="right" style="padding:20px 22px 20px 0;"><a href="{{LINK_VIDEO}}" style="text-decoration:none;"><img src="{{IMG_DRA_SALUDANDO}}" width="130" alt="Doctora Dalia" style="display:block;border:0;width:130px;height:auto;"></a></td>
   </tr></table>
 </td></tr>
 <!-- FIN:LINK_VIDEO -->
