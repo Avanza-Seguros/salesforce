@@ -1961,6 +1961,11 @@ public inherited sharing class MovimientosColectivoController {
 			l.add(dif('Suma asegurada', texto((Decimal) a.get('sumaAsegurada')), texto(e.sumaAsegurada)));
 		}
 		if (e.prima != null && e.prima != (Decimal) a.get('prima')) { l.add(dif('Prima', texto((Decimal) a.get('prima')), texto(e.prima))); }
+		// Fecha de antigüedad: solo en la póliza (el asegurado la guarda; el censo de la oportunidad no se compara).
+		Date fa = CensoColectivoController.fecha(e.fechaAntiguedad);
+		if (fa != null && a.containsKey('fechaAntiguedad') && fa != (Date) a.get('fechaAntiguedad')) {
+			l.add(dif('Fecha de antigüedad', texto((Date) a.get('fechaAntiguedad')), fa.format()));
+		}
 		if (String.isNotBlank(e.rfc) && e.rfc.deleteWhitespace().toUpperCase() != (String) a.get('rfc')) {
 			l.add(dif('RFC', a.get('rfc'), e.rfc.deleteWhitespace().toUpperCase()));
 		}

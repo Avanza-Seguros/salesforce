@@ -496,4 +496,18 @@ private class CensoColectivoControllerTest {
 		System.assertEquals(1000000, individuales[0].LimitAmount, 'Suma asegurada del censo');
 		System.assertEquals(delPdf.Id, individuales[0].InsurancePolicyParticipantId, 'Ligada a su participante');
 	}
+
+	/**
+	 * @description: La antigüedad del censo pasa al miembro y del miembro al asegurado de la póliza.
+	 */
+	@isTest
+	static void testAntiguedadDelCenso() {
+		CensoColectivoController.MiembroEntrada e = new CensoColectivoController.MiembroEntrada();
+		e.nombreCompleto = 'ANA LOPEZ PEREZ';
+		e.fechaAntiguedad = '2012-07-15';
+		GroupCensusMember m = CensoColectivoController.miembro(e, null, new Map<String, Id>());
+		System.assertEquals(Date.newInstance(2012, 7, 15), m.Fecha_Antiguedad__c, 'Antigüedad en el miembro');
+		InsurancePolicyParticipant p = CensoColectivoController.participante(m, null, null, null);
+		System.assertEquals(Date.newInstance(2012, 7, 15), p.Fecha_Antiguedad__c, 'Antigüedad en el asegurado');
+	}
 }
