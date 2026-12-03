@@ -221,7 +221,8 @@
                         </template>
                     </template>
 
-                    <div class="bloque">
+                    <!-- Documentos: la sección solo aparece cuando la póliza tiene documentos que el cliente puede ver. -->
+                    <div lwc:if={hayDocumentos} class="bloque">
                         <h3 class="sec">Documentos</h3>
                         <template lwc:if={hayDocumentos}>
                             <div lwc:if={errorDescarga} class="aviso aviso_error" role="alert">{errorDescarga}</div>
@@ -252,7 +253,6 @@
                                 </template>
                             </ul>
                         </template>
-                        <div lwc:else class="empty">No hay documentos disponibles para esta póliza.</div>
                     </div>
                 </section>
 

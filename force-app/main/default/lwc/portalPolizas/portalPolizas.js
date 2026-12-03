@@ -594,8 +594,9 @@ export default class PortalPolizas extends LightningElement {
             vigencia: this.rango(p.inicioVigencia, p.finVigencia),
             primaTexto: p.prima != null ? fmt(p.prima) : '—',
             // Listado: datos de la carátula para distinguir pólizas parecidas del mismo grupo.
-            contratanteTexto: p.titular ? `Contratante: ${p.titular}` : null,
-            categoriaTexto: p.categoria ? `Categoría ${p.categoria}` : null,
+            contratanteTexto: p.titular || null,
+            // Solo el nombre de la categoría: sin la clave numérica del inicio («00 JUBILADOS» → «JUBILADOS»).
+            categoriaTexto: p.categoria ? (String(p.categoria).replace(/^\s*\d+[\s.\-]*/, '').trim() || p.categoria) : null,
             datosCaratula: [
                 p.asegurados > 0 ? `${new Intl.NumberFormat('es-MX').format(p.asegurados)} ${p.asegurados === 1 ? 'asegurado' : 'asegurados'}` : null,
                 p.sumaAsegurada > 0 ? `Suma asegurada ${fmt(p.sumaAsegurada)}` : null
