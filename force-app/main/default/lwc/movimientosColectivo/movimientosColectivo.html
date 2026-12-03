@@ -16,7 +16,7 @@
     <template if:true={visible}>
         <div class={claseRaiz}>
             <template if:true={cargando}>
-                <div class="mov-cargando"><lightning-spinner alternative-text="Procesando" size="small"></lightning-spinner></div>
+                <div class="mov-cargando"><lightning-spinner alternative-text="Procesando" size="small"></lightning-spinner><template if:true={avance}><p class="mov-avance">{avance}</p></template></div>
             </template>
 
             <div class="mov-encabezado">
@@ -824,7 +824,15 @@
                                     <lightning-file-upload label="Archivos grandes (hasta 10 por selección)" name="archivosVarios" record-id={recordId}
                                         onuploadfinished={archivosVariosSubidos} multiple></lightning-file-upload>
                                 </details>
-                                <template if:true={subiendoVarios}><p class="slds-m-top_x-small">{textoSubiendo}</p></template>
+                                <template if:true={subiendoVarios}>
+                                    <div class="varios-avance" role="status" aria-live="polite">
+                                        <div class="varios-avance-texto">
+                                            <lightning-spinner alternative-text="Procesando archivos" size="x-small" variant="brand" class="varios-avance-spinner"></lightning-spinner>
+                                            <span>{textoSubiendo}</span>
+                                        </div>
+                                        <lightning-progress-bar value={avanceVarios} size="medium" variant="circular"></lightning-progress-bar>
+                                    </div>
+                                </template>
                                 <template if:true={hayVarios}>
                                     <h4 class="mov-seccion seccion-alta">{textoVarios}</h4>
                                     <div class="mov-scroll">
@@ -853,6 +861,15 @@
                                             </tbody>
                                         </table>
                                     </div>
+                                    <template if:true={hayPaginasVarios}>
+                                        <div class="varios-paginas">
+                                            <lightning-button-icon icon-name="utility:chevronleft" alternative-text="Página anterior" variant="border-filled"
+                                                onclick={paginaAnteriorVarios} disabled={sinAnteriorVarios}></lightning-button-icon>
+                                            <span class="sub">{textoPaginaVarios}</span>
+                                            <lightning-button-icon icon-name="utility:chevronright" alternative-text="Página siguiente" variant="border-filled"
+                                                onclick={paginaSiguienteVarios} disabled={sinSiguienteVarios}></lightning-button-icon>
+                                        </div>
+                                    </template>
                                     <p class="sub slds-m-top_x-small">Los archivos sin asignar se quedan en la póliza.</p>
                                 </template>
                             </div>
