@@ -824,7 +824,7 @@
                                     <lightning-file-upload label="Archivos grandes (hasta 10 por selección)" name="archivosVarios" record-id={recordId}
                                         onuploadfinished={archivosVariosSubidos} multiple></lightning-file-upload>
                                 </details>
-                                <template if:true={subiendoVarios}>
+                                <template if:true={avanceVisibleVarios}>
                                     <div class="varios-avance" role="status" aria-live="polite">
                                         <div class="varios-avance-texto">
                                             <lightning-spinner alternative-text="Procesando archivos" size="x-small" variant="brand" class="varios-avance-spinner"></lightning-spinner>

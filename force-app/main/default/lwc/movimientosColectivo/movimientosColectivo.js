@@ -56,6 +56,8 @@ const LOTE_CORREO_ADJUNTOS = 5;
 const MAX_ARCHIVO_LOTE = 3 * 1024 * 1024;
 // Adjuntar muchos archivos a la vez: renglones por página y cada cuánto se refresca la tabla (ms).
 const FILAS_PAGINA_VARIOS = 50;
+// Archivos por llamada al adjuntar (cada uno crea hasta dos enlaces y actualiza su versión).
+const LOTE_ADJUNTAR = 200;
 const REFRESCO_VARIOS = 400;
 // Deja que la pantalla se pinte entre tandas de trabajo.
 const respiro = () => new Promise((resolve) => {
@@ -1497,6 +1499,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             r.readAsDataURL(archivo);
         });
     }
+    get avanceVisibleVarios() { return this.subiendoVarios || !!this.varios.adjuntando; }
     get subiendoVarios() { return !!this.varios.preparando || this.varios.filas.some((f) => f.estado === 'pendiente' || f.estado === 'subiendo'); }
     get conteoVarios() {
         const n = { total: this.varios.filas.length, listos: 0, errores: 0 };
@@ -1507,12 +1510,16 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
     get textoSubiendo() {
         if (this.varios.preparando) { return this.varios.preparando; }
-        const n = this.conteoVarios;
         const fmt = (x) => x.toLocaleString('es-MX');
+        const a = this.varios.adjuntando;
+        if (a) { return `Adjuntando a cada asegurado: ${fmt(a.hechos)} de ${fmt(a.total)}. No cierres esta ventana.`; }
+        const n = this.conteoVarios;
         return `Leyendo y subiendo archivos: ${fmt(n.listos + n.errores)} de ${fmt(n.total)}`
             + (n.errores ? ` · ${fmt(n.errores)} con error` : '') + '. No cierres esta ventana.';
     }
     get avanceVarios() {
+        const a = this.varios.adjuntando;
+        if (a) { return a.total ? Math.round((a.hechos / a.total) * 100) : 0; }
         const n = this.conteoVarios;
         return n.total ? Math.round(((n.listos + n.errores) / n.total) * 100) : 0;
     }
@@ -1686,22 +1693,33 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         if (!asignaciones.length && !listados.length) { return; }
         this.varios = { ...this.varios, cargando: true };
         try {
-            const n = !asignaciones.length ? 0 : await asignarArchivos({ recordId: this._recordId, asignacionesJson: JSON.stringify(asignaciones) });
             // Registros sin certificado («ASIGNAR»): toman el que trae su documento (contenido o nombre).
             await this.guardarCertificados(this.varios.filas.filter((f) => f.registroId && f.documentId)
                 .map((f) => ({ registroId: f.registroId, certificado: this.certificadoNuevo(f.registroId, f.nombre, f.contenido) })).filter((x) => x.certificado));
+            // Por lotes: con miles de archivos una sola llamada pasa el límite de CPU de Apex. Si un lote falla, los ya
+            // adjuntados salen de la lista y al volver a «Adjuntar» solo se mandan los que faltan.
+            let n = 0;
+            for (let i = 0; i < asignaciones.length; i += LOTE_ADJUNTAR) {
+                const lote = asignaciones.slice(i, i + LOTE_ADJUNTAR);
+                this.varios = { ...this.varios, adjuntando: { hechos: i, total: asignaciones.length } };
+                // eslint-disable-next-line no-await-in-loop
+                n += await asignarArchivos({ recordId: this._recordId, asignacionesJson: JSON.stringify(lote) });
+                const hechos = new Set(lote.map((a) => a.documentId));
+                this.varios = { ...this.varios, filas: this.varios.filas.filter((f) => !hechos.has(f.documentId)) };
+            }
+            this.varios = { ...this.varios, adjuntando: null };
             for (const l of listados) {
                 // eslint-disable-next-line no-await-in-loop
                 await this.aplicarListado(l);
             }
-            const pendientes = this.totalSubidos - asignaciones.length;
+            const pendientes = this.totalSubidos;
             this.toast('Archivos', (n ? `${n} archivo(s) adjuntado(s) a cada asegurado.` : '')
                 + (pendientes ? ` ${pendientes} sin asignar se quedaron en la póliza.` : ''), 'success');
             this.modal = null;
             this.varios = { filas: [], cargando: false };
             await this.cargar();
         } catch (err) {
-            this.varios = { ...this.varios, cargando: false };
+            this.varios = { ...this.varios, cargando: false, adjuntando: null };
             this.mostrarError(err);
         }
     }
