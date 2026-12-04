@@ -1674,7 +1674,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             if (r.altas) { partes.push(`${r.altas} altas`); }
             if (r.bajas) { partes.push(`${r.bajas} bajas`); }
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
-            this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
+            this.toast('Movimientos', movs.every((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.endosos > 1 ? ` Quedaron en ${r.endosos} endosos de la póliza.` : (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : ''))
                 + (r.solicitud ? ` Solicitud ${r.solicitud}.` : '')
                 + (r.correosOmitidos ? ` ${r.correosOmitidos} correos no se guardaron porque esos asegurados (dependientes) no tienen contacto.` : ''), 'success');
@@ -1931,7 +1931,12 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 endoso: b.numeroEndoso || c.endoso, comentario: c.comentario, prima: b.primaMovimiento ?? null });
         });
         this.revision.cambios.filter((x) => x.sel).forEach((x) => {
-            movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, fecha: x.fechaMovimiento || c.fecha, endoso: x.numeroEndoso || c.endoso, comentario: c.comentario });
+            // Archivo de correos: si lo único que cambia es el correo, en Salesforce solo se actualiza el dato (sin registrar
+            // un movimiento). En el sitio sí queda la solicitud del cliente.
+            const soloCorreo = this.enPoliza && this.interno && (x.diferencias || []).length > 0
+                && x.diferencias.every((d) => d.campo === 'Correo');
+            movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, fecha: x.fechaMovimiento || c.fecha, endoso: x.numeroEndoso || c.endoso, comentario: c.comentario,
+                sinMovimiento: soloCorreo, movimientoId: null });
         });
         // Altas: titulares primero; el dependiente apunta a la posición del alta de su titular.
         const altas = this.revision.altas.filter((a) => a.sel);

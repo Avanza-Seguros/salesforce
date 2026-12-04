@@ -1119,4 +1119,28 @@ private class MovimientosColectivoControllerTest {
 		System.assertEquals(1, altas.size(), 'Solo el que trae certificado es alta');
 		System.assertEquals('Persona Nueva Dos', ((Map<String, Object>) altas[0]).get('nombre'));
 	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Archivo de correos en Salesforce: el cambio que solo trae el correo se aplica como corrección (sin
+	 *               movimiento): el correo queda en el contacto y no se registra un Cambio.
+	 * @return void
+	 */
+	@isTest
+	static void correoDelArchivoSinMovimiento() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		InsurancePolicyParticipant juan = [SELECT Id, PrimaryParticipantContactId FROM InsurancePolicyParticipant
+			WHERE InsurancePolicyId = :pol.Id AND RelatedInsPolicyParticipantId = null AND PrimaryParticipantContactId != null LIMIT 1];
+		Integer antes = [SELECT COUNT() FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		Map<String, Object> m = mov('cambio', juan.Id, new Map<String, Object>{ 'email' => 'juan.nuevo@example.com' });
+		m.put('sinMovimiento', true);
+		Test.startTest();
+		Map<String, Object> r = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ m }, 'solicitud' => 'nueva' }));
+		Test.stopTest();
+		System.assertEquals(antes, [SELECT COUNT() FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id], 'No se registra un movimiento');
+		System.assertEquals('juan.nuevo@example.com', [SELECT Email FROM Contact WHERE Id = :juan.PrimaryParticipantContactId].Email);
+		System.assertEquals(null, r.get('solicitud'), 'Sin movimientos no se abre una solicitud');
+	}
 }
