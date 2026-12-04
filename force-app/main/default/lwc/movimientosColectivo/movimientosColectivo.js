@@ -32,6 +32,8 @@ import getPlantillas from '@salesforce/apex/ParticipantesPolizaController.getPla
 import cambiarSeguimiento from '@salesforce/apex/MovimientosColectivoController.cambiarSeguimiento';
 import enviarCorreo from '@salesforce/apex/ParticipantesPolizaController.enviarCorreo';
 import cupoCorreos from '@salesforce/apex/ParticipantesPolizaController.cupoCorreos';
+import enviarCorreoEnSegundoPlano from '@salesforce/apex/ParticipantesPolizaController.enviarCorreoEnSegundoPlano';
+import estadoEnvio from '@salesforce/apex/ParticipantesPolizaController.estadoEnvio';
 import enviarRenovacionGmm from '@salesforce/apex/RenovacionGmmContributoria.enviar';
 import { llamar, fijarPortal, descargarDocumento } from 'c/portalContexto';
 import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
@@ -53,6 +55,11 @@ const NOMBRE_TIPO = { Alta: ['alta', 'altas'], Baja: ['baja', 'bajas'], Cambio: 
 // Asegurados por llamada al enviar correo: menos si van con adjuntos (límite de memoria de Apex).
 const LOTE_CORREO = 25;
 const LOTE_CORREO_ADJUNTOS = 5;
+// Envíos de más asegurados que esto se hacen en segundo plano (proceso por lotes en el servidor, como la consola de envíos
+// masivos): siguen aunque se cierre la pantalla y al terminar queda el resumen en una tarea de la póliza.
+const ENVIO_EN_SEGUNDO_PLANO = 100;
+// Cada cuánto se revisa el avance del envío en segundo plano (ms).
+const REVISAR_ENVIO = 5000;
 // Tamaño máximo por archivo al subir en lote (el contenido viaja en base64 a Apex, que admite unos 4 MB por llamada).
 const MAX_ARCHIVO_LOTE = 3 * 1024 * 1024;
 // Adjuntar muchos archivos a la vez: renglones por página y cada cuánto se refresca la tabla (ms).
@@ -101,6 +108,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     @track revision = null;
     // Avance del envío en lotes («Aplicando lote 2 de 9…»).
     avance = '';
+    // Envío de correos en segundo plano en curso ({ texto }).
+    envioFondo = null;
     @track form = {};
     cargando = false;
     errorMensaje = '';
@@ -1026,6 +1035,23 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 paraEnviar = ids.slice(0, caben);
             }
         }
+        // Envío grande: en segundo plano, por lotes en el servidor.
+        if (this.interno && !this.esRenovacionGmm && !this.concluye && paraEnviar.length > ENVIO_EN_SEGUNDO_PLANO) {
+            this.correo = { ...this.correo, enviando: true, errores: [], avance: 'Iniciando el envío…' };
+            try {
+                const jobId = await enviarCorreoEnSegundoPlano({ policyId: this._recordId, participanteIds: paraEnviar,
+                    plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
+                    correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
+                this.correo = { ...this.correo, enviando: false, avance: '' };
+                this.modal = null;
+                this.seguirEnvio(jobId, paraEnviar.length, ids.length - paraEnviar.length);
+                this.toast('Envío de correos', `Se están enviando ${paraEnviar.length} correos en segundo plano. Puedes seguir trabajando o cerrar la pantalla; `
+                    + 'al terminar quedará el resumen en una tarea de la póliza y te llegará por correo.', 'info');
+            } catch (err) {
+                this.correo = { ...this.correo, enviando: false, avance: '', errores: [this.textoError(err)] };
+            }
+            return;
+        }
         let enviados = 0;
         const errores = [];
         // Movimientos que quedaron Concluidos al enviar (ya no tienen registros abiertos) y el aviso del resumen al cliente.
@@ -1091,6 +1117,34 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.modal = null;
     }
     textoError(e) { return (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.'; }
+    // Avance de un envío en segundo plano: se revisa cada pocos segundos mientras la pantalla está abierta.
+    seguirEnvio(jobId, total, sinCupo) {
+        this.detenerSeguimiento();
+        this.envioFondo = { texto: `Enviando ${total} correos en segundo plano…` };
+        const revisar = async () => {
+            let e;
+            try { e = await estadoEnvio({ jobId }); } catch (err) { return; }
+            if (!e.terminado) {
+                this.envioFondo = { texto: `Enviando ${total} correos en segundo plano: lote ${e.procesados || 0} de ${e.total || '…'}.` };
+                return;
+            }
+            this.detenerSeguimiento();
+            this.envioFondo = null;
+            await this.cargar();
+            const enviados = this.miembros.filter((m) => m.correoEnviado).length;
+            this.toast('Envío de correos terminado', (e.estado === 'Completed'
+                ? 'Terminó el envío en segundo plano.' : `El envío en segundo plano terminó con estado ${e.estado}${e.detalle ? ': ' + e.detalle : ''}.`)
+                + ' El resumen (enviados y los que no) quedó en una tarea de la póliza y te llegó por correo.'
+                + (sinCupo ? ` ${sinCupo} asegurados quedaron pendientes por el límite diario de correos.` : '')
+                + ` Asegurados con correo enviado en la póliza: ${enviados}.`, e.estado === 'Completed' && !e.errores ? 'success' : 'warning');
+        };
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._seguimiento = setInterval(revisar, REVISAR_ENVIO);
+    }
+    detenerSeguimiento() {
+        if (this._seguimiento) { clearInterval(this._seguimiento); this._seguimiento = null; }
+    }
+    disconnectedCallback() { this.detenerSeguimiento(); }
     fechaHora(v) {
         if (!v) { return ''; }
         const d = new Date(v);

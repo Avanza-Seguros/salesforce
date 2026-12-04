@@ -168,6 +168,48 @@ public inherited sharing class ParticipantesPolizaController {
 		return l == null ? null : Math.max(0, l.getLimit() - l.getValue());
 	}
 
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Lanza el envío de correos en segundo plano (EnvioCorreosAseguradosBatch), para envíos grandes: cada
+	 *               lote corre en su propia transacción y el envío sigue aunque se cierre la pantalla.
+	 * @param policyId: póliza.
+	 * @param participanteIds: asegurados a los que se envía.
+	 * @param plantillaId: plantilla elegida o null (la automática de cada uno).
+	 * @param adjuntarArchivos: adjunta los archivos de cada asegurado.
+	 * @param correosJson: correos cambiados de los dados de baja (opcional).
+	 * @param copias: correos en copia (opcional).
+	 * @return Id del proceso (para consultar su avance con estadoEnvio).
+	 */
+	@AuraEnabled
+	public static Id enviarCorreoEnSegundoPlano(Id policyId, List<Id> participanteIds, Id plantillaId, Boolean adjuntarArchivos,
+			String correosJson, String copias) {
+		if (participanteIds == null || participanteIds.isEmpty()) { throw CensoColectivoController.error('Selecciona al menos un participante.'); }
+		if (plantillaId != null && [SELECT COUNT() FROM EmailTemplate WHERE Id = :plantillaId AND IsActive = true] == 0) {
+			throw CensoColectivoController.error('Selecciona una plantilla de correo activa.');
+		}
+		RenovacionGmmContributoria.correos(copias);
+		return Database.executeBatch(new EnvioCorreosAseguradosBatch(policyId, participanteIds, plantillaId, adjuntarArchivos, correosJson, copias),
+			adjuntarArchivos == true ? 5 : 25);
+	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Avance de un envío en segundo plano.
+	 * @param jobId: Id del proceso.
+	 * @return {estado, procesados, total, errores, terminado}.
+	 */
+	@AuraEnabled
+	public static Map<String, Object> estadoEnvio(Id jobId) {
+		List<AsyncApexJob> l = [SELECT Status, JobItemsProcessed, TotalJobItems, NumberOfErrors, ExtendedStatus FROM AsyncApexJob WHERE Id = :jobId LIMIT 1];
+		if (l.isEmpty()) { return new Map<String, Object>{ 'estado' => 'NoExiste', 'terminado' => true }; }
+		AsyncApexJob j = l[0];
+		return new Map<String, Object>{ 'estado' => j.Status, 'procesados' => j.JobItemsProcessed, 'total' => j.TotalJobItems,
+			'errores' => j.NumberOfErrors, 'detalle' => j.ExtendedStatus,
+			'terminado' => new Set<String>{ 'Completed', 'Failed', 'Aborted' }.contains(j.Status) };
+	}
+
 	@AuraEnabled(cacheable=true)
 	public static List<Map<String, Object>> getPlantillas() {
 		List<Map<String, Object>> r = new List<Map<String, Object>>();

@@ -40,6 +40,12 @@
                 </template>
             </div>
 
+            <template if:true={envioFondo}>
+                <div class="mov-aviso" role="status">
+                    <lightning-icon icon-name="utility:email" size="x-small"></lightning-icon>
+                    <span>{envioFondo.texto}</span>
+                </div>
+            </template>
             <template if:true={errorMensaje}>
                 <div class="mov-error" role="alert">
                     <lightning-icon icon-name="utility:error" variant="error" size="x-small"></lightning-icon>

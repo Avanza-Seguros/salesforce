@@ -468,4 +468,27 @@ private class ParticipantesPolizaControllerTest {
 		Test.stopTest();
 		Assert.isTrue(cupo == null || cupo >= 0, 'Cupo: ' + cupo);
 	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Envío grande en segundo plano: el proceso envía por lotes, deja la tarea con el resumen en la póliza y
+	 *               su avance se puede consultar.
+	 * @return void
+	 */
+	@isTest
+	static void envioEnSegundoPlano() {
+		EmailTemplate tpl = new EmailTemplate(Name = 'Bienvenida Fondo Test', DeveloperName = 'Bienvenida_Fondo_Test_X1',
+			TemplateType = 'text', FolderId = UserInfo.getUserId(), IsActive = true, Subject = 'Bienvenido', Body = 'Hola');
+		System.runAs(new User(Id = UserInfo.getUserId())) { insert tpl; }
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-PART-1' LIMIT 1];
+		List<Id> ids = new List<Id>(new Map<Id, InsurancePolicyParticipant>([SELECT Id FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :pol.Id]).keySet());
+		Test.startTest();
+		Id job = ParticipantesPolizaController.enviarCorreoEnSegundoPlano(pol.Id, ids, tpl.Id, false, null, null);
+		Test.stopTest();
+		Map<String, Object> e = ParticipantesPolizaController.estadoEnvio(job);
+		Assert.areEqual(true, e.get('terminado'), 'El proceso terminó: ' + e);
+		Assert.areEqual(1, [SELECT COUNT() FROM Task WHERE WhatId = :pol.Id AND Subject LIKE 'Envío de correos%'], 'Queda el resumen en la póliza');
+		Assert.areEqual(true, ParticipantesPolizaController.estadoEnvio(UserInfo.getUserId()).get('terminado'), 'Un proceso que no existe');
+	}
 }
