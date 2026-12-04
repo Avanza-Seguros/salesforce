@@ -2,7 +2,7 @@
     <template if:true={visible}>
         <div class={claseRaiz}>
             <template if:true={cargando}>
-                <div class="mov-cargando"><lightning-spinner alternative-text="Procesando" size="small"></lightning-spinner></div>
+                <div class="mov-cargando"><lightning-spinner alternative-text="Procesando" size="small"></lightning-spinner><template if:true={avance}><p class="mov-avance">{avance}</p></template></div>
             </template>
 
             <div class="mov-encabezado">

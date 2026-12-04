@@ -21,6 +21,7 @@ import cerrarMovimiento from '@salesforce/apex/MovimientosColectivoController.ce
 import aplicar from '@salesforce/apex/MovimientosUbicacionesController.aplicar';
 import traerDePoliza from '@salesforce/apex/MovimientosUbicacionesController.traerDePoliza';
 import { llamar, fijarPortal } from 'c/portalContexto';
+import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
 import { abrirNuevoSiniestro } from 'c/siniestroModal';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
 const aplicarSitio = (p) => llamar('MovimientosUbicaciones.aplicar', p, aplicar);
@@ -48,6 +49,8 @@ export default class MovimientosUbicaciones extends NavigationMixin(LightningEle
     @track endosoInfo = null;
     // Revisión del archivo de ubicaciones: altas, bajas, cambios y repetidas.
     @track revision = null;
+    // Avance del envío en lotes («Aplicando lote 2 de 9…»).
+    avance = '';
     @track comun = {};
     archivoNombre = '';
     endosoLeido = null;
@@ -882,7 +885,11 @@ export default class MovimientosUbicaciones extends NavigationMixin(LightningEle
         const comun = { fecha: c.fecha, endoso: c.endoso, comentario: c.comentario };
         const movs = [];
         this.revision.bajas.filter((b) => b.sel).forEach((b) => movs.push({ tipo: 'baja', id: b.id, motivo: b.motivo || c.motivo || null, ...comun }));
-        this.revision.cambios.filter((x) => x.sel).forEach((x) => movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, ...comun }));
+        // Archivo de datos: en Salesforce solo se actualizan los datos, sin registrar un movimiento. Con número de endoso de
+        // la aseguradora sí es un movimiento. En el sitio sí queda la solicitud del cliente.
+        const soloDatos = this.enPoliza && this.interno && !comun.endoso;
+        this.revision.cambios.filter((x) => x.sel).forEach((x) => movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, ...comun,
+            sinMovimiento: soloDatos, movimientoId: null }));
         this.revision.altas.filter((a) => a.sel).forEach((a) => movs.push({ tipo: 'alta', datos: a.datos, ...comun }));
         if (!movs.length) {
             this.toast('Movimientos', 'No seleccionaste ningún movimiento.', 'info');
@@ -996,10 +1003,14 @@ export default class MovimientosUbicaciones extends NavigationMixin(LightningEle
         const prima = endoso ? endoso.prima : null;
         this.cargando = true;
         try {
-            const r = await aplicarSitio({
+            // Muchos movimientos van en varias llamadas (una sola rebasaría los límites de Apex); pocos, en una.
+            const r = await aplicarEnLotes(movs, (lote, o) => aplicarSitio({
                 recordId: this._recordId,
-                movimientosJson: this.enPoliza ? JSON.stringify({ movimientos: movs, endoso: prima,
-                        solicitud: (this.vista === 'revision' ? (this.comun || {}).solicitud : (this.form || {}).solicitud) || 'nueva' }) : JSON.stringify(movs)
+                movimientosJson: this.enPoliza ? JSON.stringify({ movimientos: lote, endoso: o.primaEndoso ? prima : null,
+                        solicitud: o.solicitud, solicitudNueva: o.solicitudNueva }) : JSON.stringify(lote)
+            }), {
+                solicitud: (this.vista === 'revision' ? (this.comun || {}).solicitud : (this.form || {}).solicitud) || 'nueva',
+                alAvanzar: (n, total) => { this.avance = total > 1 ? `Aplicando lote ${n} de ${total}…` : ''; }
             });
             if (endoso && endoso.tieneArchivo && r.transaccionId) {
                 try {
@@ -1013,7 +1024,7 @@ export default class MovimientosUbicaciones extends NavigationMixin(LightningEle
             if (r.altas) { partes.push(`${r.altas} altas`); }
             if (r.bajas) { partes.push(`${r.bajas} bajas`); }
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
-            this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
+            this.toast('Movimientos', movs.every((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : '')
                 + (r.solicitud ? ` Solicitud ${r.solicitud}.` : ''), 'success');
             this.cerrarModal();
@@ -1023,8 +1034,17 @@ export default class MovimientosUbicaciones extends NavigationMixin(LightningEle
             this.avisarCambio();
         } catch (e) {
             this.mostrarError(e);
+            // Parte de los lotes ya quedó aplicada: se muestra la lista con lo que sí se registró.
+            if (e && e.aplicados) {
+                this.cerrarModal();
+                this.vista = 'lista';
+                this.revision = null;
+                await this.cargar();
+                this.avisarCambio();
+            }
         } finally {
             this.cargando = false;
+            this.avance = '';
         }
     }
 
@@ -1168,7 +1188,7 @@ export default class MovimientosUbicaciones extends NavigationMixin(LightningEle
         return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     }
     mostrarError(e) {
-        const msg = (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.';
+        const msg = avisoParcial(e, (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.');
         this.errorMensaje = msg;
         this.dispatchEvent(new ShowToastEvent({ title: 'Ubicaciones', message: msg, variant: 'error' }));
     }

@@ -31,9 +31,12 @@ import subirDocumentoBaja from '@salesforce/apex/MovimientosColectivoController.
 import getPlantillas from '@salesforce/apex/ParticipantesPolizaController.getPlantillas';
 import cambiarSeguimiento from '@salesforce/apex/MovimientosColectivoController.cambiarSeguimiento';
 import enviarCorreo from '@salesforce/apex/ParticipantesPolizaController.enviarCorreo';
+import cupoCorreos from '@salesforce/apex/ParticipantesPolizaController.cupoCorreos';
+import enviarCorreoEnSegundoPlano from '@salesforce/apex/ParticipantesPolizaController.enviarCorreoEnSegundoPlano';
+import estadoEnvio from '@salesforce/apex/ParticipantesPolizaController.estadoEnvio';
 import enviarRenovacionGmm from '@salesforce/apex/RenovacionGmmContributoria.enviar';
 import { llamar, fijarPortal, descargarDocumento } from 'c/portalContexto';
-import { abrirNuevoSiniestro } from 'c/siniestroModal';
+import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
 const aplicarSitio = (p) => llamar('MovimientosColectivo.aplicar', p, aplicar);
 const compararArchivoSitio = (p) => llamar('MovimientosColectivo.compararArchivo', p, compararArchivo);
@@ -43,13 +46,34 @@ const enviarCorreoSitio = (p) => llamar('Participantes.enviarCorreo', p, enviarC
 const enviarRenovacionGmmSitio = (p) => llamar('RenovacionGmm.enviar', p, enviarRenovacionGmm);
 // Plantilla de renovación de GMM contributorio: un correo por titular con su familia; pide fecha límite y derecho de póliza.
 const PLANTILLA_RENOVACION_GMM = 'Renovacion_GMM_Contributoria';
-// Plantilla de cambio de datos (se elige sola al enviar a quienes tienen un cambio; la versión más reciente).
-const PREFIJO_PLANTILLA_CAMBIO = 'Cambio_GMM';
+// Plantilla automática: a cada asegurado la de su tipo de movimiento en el ramo de la póliza («<prefijo>_<ramo>», por
+// ejemplo Bienvenida_GMM, Baja_GMM, Cambio_GMM). El servidor elige con la misma regla
+// (ParticipantesPolizaController.plantillasAutomaticas).
+const PLANTILLA_AUTOMATICA = 'auto';
+const PREFIJO_PLANTILLA = { Alta: 'Bienvenida', Baja: 'Baja', Cambio: 'Cambio' };
+const NOMBRE_TIPO = { Alta: ['alta', 'altas'], Baja: ['baja', 'bajas'], Cambio: ['cambio', 'cambios'] };
 // Asegurados por llamada al enviar correo: menos si van con adjuntos (límite de memoria de Apex).
 const LOTE_CORREO = 25;
 const LOTE_CORREO_ADJUNTOS = 5;
+// Envíos de más asegurados que esto se hacen en segundo plano (proceso por lotes en el servidor, como la consola de envíos
+// masivos): siguen aunque se cierre la pantalla y al terminar queda el resumen en una tarea de la póliza.
+const ENVIO_EN_SEGUNDO_PLANO = 100;
+// «Enviar correo a pendientes» por lotes: con la opción marcada, cada envío va a esta cantidad y los demás siguen pendientes.
+const LOTE_PENDIENTES = 100;
+// Cada cuánto se revisa el avance del envío en segundo plano (ms).
+const REVISAR_ENVIO = 5000;
 // Tamaño máximo por archivo al subir en lote (el contenido viaja en base64 a Apex, que admite unos 4 MB por llamada).
 const MAX_ARCHIVO_LOTE = 3 * 1024 * 1024;
+// Adjuntar muchos archivos a la vez: renglones por página y cada cuánto se refresca la tabla (ms).
+const FILAS_PAGINA_VARIOS = 50;
+// Archivos por llamada al adjuntar (cada uno crea hasta dos enlaces y actualiza su versión).
+const LOTE_ADJUNTAR = 50;
+const REFRESCO_VARIOS = 400;
+// Deja que la pantalla se pinte entre tandas de trabajo.
+const respiro = () => new Promise((resolve) => {
+    // eslint-disable-next-line @lwc/lwc/no-async-operation
+    setTimeout(resolve, 0);
+});
 
 // Páginas que se leen de un PDF para reconocer a quién corresponde.
 const MAX_PAGINAS_PDF = 40;
@@ -84,6 +108,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     @api readOnly = false;
     @track datos = null;
     @track revision = null;
+    // Avance del envío en lotes («Aplicando lote 2 de 9…»).
+    avance = '';
+    // Envío de correos en segundo plano en curso ({ texto }).
+    envioFondo = null;
     @track form = {};
     cargando = false;
     errorMensaje = '';
@@ -185,9 +213,6 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Estado general
     // ============================================================
     get enPoliza() { return !!this.datos && this.datos.contexto === 'poliza'; }
-    // Nuevo siniestro desde el renglón del asegurado: solo en Salesforce y en la póliza.
-    get conSiniestro() { return this.interno && this.enPoliza; }
-    nuevoSiniestro(e) { abrirNuevoSiniestro(this, { policyId: this.recordId, participanteId: e.currentTarget.dataset.id }); }
     // Petición desde archivo en Salesforce (póliza): no se pide fecha, número de endoso ni comentario; cada movimiento
     // lleva la fecha y el endoso que trae el archivo (sin fecha, la de hoy).
     get pideDatosArchivo() { return !(this.interno && this.enPoliza); }
@@ -829,6 +854,11 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.concluyeRegistro = null;
         this.abrirCorreo(primera ? primera.ids : [], false);
     }
+    // Pendientes por lotes de 100: la opción aparece cuando hay más de un lote.
+    get hayMasDeUnLote() { return this.correoPorSolicitud && this.destinatarios.length > LOTE_PENDIENTES; }
+    get enviaPorLotes() { return this.hayMasDeUnLote && this.correo.porLotes === true; }
+    get textoPorLotes() { return `Enviar solo a los siguientes ${LOTE_PENDIENTES} (los demás quedan pendientes para el siguiente envío)`; }
+    cambiarPorLotes(e) { this.correo = { ...this.correo, porLotes: e.target.checked }; }
     cambiarIncluirEnviados(e) {
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
         this.incluirEnviados = e.target.checked;
@@ -877,7 +907,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
     }
     async abrirCorreo(ids, reenvio) {
-        this.correo = { ...this.correo, ids, reenvio, enviando: false, avance: '', errores: [], cambiados: {} };
+        // Cada vez que se abre empieza en la automática.
+        this.correo = { ...this.correo, ids, reenvio, plantilla: '', enviando: false, avance: '', errores: [], cambiados: {} };
         this.modal = 'correo';
         try {
             await this.cargarPlantillas();
@@ -886,17 +917,44 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             this.correo = { ...this.correo, errores: [this.textoError(err)] };
         }
     }
-    // Si todos a quienes se envía tienen un cambio, se elige sola la plantilla de cambio. Si estaba elegida y ya no son
-    // cambios, se quita (para no enviarla a un alta o una baja); si no, se deja la que estaba.
-    plantillaPara(ids, actual) {
-        const cambio = this.plantillas.filter((p) => (p.clave || '').startsWith(PREFIJO_PLANTILLA_CAMBIO))
-            .sort((a, b) => b.clave.localeCompare(a.clave, 'es', { numeric: true }))[0];
-        if (!cambio) { return actual; }
-        const elegidos = new Set(ids || []);
-        const lista = this.miembros.filter((m) => elegidos.has(m.id));
-        if (lista.length && lista.every((m) => m.tipoMovimiento === 'Cambio')) { return cambio.value; }
-        return actual === cambio.value ? '' : actual;
+    // Por omisión, la automática (cada uno recibe la de su movimiento); la que se eligió a mano se respeta.
+    plantillaPara(ids, actual) { return actual || PLANTILLA_AUTOMATICA; }
+    get esAutomatica() { return this.correo.plantilla === PLANTILLA_AUTOMATICA; }
+    get opcionesPlantilla() {
+        return [{ value: PLANTILLA_AUTOMATICA, label: 'Automática según el movimiento' }, ...this.plantillas];
     }
+    // Plantilla automática de un tipo de movimiento en el ramo de la póliza (null si no existe).
+    plantillaAutomatica(tipo) {
+        const ramo = ((this.datos && this.datos.ramo) || '').trim();
+        if (!ramo || !PREFIJO_PLANTILLA[tipo]) { return null; }
+        const clave = `${PREFIJO_PLANTILLA[tipo]}_${ramo}`.toLowerCase();
+        const buscar = (c) => this.plantillas.find((p) => (p.clave || '').toLowerCase() === c);
+        // La del cliente (p. ej. Bienvenida_GMM_Foxconn) va antes que la general del ramo.
+        const cliente = ((this.datos && this.datos.clientePlantilla) || '').toLowerCase();
+        return (cliente && buscar(`${clave}_${cliente}`)) || buscar(clave) || null;
+    }
+    // Qué plantilla le toca a cada tipo de movimiento de los destinatarios y quiénes no tienen.
+    get resumenAutomatico() {
+        const grupos = new Map();
+        this.destinatarios.forEach((m) => {
+            const tipo = PREFIJO_PLANTILLA[m.tipoMovimiento] ? m.tipoMovimiento : 'Alta';
+            if (!grupos.has(tipo)) { grupos.set(tipo, []); }
+            grupos.get(tipo).push(m);
+        });
+        const lineas = [];
+        const faltan = [];
+        ['Alta', 'Baja', 'Cambio'].filter((t) => grupos.has(t)).forEach((tipo) => {
+            const lista = grupos.get(tipo);
+            const p = this.plantillaAutomatica(tipo);
+            const n = `${lista.length} ${NOMBRE_TIPO[tipo][lista.length === 1 ? 0 : 1]}`;
+            if (p) { lineas.push({ key: tipo, texto: `${n} → ${p.label}` }); }
+            else { faltan.push(`${n} (no hay plantilla ${PREFIJO_PLANTILLA[tipo]}_${(this.datos && this.datos.ramo) || '<ramo>'}): ${lista.map((m) => m.nombre).join(', ')}`); }
+        });
+        return { lineas, faltan, alguna: lineas.length > 0 };
+    }
+    get lineasAutomatica() { return this.resumenAutomatico.lineas; }
+    get faltanAutomatica() { return this.resumenAutomatico.faltan.map((t, i) => ({ key: String(i), texto: t })); }
+    get hayFaltanAutomatica() { return this.esAutomatica && this.resumenAutomatico.faltan.length > 0; }
     // Bajas: el correo al que se envía se puede cambiar (el de un dependiente es, por omisión, el de su titular).
     get bajasCorreo() {
         const ids = new Set(this.correo.ids);
@@ -934,6 +992,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const d = this.destinatarios;
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
         const deSolicitud = this.concluyeFolio ? ` del movimiento ${this.concluyeFolio.replace(/^SOL-/i, '')}` : elegida ? ` de ${elegida.folio ? 'la solicitud ' + elegida.folio : 'los registros sin solicitud'}` : '';
+        if (this.enviaPorLotes) {
+            return `Se enviará a ${LOTE_PENDIENTES} de ${d.length} asegurados${deSolicitud}; los demás quedan pendientes para el siguiente envío.`;
+        }
         if (d.length === 1) { return `Se enviará a ${d[0].nombre} (${this.correoFinal(d[0])})${deSolicitud}.`; }
         if (this.correoPorSolicitud && this.incluirEnviados) {
             return `Se enviará a ${d.length} asegurados${deSolicitud} con correo, también a quienes ya lo recibieron.`;
@@ -947,41 +1008,99 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     get avisoReenvio() { return this.correo.reenvio ? 'A este asegurado ya se le envió un correo; se enviará de nuevo.' : ''; }
     get hayErroresCorreo() { return this.correo.errores.length > 0; }
     get erroresCorreo() { return this.correo.errores.map((t, i) => ({ key: String(i), texto: t })); }
-    get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || this.correo.enviando || (this.esRenovacionGmm && !this.correo.fechaLimite); }
+    get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || (this.esAutomatica && !this.resumenAutomatico.alguna) || this.correo.enviando || (this.esRenovacionGmm && !this.correo.fechaLimite); }
     get textoBotonCorreo() { return this.correo.enviando ? 'Enviando…' : (this.concluye ? 'Enviar y concluir' : 'Enviar'); }
     async enviarCorreos() {
         const validos = [...this.template.querySelectorAll('.correo-baja')].reduce((ok, c) => c.reportValidity() && ok, true);
         if (!validos) { return; }
         const { plantilla, adjuntar } = this.correo;
         const cambiados = this.correo.cambiados || {};
-        const destinatarios = this.destinatarios;
+        // Por lotes: solo los siguientes 100; los demás siguen pendientes para el siguiente envío.
+        const destinatarios = this.enviaPorLotes ? this.destinatarios.slice(0, LOTE_PENDIENTES) : this.destinatarios;
         const ids = destinatarios.map((m) => m.id);
         // Solo los que se cambiaron: quedan como el correo personal de la baja.
         const correos = {};
         destinatarios.filter((m) => !m.activo && cambiados[m.id] && cambiados[m.id] !== this.correoDe(m)).forEach((m) => { correos[m.id] = cambiados[m.id]; });
         const lote = adjuntar ? LOTE_CORREO_ADJUNTOS : LOTE_CORREO;
+        // Límite diario de correos de Salesforce: cada asegurado cuenta uno más uno por cada copia. Si no alcanza para
+        // todos, se avisa antes de empezar y solo se envía a los que caben (los demás quedan pendientes para otro día).
+        let paraEnviar = ids;
+        if (this.interno) {
+            const copias = (this.correo.copias || '').split(/[,;\s]+/).filter((x) => x.includes('@')).length;
+            const porAsegurado = 1 + copias;
+            let cupo = null;
+            try { cupo = await cupoCorreos(); } catch (e) { cupo = null; }
+            if (cupo !== null && cupo !== undefined && ids.length * porAsegurado > cupo) {
+                const caben = Math.floor(cupo / porAsegurado);
+                if (!caben) {
+                    this.toast('Límite diario de correos', `Salesforce ya no permite enviar más correos hoy (quedan ${cupo}). Intenta mañana.`, 'error');
+                    return;
+                }
+                const ok = await LightningConfirm.open({
+                    label: 'Límite diario de correos', theme: 'warning',
+                    message: `Hoy solo quedan ${cupo} correos en Salesforce y este envío necesita ${ids.length * porAsegurado}`
+                        + (copias ? ` (${ids.length} asegurados con ${copias} copia${copias === 1 ? '' : 's'} cada uno)` : '')
+                        + `. Se enviará a ${caben} de ${ids.length} asegurados; los demás quedan pendientes para enviarlos otro día. ¿Continuar?`
+                });
+                if (!ok) { return; }
+                paraEnviar = ids.slice(0, caben);
+            }
+        }
+        // Envío grande: en segundo plano, por lotes en el servidor.
+        if (this.interno && !this.esRenovacionGmm && !this.concluye && paraEnviar.length > ENVIO_EN_SEGUNDO_PLANO) {
+            this.correo = { ...this.correo, enviando: true, errores: [], avance: 'Iniciando el envío…' };
+            try {
+                const jobId = await enviarCorreoEnSegundoPlano({ policyId: this._recordId, participanteIds: paraEnviar,
+                    plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
+                    correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
+                this.correo = { ...this.correo, enviando: false, avance: '' };
+                this.modal = null;
+                this.seguirEnvio(jobId, paraEnviar.length, ids.length - paraEnviar.length);
+                this.toast('Envío de correos', `Se están enviando ${paraEnviar.length} correos en segundo plano. Puedes seguir trabajando o cerrar la pantalla; `
+                    + 'al terminar quedará el resumen en una tarea de la póliza y te llegará por correo.', 'info');
+            } catch (err) {
+                this.correo = { ...this.correo, enviando: false, avance: '', errores: [this.textoError(err)] };
+            }
+            return;
+        }
         let enviados = 0;
         const errores = [];
         // Movimientos que quedaron Concluidos al enviar (ya no tienen registros abiertos) y el aviso del resumen al cliente.
         const concluidos = [];
         const avisos = [];
         this.correo = { ...this.correo, enviando: true, errores: [] };
-        for (let i = 0; i < ids.length; i += lote) {
-            this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, ids.length)} de ${ids.length}…` };
+        // Un bloque que pasa un límite de Apex (CPU o memoria, sobre todo con adjuntos) se reintenta en dos mitades; si se
+        // acaba el cupo diario de correos o hay otro error, el envío se detiene y los que faltan quedan pendientes.
+        const enviarBloque = async (bloque) => {
             try {
                 const r = this.esRenovacionGmm
-                    ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote),
+                    ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: bloque,
                         fechaLimite: this.correo.fechaLimite, derecho: this.correo.derecho, copias: this.correo.copias })
-                    : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote), plantillaId: plantilla, adjuntarArchivos: adjuntar,
+                    : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: bloque, plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
                         correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
                 enviados += r.enviados || 0;
                 errores.push(...(r.errores || []));
                 concluidos.push(...(r.concluidos || []));
                 if (r.aviso) { avisos.push(r.aviso); }
+                return true;
             } catch (err) {
-                errores.push(this.textoError(err));
-                break;
+                const msg = this.textoError(err);
+                if (bloque.length > 1 && /cpu|time limit|heap/i.test(msg)) {
+                    const mitad = Math.ceil(bloque.length / 2);
+                    return (await enviarBloque(bloque.slice(0, mitad))) && enviarBloque(bloque.slice(mitad));
+                }
+                errores.push(/single_email_limit|email limit/i.test(msg)
+                    ? 'Se alcanzó el límite diario de correos de Salesforce; los que faltan quedan pendientes para mañana.' : msg);
+                return false;
             }
+        };
+        for (let i = 0; i < paraEnviar.length; i += lote) {
+            this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, paraEnviar.length)} de ${paraEnviar.length}…` };
+            // eslint-disable-next-line no-await-in-loop
+            if (!(await enviarBloque(paraEnviar.slice(i, i + lote)))) { break; }
+        }
+        if (paraEnviar.length < ids.length) {
+            errores.push(`${ids.length - paraEnviar.length} asegurados no se enviaron hoy por el límite diario de correos; quedan pendientes.`);
         }
         this.correo = { ...this.correo, enviando: false, avance: '', errores };
         if (enviados) {
@@ -1009,6 +1128,34 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.modal = null;
     }
     textoError(e) { return (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.'; }
+    // Avance de un envío en segundo plano: se revisa cada pocos segundos mientras la pantalla está abierta.
+    seguirEnvio(jobId, total, sinCupo) {
+        this.detenerSeguimiento();
+        this.envioFondo = { texto: `Enviando ${total} correos en segundo plano…` };
+        const revisar = async () => {
+            let e;
+            try { e = await estadoEnvio({ jobId }); } catch (err) { return; }
+            if (!e.terminado) {
+                this.envioFondo = { texto: `Enviando ${total} correos en segundo plano: lote ${e.procesados || 0} de ${e.total || '…'}.` };
+                return;
+            }
+            this.detenerSeguimiento();
+            this.envioFondo = null;
+            await this.cargar();
+            const enviados = this.miembros.filter((m) => m.correoEnviado).length;
+            this.toast('Envío de correos terminado', (e.estado === 'Completed'
+                ? 'Terminó el envío en segundo plano.' : `El envío en segundo plano terminó con estado ${e.estado}${e.detalle ? ': ' + e.detalle : ''}.`)
+                + ' El resumen (enviados y los que no) quedó en una tarea de la póliza y te llegó por correo.'
+                + (sinCupo ? ` ${sinCupo} asegurados quedaron pendientes por el límite diario de correos.` : '')
+                + ` Asegurados con correo enviado en la póliza: ${enviados}.`, e.estado === 'Completed' && !e.errores ? 'success' : 'warning');
+        };
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._seguimiento = setInterval(revisar, REVISAR_ENVIO);
+    }
+    detenerSeguimiento() {
+        if (this._seguimiento) { clearInterval(this._seguimiento); this._seguimiento = null; }
+    }
+    disconnectedCallback() { this.detenerSeguimiento(); }
     fechaHora(v) {
         if (!v) { return ''; }
         const d = new Date(v);
@@ -1214,6 +1361,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     @track varios = { filas: [], cargando: false };
     get enModalArchivosVarios() { return this.modal === 'archivosVarios'; }
     abrirArchivosVarios() {
+        clearTimeout(this._refrescoFilas);
+        this._refrescoFilas = null;
+        this._cambiosFilas = null;
         this.varios = { filas: [], cargando: false };
         this.modal = 'archivosVarios';
     }
@@ -1241,31 +1391,45 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
     async subirVarios(archivos) {
         if (!archivos.length) { return; }
+        // Aviso inmediato: con cientos o miles de archivos, revisar sus nombres tarda.
+        this.varios = { ...this.varios, preparando: `Revisando ${archivos.length.toLocaleString('es-MX')} archivo(s)…` };
+        await respiro();
         // Los File se guardan fuera del estado reactivo.
         const porKey = new Map();
-        const nuevos = archivos.map((f, i) => {
+        const nuevos = [];
+        const sello = Date.now();
+        for (let i = 0; i < archivos.length; i++) {
+            const f = archivos[i];
             const d = this.detectarPersona(f.name);
             const grande = f.size > MAX_ARCHIVO_LOTE;
-            const key = `n${Date.now()}-${i}`;
+            const key = `n${sello}-${i}`;
             porKey.set(key, f);
-            return {
+            nuevos.push({
                 key, documentId: null, nombre: f.name, registroId: d.id, deteccion: d.como,
                 estado: grande ? 'error' : 'pendiente',
                 error: grande ? 'Pesa más de 3 MB: súbelo con «Archivos de más de 3 MB».' : ''
-            };
-        });
-        this.varios = { ...this.varios, filas: [...this.varios.filas, ...nuevos] };
+            });
+            if ((i + 1) % 100 === 0) {
+                this.varios = { ...this.varios, preparando: `Revisando nombres: ${(i + 1).toLocaleString('es-MX')} de ${archivos.length.toLocaleString('es-MX')}…` };
+                // eslint-disable-next-line no-await-in-loop
+                await respiro();
+            }
+        }
+        this.varios = { ...this.varios, preparando: '', filas: [...this.varios.filas, ...nuevos] };
         const cola = nuevos.filter((n) => n.estado === 'pendiente');
-        // Hasta 3 archivos subiendo a la vez.
+        // Hasta 6 archivos subiendo a la vez.
         const trabajador = async () => {
             while (cola.length) {
                 const n = cola.shift();
                 this.actualizarFila(n.key, { estado: 'subiendo' });
                 try {
-                    // Se valida también por lo que dice el PDF (su nombre puede no tener nada que ver).
-                    this.ponerContenido(n.key, await this.contenidoDe(porKey.get(n.key)));
-                    const base64 = await this.leerBase64(porKey.get(n.key));
-                    const documentId = await subirArchivo({ recordId: this._recordId, nombre: n.nombre, base64 });
+                    // Se valida también por lo que dice el PDF (su nombre puede no tener nada que ver); se lee mientras sube.
+                    const archivo = porKey.get(n.key);
+                    const [contenido, documentId] = await Promise.all([
+                        this.contenidoDe(archivo),
+                        this.leerBase64(archivo).then((base64) => subirArchivo({ recordId: this._recordId, nombre: n.nombre, base64 }))
+                    ]);
+                    this.ponerContenido(n.key, contenido);
                     this.actualizarFila(n.key, { estado: 'listo', documentId });
                 } catch (err) {
                     this.actualizarFila(n.key, { estado: 'error',
@@ -1273,7 +1437,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 }
             }
         };
-        await Promise.all([trabajador(), trabajador(), trabajador()]);
+        await Promise.all(Array.from({ length: 6 }, () => trabajador()));
+        this.aplicarCambiosFilas();
     }
     // ===== Contenido del PDF: a quién corresponde, su certificado y su póliza, o el listado del movimiento.
     async contenidoDe(archivo) {
@@ -1302,7 +1467,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
     }
     ponerContenido(key, contenido) {
-        const fila = this.varios.filas.find((f) => f.key === key);
+        const fila = this.filaVarios(key);
         if (!fila || !contenido) { return; }
         if (fila.deteccion === 'Asignado a mano' || fila.deteccion === 'Sin asignar') { this.actualizarFila(key, { contenido }); return; }
         const d = this.detectar(fila.nombre, contenido);
@@ -1311,16 +1476,23 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Persona (titular o dependiente) que nombra el documento: por RFC, por su nombre completo en un renglón o por su certificado.
     personaPorContenido(texto) {
         const lineas = this.fold(texto).split('\n').map((l) => l.split(/[^a-z0-9]+/).filter((t) => t).slice(0, 80)).filter((l) => l.length);
-        const pegado = lineas.map((l) => l.join('')).join(' ');
         const { certificado } = datosDocumento(texto);
         const cert = this.fold(certificado);
+        // Con el índice, cada documento se revisa una sola vez (no una vez por cada persona de la póliza).
+        const indice = this.indicePersonas;
+        const rfcs = new Set();
+        const conNombre = new Set();
+        lineas.forEach((l) => {
+            this.trozos(l.join(''), rfcs);
+            this.pegadosEn(l, indice, conNombre);
+        });
         const hallados = [];
-        this.personasArchivo.forEach((m) => {
+        indice.personas.forEach((p) => {
+            const m = p.m;
             let puntos = 0;
-            const rfc = this.fold(m.rfc).replace(/[^a-z0-9]/g, '');
-            if (rfc.length >= 10 && pegado.includes(rfc.substring(0, 10))) { puntos = 100; }
-            else if (lineas.some((l) => this.nombrePegado(m.nombre, l))) { puntos = 90; }
-            if (cert && cert === this.fold(m.certificado).replace(/[^a-z0-9]/g, '')) { puntos += puntos ? 5 : 70; }
+            if (p.rfc && rfcs.has(p.rfc)) { puntos = 100; }
+            else if (conNombre.has(p)) { puntos = 90; }
+            if (cert && cert === p.cert) { puntos += puntos ? 5 : 70; }
             if (puntos && m.activo) { puntos += 0.5; }
             if (puntos) { hallados.push({ m, puntos }); }
         });
@@ -1404,8 +1576,29 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             this.mostrarError(err);
         }
     }
+    // Los cambios de cada archivo se juntan y la tabla se refresca cada REFRESCO_VARIOS ms: con miles de archivos,
+    // redibujar todo con cada uno traba la pantalla.
     actualizarFila(key, cambios) {
-        this.varios = { ...this.varios, filas: this.varios.filas.map((f) => (f.key === key ? { ...f, ...cambios } : f)) };
+        if (!this._cambiosFilas) { this._cambiosFilas = new Map(); }
+        this._cambiosFilas.set(key, { ...(this._cambiosFilas.get(key) || {}), ...cambios });
+        if (!this._refrescoFilas) {
+            // eslint-disable-next-line @lwc/lwc/no-async-operation
+            this._refrescoFilas = setTimeout(() => this.aplicarCambiosFilas(), REFRESCO_VARIOS);
+        }
+    }
+    aplicarCambiosFilas() {
+        clearTimeout(this._refrescoFilas);
+        this._refrescoFilas = null;
+        const cambios = this._cambiosFilas;
+        this._cambiosFilas = null;
+        if (!cambios || !cambios.size) { return; }
+        this.varios = { ...this.varios, filas: this.varios.filas.map((f) => (cambios.has(f.key) ? { ...f, ...cambios.get(f.key) } : f)) };
+    }
+    // Fila con sus cambios aún sin refrescar en la tabla.
+    filaVarios(key) {
+        const f = this.varios.filas.find((x) => x.key === key);
+        const c = this._cambiosFilas && this._cambiosFilas.get(key);
+        return f && c ? { ...f, ...c } : f;
     }
     leerBase64(archivo) {
         return new Promise((resolve, reject) => {
@@ -1415,11 +1608,29 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             r.readAsDataURL(archivo);
         });
     }
-    get subiendoVarios() { return this.varios.filas.some((f) => f.estado === 'pendiente' || f.estado === 'subiendo'); }
+    get avanceVisibleVarios() { return this.subiendoVarios || !!this.varios.adjuntando; }
+    get subiendoVarios() { return !!this.varios.preparando || this.varios.filas.some((f) => f.estado === 'pendiente' || f.estado === 'subiendo'); }
+    get conteoVarios() {
+        const n = { total: this.varios.filas.length, listos: 0, errores: 0 };
+        this.varios.filas.forEach((f) => {
+            if (f.estado === 'listo') { n.listos++; } else if (f.estado === 'error') { n.errores++; }
+        });
+        return n;
+    }
     get textoSubiendo() {
-        const total = this.varios.filas.filter((f) => f.estado !== 'error').length;
-        const listos = this.varios.filas.filter((f) => f.estado === 'listo').length;
-        return `Subiendo archivos: ${listos} de ${total}…`;
+        if (this.varios.preparando) { return this.varios.preparando; }
+        const fmt = (x) => x.toLocaleString('es-MX');
+        const a = this.varios.adjuntando;
+        if (a) { return `Adjuntando a cada asegurado: ${fmt(a.hechos)} de ${fmt(a.total)}. No cierres esta ventana.`; }
+        const n = this.conteoVarios;
+        return `Leyendo y subiendo archivos: ${fmt(n.listos + n.errores)} de ${fmt(n.total)}`
+            + (n.errores ? ` · ${fmt(n.errores)} con error` : '') + '. No cierres esta ventana.';
+    }
+    get avanceVarios() {
+        const a = this.varios.adjuntando;
+        if (a) { return a.total ? Math.round((a.hechos / a.total) * 100) : 0; }
+        const n = this.conteoVarios;
+        return n.total ? Math.round(((n.listos + n.errores) / n.total) * 100) : 0;
     }
     // Certificado que trae el nombre del archivo («0000092423_CERT_ALBERTOGOMEZRODRIGUEZ_GMG-24857_V1.pdf»): el número con
     // el que empieza o, si no, el único con el largo de los certificados de la póliza. Nunca el número de póliza ni una fecha.
@@ -1445,41 +1656,88 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     async guardarCertificados(lista) {
         if (!lista.length || this.portal) { return; }
         try {
-            const r = await completarCertificados({ recordId: this._recordId, certificadosJson: JSON.stringify(lista) });
-            if (r.actualizados.length) { this.toast('Certificado actualizado', r.actualizados.join(' · '), 'success'); }
-            if (r.avisos.length) { this.toast('Certificado', r.avisos.join(' '), 'warning'); }
+            // Por lotes, como los archivos: con miles de registros una sola llamada pasaría el límite de CPU de Apex.
+            const actualizados = [];
+            const avisos = [];
+            for (let i = 0; i < lista.length; i += LOTE_ADJUNTAR) {
+                // eslint-disable-next-line no-await-in-loop
+                const r = await completarCertificados({ recordId: this._recordId, certificadosJson: JSON.stringify(lista.slice(i, i + LOTE_ADJUNTAR)) });
+                actualizados.push(...r.actualizados);
+                avisos.push(...r.avisos);
+            }
+            if (actualizados.length) { this.toast('Certificado actualizado', actualizados.join(' · '), 'success'); }
+            if (avisos.length) { this.toast('Certificado', avisos.join(' '), 'warning'); }
         } catch (err) {
             this.mostrarError(err);
         }
     }
-    // El nombre completo pegado, como lo mandan algunas aseguradoras (ALBERTOGOMEZRODRIGUEZ, o con los apellidos primero):
-    // el nombre sin espacios es una o varias palabras seguidas del archivo.
-    nombrePegado(nombre, tokens) {
-        const partes = this.fold(nombre).split(/[^a-z0-9]+/).filter((t) => t);
-        if (partes.length < 2) { return false; }
-        const buscados = new Set(partes.map((x, i) => [...partes.slice(i), ...partes.slice(0, i)].join('')));
-        return tokens.some((x, i) => tokens.slice(i).some((y, j) => buscados.has(tokens.slice(i, i + j + 1).join(''))));
-    }
     // Busca en el nombre del archivo el RFC, el nombre completo o el certificado de un asegurado.
+    // Datos de cada persona ya normalizados, y sus nombres pegados (en todas sus rotaciones) para buscarlos de un golpe.
+    get indicePersonas() {
+        return this.memo('indicePersonas', [this.datos], () => {
+            const ignorar = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+            const pegados = new Map();
+            let largo = 0;
+            const personas = this.personasArchivo.map((m) => {
+                const rfc = this.fold(m.rfc).replace(/[^a-z0-9]/g, '');
+                const todas = this.fold(m.nombre).split(/[^a-z0-9]+/).filter((t) => t);
+                const p = {
+                    m,
+                    rfc: rfc.length >= 10 ? rfc.substring(0, 10) : '',
+                    partes: todas.filter((t) => t.length >= 3 && !ignorar.has(t)),
+                    cert: this.fold(m.certificado).replace(/[^a-z0-9]/g, '')
+                };
+                if (todas.length >= 2) {
+                    todas.forEach((x, i) => {
+                        const k = [...todas.slice(i), ...todas.slice(0, i)].join('');
+                        if (!pegados.has(k)) { pegados.set(k, []); }
+                        pegados.get(k).push(p);
+                        largo = Math.max(largo, k.length);
+                    });
+                }
+                return p;
+            });
+            return { personas, pegados, largo };
+        });
+    }
+    // Todos los pedazos de 10 caracteres (el largo con que se compara el RFC).
+    trozos(texto, destino) {
+        for (let i = 0; i + 10 <= texto.length; i++) { destino.add(texto.substring(i, i + 10)); }
+        return destino;
+    }
+    // El nombre completo pegado, como lo mandan algunas aseguradoras (ALBERTOGOMEZRODRIGUEZ, o con los apellidos primero):
+    // personas cuyo nombre sin espacios es una o varias palabras seguidas de tokens.
+    pegadosEn(tokens, indice, destino) {
+        for (let i = 0; i < tokens.length; i++) {
+            let acc = '';
+            for (let j = i; j < tokens.length; j++) {
+                acc += tokens[j];
+                if (acc.length > indice.largo) { break; }
+                const ps = indice.pegados.get(acc);
+                if (ps) { ps.forEach((p) => destino.add(p)); }
+            }
+        }
+        return destino;
+    }
     detectarPersona(nombreArchivo) {
         const base = this.fold(String(nombreArchivo || '').replace(/\.[^.]+$/, ''));
         const tokens = base.split(/[^a-z0-9]+/).filter((t) => t);
-        const pegado = tokens.join('');
         const set = new Set(tokens);
-        const ignorar = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+        const indice = this.indicePersonas;
+        const rfcs = this.trozos(tokens.join(''), new Set());
+        const conNombre = this.pegadosEn(tokens, indice, new Set());
         const hallados = [];
-        this.personasArchivo.forEach((m) => {
+        indice.personas.forEach((p) => {
+            const m = p.m;
             let puntos = 0;
             let como = '';
-            const rfc = this.fold(m.rfc).replace(/[^a-z0-9]/g, '');
-            if (rfc.length >= 10 && pegado.includes(rfc.substring(0, 10))) {
+            if (p.rfc && rfcs.has(p.rfc)) {
                 puntos = 100; como = 'Por RFC';
             } else {
-                const partes = this.fold(m.nombre).split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !ignorar.has(t));
-                const iguales = partes.filter((t) => set.has(t)).length;
-                if ((partes.length >= 2 && iguales === partes.length) || this.nombrePegado(m.nombre, tokens)) { puntos = 90; como = 'Por nombre'; }
+                const iguales = p.partes.filter((t) => set.has(t)).length;
+                if ((p.partes.length >= 2 && iguales === p.partes.length) || conNombre.has(p)) { puntos = 90; como = 'Por nombre'; }
                 else if (iguales >= 2) { puntos = 60 + iguales; como = 'Por nombre (parcial)'; }
-                const c = this.fold(m.certificado).replace(/[^a-z0-9]/g, '');
+                const c = p.cert;
                 if (c.length >= 3 && set.has(c)) {
                     if (puntos) { puntos += 5; } else { puntos = 70; como = 'Por certificado'; }
                 }
@@ -1505,14 +1763,25 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     asignarPersona(e) {
         const doc = e.target.dataset.id;
         const valor = e.detail.value || null;
+        this.aplicarCambiosFilas();
         this.varios = {
             ...this.varios,
             filas: this.varios.filas.map((f) => (f.key === doc
                 ? { ...f, registroId: valor, deteccion: valor ? 'Asignado a mano' : 'Sin asignar' } : f))
         };
     }
+    // Tabla por páginas: miles de renglones con su lista de personas traban la pantalla.
+    get paginasVarios() { return Math.max(1, Math.ceil(this.varios.filas.length / FILAS_PAGINA_VARIOS)); }
+    get paginaVarios() { return Math.min(this.varios.pagina || 0, this.paginasVarios - 1); }
+    get hayPaginasVarios() { return this.paginasVarios > 1; }
+    get textoPaginaVarios() { return `Página ${this.paginaVarios + 1} de ${this.paginasVarios}`; }
+    get sinAnteriorVarios() { return this.paginaVarios === 0; }
+    get sinSiguienteVarios() { return this.paginaVarios >= this.paginasVarios - 1; }
+    paginaAnteriorVarios() { this.varios = { ...this.varios, pagina: Math.max(0, this.paginaVarios - 1) }; }
+    paginaSiguienteVarios() { this.varios = { ...this.varios, pagina: Math.min(this.paginasVarios - 1, this.paginaVarios + 1) }; }
     get variosFilas() {
-        return this.varios.filas.map((f) => ({
+        const desde = this.paginaVarios * FILAS_PAGINA_VARIOS;
+        return this.varios.filas.slice(desde, desde + FILAS_PAGINA_VARIOS).map((f) => ({
             ...f,
             registroId: f.registroId || '',
             certificadoTxt: this.certificadoNuevo(f.registroId, f.nombre, f.contenido) ? `Certificado nuevo: ${this.certificadoNuevo(f.registroId, f.nombre, f.contenido)}` : '',
@@ -1541,22 +1810,50 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         if (!asignaciones.length && !listados.length) { return; }
         this.varios = { ...this.varios, cargando: true };
         try {
-            const n = !asignaciones.length ? 0 : await asignarArchivos({ recordId: this._recordId, asignacionesJson: JSON.stringify(asignaciones) });
             // Registros sin certificado («ASIGNAR»): toman el que trae su documento (contenido o nombre).
             await this.guardarCertificados(this.varios.filas.filter((f) => f.registroId && f.documentId)
                 .map((f) => ({ registroId: f.registroId, certificado: this.certificadoNuevo(f.registroId, f.nombre, f.contenido) })).filter((x) => x.certificado));
+            // Por lotes: con miles de archivos una sola llamada pasa el límite de CPU de Apex. Si un lote falla, los ya
+            // adjuntados salen de la lista y al volver a «Adjuntar» solo se mandan los que faltan.
+            let n = 0;
+            let hechosTotal = 0;
+            // Un lote que pasa el límite de CPU de Apex (la carga del servidor varía) se reintenta en dos mitades, hasta
+            // llegar a un archivo; cualquier otro error detiene el envío.
+            const enviarLote = async (lote) => {
+                try {
+                    n += await asignarArchivos({ recordId: this._recordId, asignacionesJson: JSON.stringify(lote) });
+                } catch (e) {
+                    if (lote.length > 1 && /cpu|time limit/i.test(this.textoError(e))) {
+                        const mitad = Math.ceil(lote.length / 2);
+                        await enviarLote(lote.slice(0, mitad));
+                        await enviarLote(lote.slice(mitad));
+                        return;
+                    }
+                    throw e;
+                }
+                const hechos = new Set(lote.map((a) => a.documentId));
+                hechosTotal += lote.length;
+                this.varios = { ...this.varios, filas: this.varios.filas.filter((f) => !hechos.has(f.documentId)),
+                    adjuntando: { hechos: hechosTotal, total: asignaciones.length } };
+            };
+            this.varios = { ...this.varios, adjuntando: { hechos: 0, total: asignaciones.length } };
+            for (let i = 0; i < asignaciones.length; i += LOTE_ADJUNTAR) {
+                // eslint-disable-next-line no-await-in-loop
+                await enviarLote(asignaciones.slice(i, i + LOTE_ADJUNTAR));
+            }
+            this.varios = { ...this.varios, adjuntando: null };
             for (const l of listados) {
                 // eslint-disable-next-line no-await-in-loop
                 await this.aplicarListado(l);
             }
-            const pendientes = this.totalSubidos - asignaciones.length;
+            const pendientes = this.totalSubidos;
             this.toast('Archivos', (n ? `${n} archivo(s) adjuntado(s) a cada asegurado.` : '')
                 + (pendientes ? ` ${pendientes} sin asignar se quedaron en la póliza.` : ''), 'success');
             this.modal = null;
             this.varios = { filas: [], cargando: false };
             await this.cargar();
         } catch (err) {
-            this.varios = { ...this.varios, cargando: false };
+            this.varios = { ...this.varios, cargando: false, adjuntando: null };
             this.mostrarError(err);
         }
     }
@@ -1764,12 +2061,17 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const prima = endoso ? endoso.prima : null;
         this.cargando = true;
         try {
-            const r = await aplicarSitio({
+            // Muchos movimientos (p. ej. un archivo con miles de altas) van en varias llamadas: una sola rebasaría los
+            // límites de Apex. Con pocos es una sola llamada, como siempre.
+            const r = await aplicarEnLotes(movs, (lote, o) => aplicarSitio({
                 recordId: this._recordId,
                 movimientosJson: this.enPoliza
-                    ? JSON.stringify({ movimientos: movs, endoso: prima, endosos: primasEndosos || null,
-                        solicitud: (this.vista === 'revision' ? this.comun.solicitud : this.form.solicitud) || 'nueva' })
-                    : JSON.stringify(movs)
+                    ? JSON.stringify({ movimientos: lote, endoso: o.primaEndoso ? prima : null, endosos: primasEndosos || null,
+                        solicitud: o.solicitud, solicitudNueva: o.solicitudNueva })
+                    : JSON.stringify(lote)
+            }), {
+                solicitud: (this.vista === 'revision' ? this.comun.solicitud : this.form.solicitud) || 'nueva',
+                alAvanzar: (n, total) => { this.avance = total > 1 ? `Aplicando lote ${n} de ${total}…` : ''; }
             });
             if (endoso && endoso.tieneArchivo && r.transaccionId) {
                 try {
@@ -1783,9 +2085,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             if (r.altas) { partes.push(`${r.altas} altas`); }
             if (r.bajas) { partes.push(`${r.bajas} bajas`); }
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
-            this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
+            this.toast('Movimientos', movs.every((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.endosos > 1 ? ` Quedaron en ${r.endosos} endosos de la póliza.` : (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : ''))
-                + (r.solicitud ? ` Solicitud ${r.solicitud}.` : ''), 'success');
+                + (r.solicitud ? ` Solicitud ${r.solicitud}.` : '')
+                + (r.correosOmitidos ? ` ${r.correosOmitidos} correos no se guardaron porque esos asegurados (dependientes) no tienen contacto.` : ''), 'success');
             this.cerrarModal();
             this.vista = 'lista';
             this.revision = null;
@@ -1799,9 +2102,18 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             return true;
         } catch (e) {
             this.mostrarError(e);
+            // Parte de los lotes ya quedó aplicada: se muestra la lista con lo que sí se registró.
+            if (e && e.aplicados) {
+                this.cerrarModal();
+                this.vista = 'lista';
+                this.revision = null;
+                await this.cargar();
+                this.avisarCambio();
+            }
             return false;
         } finally {
             this.cargando = false;
+            this.avance = '';
         }
     }
 
@@ -1845,6 +2157,18 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             };
             this.comun = { fecha: this.fechaDefault, endoso: '', motivo: '', comentario: '', solicitud: 'nueva' };
             this.vista = 'revision';
+            // Personas que no están en la póliza y vienen sin certificado ni fecha de nacimiento: no se dan de alta.
+            const sinId = r.sinIdentificar || [];
+            if (sinId.length) {
+                const nombres = sinId.slice(0, 5).map((x) => x.nombre).join(', ') + (sinId.length > 5 ? ` y ${sinId.length - 5} más` : '');
+                this.dispatchEvent(new ShowToastEvent({ title: 'No encontrados en la póliza', variant: 'warning', mode: 'sticky',
+                    message: `${sinId.length} personas del archivo no están en la póliza y no traen certificado ni fecha de nacimiento, por lo que no se darán de alta: ${nombres}.` }));
+            }
+            // Correos de dependientes sin contacto: no hay dónde guardarlos y se omiten.
+            if (r.correosOmitidos) {
+                this.dispatchEvent(new ShowToastEvent({ title: 'Correos omitidos', variant: 'warning', mode: 'sticky',
+                    message: `${r.correosOmitidos} correos del archivo no se actualizarán: son de asegurados sin contacto (dependientes).` }));
+            }
             // Bajas del archivo de personas que no son asegurados: no se puede hacer nada con ellas, solo se avisa.
             const faltan = r.noEncontrados || [];
             if (faltan.length) {
@@ -2018,7 +2342,12 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 endoso: b.numeroEndoso || c.endoso, comentario: c.comentario, prima: b.primaMovimiento ?? null });
         });
         this.revision.cambios.filter((x) => x.sel).forEach((x) => {
-            movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, fecha: x.fechaMovimiento || c.fecha, endoso: x.numeroEndoso || c.endoso, comentario: c.comentario });
+            // Archivo de datos (correos, antigüedad, RFC...): en Salesforce solo se actualizan los datos, sin registrar un
+            // movimiento. El renglón con número de endoso de la aseguradora sí es un movimiento (va a su endoso). En el
+            // sitio sí queda la solicitud del cliente.
+            const soloDatos = this.enPoliza && this.interno && !(x.numeroEndoso || c.endoso);
+            movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, fecha: x.fechaMovimiento || c.fecha, endoso: x.numeroEndoso || c.endoso, comentario: c.comentario,
+                sinMovimiento: soloDatos, movimientoId: null });
         });
         // Altas: titulares primero; el dependiente apunta a la posición del alta de su titular.
         const altas = this.revision.altas.filter((a) => a.sel);
@@ -2222,7 +2551,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     }
     mostrarError(e) {
-        const msg = (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.';
+        const msg = avisoParcial(e, (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.');
         this.errorMensaje = msg;
         this.dispatchEvent(new ShowToastEvent({ title: 'Asegurados', message: msg, variant: 'error' }));
     }
