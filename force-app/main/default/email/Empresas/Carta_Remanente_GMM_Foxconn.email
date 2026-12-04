@@ -1,0 +1,135 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NOMBRE}}, firma tu carta remanente para dar seguimiento a tu pago complementario</title>
+<style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:'Gilroy', Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Descarga, <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irma y envíanos tu carta para que tu pago complementario continúe con tu nueva póliza.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+
+<tr><td bgcolor="#0A6F86" style="background:#0A6F86;padding:0;font-size:0;line-height:0;"><img src="{{IMG_HERO_CARTA_REMANENTE}}" width="600" alt="Carta remanente de tu Seguro de Gastos Médicos Mayores. Que nada te detenga" style="display:block;border:0;width:100%;max-width:600px;height:auto;"></td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE_ASEGURADO}}:</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td valign="bottom" style="padding-right:12px;">
+      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Si con tu aseguradora anterior, <strong style='color:#6C6C6B;'>GNP Seguros</strong>, tienes un siniestro en curso con <strong style='color:#6C6C6B;'>pagos complementarios</strong>, queremos que su seguimiento continúe sin interrupciones con tu nueva póliza.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+        <td align="center" style="background:#EEEEEE;border-radius:14px;padding:14px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;text-align:center;" bgcolor="#EEEEEE">¡Hola! Soy la <strong style="color:#005AB4;">Doctora Dalia</strong> y te explico<br>cómo completar tu carta <span style='white-space:nowrap;'>paso a paso.</span></td>
+      </tr></table>
+    </td>
+    <td valign="bottom" width="114" align="right"><img src="{{IMG_DRA_SALUDANDO}}" width="114" alt="Doctora Dalia" style="display:block;border:0;width:114px;height:auto;"></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#022843;border-radius:18px;" bgcolor="#022843"><tr><td style="padding:28px 28px 30px 28px;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+      <td valign="middle"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Tu documento</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:24px;line-height:1.25;font-weight:800;color:#FFFFFF;text-align:left;">TU CARTA REMANENTE</div>
+        <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.55;color:#DCE8F3;padding-top:10px;">Con ella solicitamos a <strong style="color:#FFFFFF;">GNP Seguros</strong> la carta de siniestralidad de tu padecimiento, donde se indica:</div></td>
+    </tr></table>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:10px;">
+      <tr><td width="22" valign="top" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;color:#21CCFF;font-weight:800;padding-top:5px;">•</td><td style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#DCE8F3;padding-top:5px;">Los diagnósticos registrados y amparados en tu siniestro.</td></tr>
+      <tr><td width="22" valign="top" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;color:#21CCFF;font-weight:800;padding-top:5px;">•</td><td style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#DCE8F3;padding-top:5px;">La suma asegurada al abrir el siniestro y lo que ya se pagó.</td></tr>
+      <tr><td width="22" valign="top" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;color:#21CCFF;font-weight:800;padding-top:5px;">•</td><td style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#DCE8F3;padding-top:5px;">El deducible y coaseguro contratados y los que ya cubriste.</td></tr>
+      <tr><td width="22" valign="top" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;color:#21CCFF;font-weight:800;padding-top:5px;">•</td><td style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#DCE8F3;padding-top:5px;">La <strong style='color:#EFBF43;'>suma asegurada remanente</strong>, es decir, lo que aún <span style='white-space:nowrap;'>tienes disponible.</span></td></tr>
+    </table>
+    <div style="padding-top:24px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_CARTA_REMANENTE}}" style="display:inline-block;padding:15px 40px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#022843;text-decoration:none;border-radius:40px;">Descargar carta remanente</a></td></tr></table></div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:32px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
+    <td valign="middle" style="padding-left:18px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:24px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;"><span style='white-space:nowrap;'>¿Por qué es importante <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmarla?</span></div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ESCUDO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Continuidad de tu tratamiento</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Permite que tu nueva aseguradora conozca el historial de tu padecimiento para dar <span style='white-space:nowrap;'>seguimiento a tu cobertura.</span></div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_BILLETE}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Tus pagos complementarios</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Con esta información podemos gestionar los reembolsos y programaciones que aún tengas <span style='white-space:nowrap;'>pendientes.</span></div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_RELOJ}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Evita retrasos</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Mientras antes la recibamos, antes podemos presentarla y darle <span style='white-space:nowrap;'>seguimiento por ti.</span></div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Pasos a seguir</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Cómo completar tu carta?</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;">
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">1</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Descárgala</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Da clic en el botón <strong style='color:#6C6C6B;'>Descargar carta remanente</strong>.</div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">2</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Completa los datos</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Completa la carta con los datos solicitados. Si no cuentas con tu número de siniestro / reclamación, puedes encontrarlo aquí:<img src="{{IMG_EJEMPLO_FINIQUITO_GNP}}" width="418" alt="Ejemplo: número de reclamación en el finiquito" style="display:block;border:1px solid #6C6C6B;border-radius:12px;width:418px;max-width:100%;height:auto;margin-top:10px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;line-height:1.4;color:#6C6C6B;padding-top:6px;">*Esta es una imagen de ejemplo de un <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iniquito de GNP.</div></div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">3</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Fírmala</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Debe <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmar el <strong style='color:#6C6C6B;'>titular</strong> y también el <strong style='color:#6C6C6B;'>afectado</strong>, siempre que sea <span style='white-space:nowrap;'>mayor de edad.</span></div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">4</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Adjunta identi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icación</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Incluye una identi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icación o<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icial vigente de cada <span style='white-space:nowrap;'>persona que <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irma.</span></div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 0 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">5</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 0 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Envíanosla</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Mándala a <a href='mailto:gmmfii@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>gmm<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ii@avanzaseguro.com</a>. Nosotros la presentamos ante GNP Seguros y te mantenemos <span style='white-space:nowrap;'>al tanto.</span></div></td>
+    </tr>
+  </table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#005AB4;border-radius:18px;" bgcolor="#005AB4"><tr><td style="padding:26px 28px 28px 28px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+    <div style="font-size:20px;font-weight:800;color:#FFFFFF;">Envíanos tu carta <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmada <span style="color:#EFBF43;">a la brevedad</span></div>
+    <div style="font-size:15px;line-height:1.55;color:#E3EEFA;padding-top:8px;">Así evitamos que tu seguimiento se detenga.</div>
+    <div style="padding-top:20px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#FFFFFF;border-radius:40px;" bgcolor="#FFFFFF"><a href="mailto:gmmfii@avanzaseguro.com?subject=Carta%20remanente%20firmada%20-%20{{NOMBRE_ASEGURADO_URL}}&body=Hola%2C%20equipo%20Avanza%20Seguro%3A%0A%0ALes%20env%C3%ADo%20mi%20carta%20remanente%20firmada%20para%20dar%20seguimiento%20a%20mi%20pago%20complementario%20con%20GNP Seguros.%0A%0AAdjunto%3A%0A-%20Carta%20remanente%20firmada%20por%20el%20titular%0A-%20Firma%20del%20afectado%20%28si%20es%20mayor%20de%20edad%29%0A-%20Identificaci%C3%B3n%20oficial%20vigente%20de%20quien%20firma%0A%0A%28Borra%20lo%20que%20no%20aplique%20y%20adjunta%20tus%20archivos%20antes%20de%20enviar%29%0A%0AQuedo%20pendiente%20de%20su%20confirmaci%C3%B3n.%0A%0AGracias%2C%0A{{NOMBRE_ASEGURADO_URL}}" style="display:inline-block;padding:13px 34px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#005AB4;text-decoration:none;border-radius:40px;">Enviar mi carta <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmada</a></td></tr></table></div>
+  </td></tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ALERTA}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">¿No tienes ningún siniestro en curso?</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Si no tienes pagos complementarios pendientes con GNP Seguros, no es necesario realizar este trámite; puedes omitir <span style='white-space:nowrap;'>este correo.</span></div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PORTAPAPELES}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iar en nosotros!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Es un gusto acompañarte a ti y a tu familia. Cuando pase algo, <span style="white-space:nowrap;">aquí estaremos.</span></div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>idencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style="white-space:nowrap;">y elimínalo.</span></div>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

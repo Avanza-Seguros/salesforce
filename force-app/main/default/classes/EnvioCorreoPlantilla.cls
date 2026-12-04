@@ -135,6 +135,7 @@ public with sharing class EnvioCorreoPlantilla {
 		}
 		if (m == null) {
 			m = renderizar(tpls[0].Id, s.destinatarioId, s.registroId);
+			conMarcadores(m, s.destinatarioId, s.registroId);
 		}
 		if (deAuto == null && m.getHtmlBody() != null) { m.setHtmlBody(conRamo(m.getHtmlBody(), ramoDe(s.registroId))); }
 		// Solo a la dirección: sin setTargetObjectId, que lo mandaría otra vez al contacto/usuario.
@@ -240,6 +241,53 @@ public with sharing class EnvioCorreoPlantilla {
 		if (r.getHtmlBody() != null) { m.setHtmlBody(r.getHtmlBody()); }
 		if (r.getPlainTextBody() != null) { m.setPlainTextBody(r.getPlainTextBody()); }
 		return m;
+	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Las plantillas de Empresas no llevan datos escritos: usan marcadores {{...}} (ver PlantillaCorreo).
+	 *   Se llenan con el destinatario (NOMBRE = nombre de pila, NOMBRE_ASEGURADO = nombre completo) y, si el registro es
+	 *   una póliza, con POLIZA, CONTRATANTE y ASEGURADORA; las imágenes {{IMG_...}}, ligas y fuentes salen de la carpeta
+	 *   Correos Avanza. Una plantilla sin marcadores no cambia.
+	 * @param m: correo armado con la plantilla.
+	 * @param destinatarioId: contacto o usuario.
+	 * @param registroId: registro relacionado (puede ser null).
+	 * @return void
+	 */
+	@TestVisible
+	private static void conMarcadores(Messaging.SingleEmailMessage m, Id destinatarioId, Id registroId) {
+		Boolean hay = (m.getSubject() != null && m.getSubject().contains('{{')) || (m.getHtmlBody() != null && m.getHtmlBody().contains('{{'))
+			|| (m.getPlainTextBody() != null && m.getPlainTextBody().contains('{{'));
+		if (!hay) { return; }
+		Map<String, String> v = marcadores(destinatarioId, registroId);
+		m.setSubject(PlantillaCorreo.llenar(m.getSubject(), v, null, false));
+		if (m.getHtmlBody() != null) { m.setHtmlBody(PlantillaCorreo.llenar(m.getHtmlBody(), v, null, true)); }
+		if (m.getPlainTextBody() != null) { m.setPlainTextBody(PlantillaCorreo.llenar(m.getPlainTextBody(), v, null, false)); }
+	}
+
+	// Valores de los marcadores: el nombre del destinatario y los datos de la póliza.
+	private static Map<String, String> marcadores(Id destinatarioId, Id registroId) {
+		Map<String, String> v = new Map<String, String>();
+		String nombre;
+		String pila;
+		if (destinatarioId != null && destinatarioId.getSObjectType() == Contact.SObjectType) {
+			for (Contact c : [SELECT FirstName, Name FROM Contact WHERE Id = :destinatarioId LIMIT 1]) { nombre = c.Name; pila = c.FirstName; }
+		} else if (destinatarioId != null && destinatarioId.getSObjectType() == User.SObjectType) {
+			for (User u : [SELECT FirstName, Name FROM User WHERE Id = :destinatarioId LIMIT 1]) { nombre = u.Name; pila = u.FirstName; }
+		}
+		if (String.isNotBlank(nombre)) {
+			v.put('NOMBRE_ASEGURADO', RenovacionGmmContributoria.nombreVisible(nombre));
+			v.put('NOMBRE', RenovacionGmmContributoria.nombreVisible(String.isNotBlank(pila) ? pila : RenovacionGmmContributoria.primerNombre(nombre)));
+		}
+		if (registroId != null && registroId.getSObjectType() == InsurancePolicy.SObjectType) {
+			for (InsurancePolicy p : [SELECT Name, NameInsured.Name FROM InsurancePolicy WHERE Id = :registroId LIMIT 1]) {
+				v.put('POLIZA', p.Name);
+				v.put('CONTRATANTE', p.NameInsured == null ? '' : p.NameInsured.Name);
+			}
+			v.put('ASEGURADORA', ParticipantesPolizaController.aseguradoraDe(registroId));
+		}
+		return v;
 	}
 
 	// Contenido de cada PDF como adjunto del correo (se manda el archivo, no una referencia).

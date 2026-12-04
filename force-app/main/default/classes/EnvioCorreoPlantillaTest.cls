@@ -51,6 +51,26 @@ private class EnvioCorreoPlantillaTest {
 		}
 	}
 
+	// Plantilla con marcadores {{...}}: se llenan con el contacto; sin marcadores no cambia.
+	@isTest
+	static void llenaLosMarcadores() {
+		Contact c = [SELECT Id FROM Contact LIMIT 1];
+		Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
+		m.setSubject('{{NOMBRE}}, tu carta');
+		m.setHtmlBody('<p>Hola, {{NOMBRE_ASEGURADO}}:</p><a href="mailto:x@y.com?subject={{NOMBRE_ASEGURADO_URL}}">x</a>{{OTRO}}');
+		Test.startTest();
+		EnvioCorreoPlantilla.conMarcadores(m, c.Id, null);
+		Test.stopTest();
+		System.assertEquals('Ana, tu carta', m.getSubject());
+		System.assert(m.getHtmlBody().contains('Hola, Ana López:'), m.getHtmlBody());
+		System.assert(m.getHtmlBody().contains('subject=Ana%20L'), m.getHtmlBody());
+		System.assert(!m.getHtmlBody().contains('{{'), 'Sin marcadores sueltos');
+		Messaging.SingleEmailMessage sin = new Messaging.SingleEmailMessage();
+		sin.setSubject('Sin marcadores');
+		EnvioCorreoPlantilla.conMarcadores(sin, c.Id, null);
+		System.assertEquals('Sin marcadores', sin.getSubject());
+	}
+
 	@isTest
 	static void usaElCorreoDelContactoYAdjuntaArchivos() {
 		Contact c = [SELECT Id FROM Contact LIMIT 1];
