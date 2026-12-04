@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 671, porque ya incluye lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»).
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 675 (`validar-uat.xml`, 669), porque ya incluye lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»).
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -290,6 +290,14 @@ Lo que trajeron:
 - **Desplegado el 04/12/2026** (`0AfUn000001SMZhKAO`, 5 componentes, 35 de 35 pruebas): carga de movimientos con dependientes cuyo titular no viene en el archivo.
   - El dependiente se liga al titular vigente de la póliza con su mismo certificado, aunque traiga sufijo (102614-01). Cambiaron `MovimientosColectivoController`, `clasificadorArchivos` y `censoColectivo`.
   - Si no hay titular con ese certificado o hay más de uno, el dependiente no se propone. Tampoco se propone un titular nuevo con el certificado de uno vigente: no hay dos titulares por certificado. `movimientosColectivo` muestra el motivo.
+- **Desplegado el 04/12/2026** (`0AfUn000001SMmbKAG`, 6 componentes, 6 de 6 pruebas): plantilla «Carta remanente GMM FOXCONN» (`Empresas/Carta_Remanente_GMM_Foxconn`), solo para Foxconn, para enviarla desde un flujo.
+  - **Imágenes nuevas:** `Correo_GMM_Hero_Carta_Remanente`, `Correo_GMM_Icono_Billete` y `Correo_GMM_Ejemplo_Finiquito_Gnp`.
+  - **Envío desde un flujo:** la acción «Enviar correo con plantilla» (`EnvioCorreoPlantilla`) ahora llena los marcadores `{{...}}`: NOMBRE y NOMBRE_ASEGURADO salen del contacto, y POLIZA, CONTRATANTE y ASEGURADORA de la póliza.
+  - **Datos creados a mano en PROD (no son metadatos):**
+    - el archivo «Carta remanente GNP» (`068Un00000iMTYKIA4`), que es el Word de la carta;
+    - su liga pública de descarga;
+    - el documento de tipo liga `Correo_GMM_Liga_Carta_Remanente` (`015Un00000B7zJmIAJ`) en Correos Avanza, que es el `{{LINK_CARTA_REMANENTE}}` del botón «Descargar carta remanente».
+  - **Para cambiar la carta:** se sube una nueva versión del mismo archivo y la liga sigue sirviendo, porque apunta a la última versión.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 

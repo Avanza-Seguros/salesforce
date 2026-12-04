@@ -511,13 +511,16 @@
         <members>Correos_Avanza/Correo_GMM_Dra_Pulgar</members>
         <members>Correos_Avanza/Correo_GMM_Dra_Saludando</members>
         <members>Correos_Avanza/Correo_GMM_Dra_Senalando</members>
+        <members>Correos_Avanza/Correo_GMM_Ejemplo_Finiquito_Gnp</members>
         <members>Correos_Avanza/Correo_GMM_Hero_Bienvenida</members>
+        <members>Correos_Avanza/Correo_GMM_Hero_Carta_Remanente</members>
         <members>Correos_Avanza/Correo_GMM_Hero_Fondo</members>
         <members>Correos_Avanza/Correo_GMM_Hero_Fondo_Baja</members>
         <members>Correos_Avanza/Correo_GMM_Hero_Fondo_Cambio</members>
         <members>Correos_Avanza/Correo_GMM_Hero_Fondo_Mov</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Alerta</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Ambulancia</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Billete</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Celular</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Corazon</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Credencial</members>
@@ -549,6 +552,7 @@
         <members>Empresas/Baja_GMM</members>
         <members>Empresas/Bienvenida_GMM_Foxconn</members>
         <members>Empresas/Cambio_GMM</members>
+        <members>Empresas/Carta_Remanente_GMM_Foxconn</members>
         <members>Empresas/Cotizacion_Auto_Comparativo</members>
         <members>Empresas/Cotizacion_Auto_Una_Opcion</members>
         <members>Empresas/Movimiento_Concluido_Cliente</members>
