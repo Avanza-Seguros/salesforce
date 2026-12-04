@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>Solo para Luxoft: derecho de conversión de GMM. Se envía con la acción «Enviar plantilla a los titulares de un cliente» (EnvioPlantillaCliente). Los botones «Contrata aquí» y «Cancela aquí» son {{LINK_RESPUESTA_CONTRATAR}} y {{LINK_RESPUESTA_CANCELAR}}: cada titular recibe su propia liga y su respuesta queda en Respuestas a correos (Respuesta_Correo__c), por contacto y póliza. Las imágenes {{IMG_X}} son los documentos públicos Correo_GMM_X de la carpeta Correos Avanza. Las ligas llevan &amp;l=en para que la página de respuesta salga en inglés.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>Derecho de conversión LUXOFT (inglés)</name>
+    <style>none</style>
+    <subject>{{NOMBRE}}, learn about your conversion right</subject>
+    <type>custom</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>

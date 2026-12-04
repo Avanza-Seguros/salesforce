@@ -89,6 +89,8 @@
         <members>QuoteCreatorControllerTest</members>
         <members>RenovacionGmmContributoria</members>
         <members>RenovacionGmmContributoriaTest</members>
+        <members>RespuestaCorreoController</members>
+        <members>RespuestaCorreoControllerTest</members>
         <members>TriggerControlTest</members>
         <members>VisualforcePdfRenderer</members>
         <members>VisualforcePdfRendererTest</members>
@@ -98,6 +100,7 @@
         <members>ColectivoComparativoPdf</members>
         <members>FlotillaComparativoPdf</members>
         <members>OpportunityComparisonPdf</members>
+        <members>RespuestaCorreo</members>
         <name>ApexPage</name>
     </types>
     <types>
@@ -490,6 +493,17 @@
         <members>Quote_Coverage__c.Sum_Insured__c</members>
         <members>Quote_Coverage__c.Surcharge__c</members>
         <members>Quote_Coverage__c.Version__c</members>
+        <members>Respuesta_Correo__c.Certificado__c</members>
+        <members>Respuesta_Correo__c.Contacto__c</members>
+        <members>Respuesta_Correo__c.Correo__c</members>
+        <members>Respuesta_Correo__c.Cuenta__c</members>
+        <members>Respuesta_Correo__c.Fecha_Envio__c</members>
+        <members>Respuesta_Correo__c.Fecha_Respuesta__c</members>
+        <members>Respuesta_Correo__c.Historial__c</members>
+        <members>Respuesta_Correo__c.Plantilla__c</members>
+        <members>Respuesta_Correo__c.Poliza__c</members>
+        <members>Respuesta_Correo__c.Respuesta__c</members>
+        <members>Respuesta_Correo__c.Token__c</members>
         <name>CustomField</name>
     </types>
     <types>
@@ -500,6 +514,7 @@
         <members>ProductCoverage</members>
         <members>ProductCoverageAssignment__c</members>
         <members>Quote_Coverage__c</members>
+        <members>Respuesta_Correo__c</members>
         <name>CustomObject</name>
     </types>
     <types>
@@ -509,6 +524,7 @@
     </types>
     <types>
         <members>Carga_Masiva_Polizas</members>
+        <members>Respuesta_Correo__c</members>
         <name>CustomTab</name>
     </types>
     <types>
@@ -563,6 +579,8 @@
         <members>Empresas/Carta_Remanente_GMM_Foxconn</members>
         <members>Empresas/Cotizacion_Auto_Comparativo</members>
         <members>Empresas/Cotizacion_Auto_Una_Opcion</members>
+        <members>Empresas/Derecho_Conversion_Luxoft_EN</members>
+        <members>Empresas/Derecho_Conversion_Luxoft_ES</members>
         <members>Empresas/Movimiento_Concluido_Cliente</members>
         <members>Empresas/Renovacion_GMM_Contributoria</members>
         <name>EmailTemplate</name>
@@ -633,6 +651,7 @@
         <members>Quote-Quote Layout</members>
         <members>QuoteLineItem-Quote Line Item Layout</members>
         <members>Quote_Coverage__c-Quote Coverage Layout</members>
+        <members>Respuesta_Correo__c-Respuesta a correo</members>
         <name>Layout</name>
     </types>
     <types>
@@ -686,6 +705,10 @@
         <members>Product2.Bundled_Products_List_View</members>
         <members>ProductCoverage.All_ProductCoverages</members>
         <members>Quote_Coverage__c.All</members>
+        <members>Respuesta_Correo__c.Quieren_cancelar</members>
+        <members>Respuesta_Correo__c.Quieren_contratar</members>
+        <members>Respuesta_Correo__c.Sin_respuesta</members>
+        <members>Respuesta_Correo__c.Todas</members>
         <name>ListView</name>
     </types>
     <types>
@@ -697,11 +720,13 @@
         <members>Logos_Correos</members>
         <members>Portal_Polizas_Cliente</members>
         <members>Portal_Polizas_Vista_Previa</members>
+        <members>Respuestas_Correo</members>
         <members>Vehiculos_FSC</members>
         <name>PermissionSet</name>
     </types>
     <types>
         <members>Admin</members>
+        <members>Avanza Empresas Profile</members>
         <members>Avanza Operativo</members>
         <members>Partner Community Avanza</members>
         <members>Partner Community User</members>

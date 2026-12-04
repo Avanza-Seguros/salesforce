@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Token__c</fullName>
+    <caseSensitive>true</caseSensitive>
+    <description>Código único y aleatorio de la liga que recibió el asegurado. Identifica la respuesta sin exponer Ids de Salesforce.</description>
+    <externalId>true</externalId>
+    <label>Código de la liga</label>
+    <length>64</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

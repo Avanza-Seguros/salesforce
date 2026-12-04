@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cuenta__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Contratante de la póliza (la empresa del asegurado).</description>
+    <label>Contratante</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Respuestas a correos</relationshipLabel>
+    <relationshipName>Respuestas_Correos</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

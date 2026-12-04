@@ -1,0 +1,52 @@
+<apex:page controller="RespuestaCorreoController" showHeader="false" sidebar="false" standardStylesheets="false"
+    applyHtmlTag="false" applyBodyTag="false" docType="html-5.0" cache="false" title="{!t['pestana']}">
+<html lang="{!IF(ingles, 'en', 'es')}">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>{!t['pestana']}</title>
+<style>
+  @font-face { font-family:'Gilroy'; font-weight:500; src:url('{!$Resource.Correo_Fuente_Gilroy_Medium}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-weight:800; src:url('{!$Resource.Correo_Fuente_Gilroy_Extrabold}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-weight:400; src:url('{!$Resource.Correo_Fuente_Annifont}') format('woff2'); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#E9EDF5; font-family:'Gilroy', Arial, Helvetica, sans-serif; font-weight:500; color:#6C6C6B; }
+  .caja { max-width:560px; margin:32px auto; background:#FFFFFF; border-radius:14px; overflow:hidden; }
+  .cabeza { background:#022843; padding:26px 24px; text-align:center; }
+  .cabeza img { width:160px; height:auto; display:block; margin:0 auto; }
+  .cabeza .marca { color:#FFFFFF; font-weight:800; font-size:20px; }
+  .cuerpo { padding:34px 36px 38px 36px; }
+  h1 { margin:0; font-size:26px; line-height:1.25; font-weight:800; color:#6C6C6B; }
+  p { font-size:16px; line-height:1.6; margin:14px 0 0 0; }
+  .previa { background:#EEEEEE; border-radius:14px; padding:14px 18px; font-size:15px; margin-top:18px; }
+  .boton { display:inline-block; margin-top:26px; background:#21CCFF; color:#022843; border:0; border-radius:40px; padding:15px 46px;
+    font-family:'Gilroy', Arial, Helvetica, sans-serif; font-size:16px; font-weight:800; cursor:pointer; }
+  .boton:hover { background:#4FD7FF; }
+  .boton[disabled] { opacity:.6; cursor:default; }
+  .ok { color:#005AB4; }
+  .pie { background:#022843; color:#A7BDD2; text-align:center; font-family:'Annifont', Gilroy, Arial, sans-serif; font-size:16px; padding:18px; }
+  @media (max-width:600px) { .caja { margin:0; border-radius:0; } .cuerpo { padding:28px 22px 32px 22px; } }
+</style>
+</head>
+<body>
+<div class="caja">
+  <div class="cabeza">
+    <apex:outputPanel layout="none" rendered="{!logo != ''}"><img src="{!logo}" alt="Avanza Seguro Consultores"/></apex:outputPanel>
+    <apex:outputPanel layout="none" rendered="{!logo == ''}"><div class="marca">Avanza Seguro Consultores</div></apex:outputPanel>
+  </div>
+  <div class="cuerpo">
+    <h1 class="{!IF(estado == 'gracias', 'ok', '')}">{!t['titulo']}</h1>
+    <p>{!t['texto']}</p>
+    <apex:outputPanel layout="none" rendered="{!t['previa'] != ''}"><div class="previa">{!t['previa']}</div></apex:outputPanel>
+    <apex:outputPanel layout="none" rendered="{!t['nota'] != ''}"><p>{!t['nota']}</p></apex:outputPanel>
+    <apex:form rendered="{!estado == 'confirmar'}">
+      <apex:commandButton action="{!confirmar}" value="{!t['boton']}" styleClass="boton"
+          onclick="var b=this; setTimeout(function(){ b.disabled=true; }, 0);"/>
+    </apex:form>
+  </div>
+  <div class="pie">Que nada te detenga</div>
+</div>
+</body>
+</html>
+</apex:page>

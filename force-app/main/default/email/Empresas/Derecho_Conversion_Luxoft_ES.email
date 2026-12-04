@@ -1,0 +1,97 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NOMBRE}}, conoce tu derecho de conversión</title>
+<style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } .col { display:block !important; width:100% !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:Gilroy, Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Sigue protegido en una póliza individual cuando dejes la póliza colectiva de tu empresa.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+
+<tr><td bgcolor="#022843" style="background:#022843;padding:34px 40px 36px 40px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="150" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:150px;height:auto;">
+  <div style="font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;padding-top:26px;">Tu seguro de Gastos Médicos Mayores</div>
+  <div style="font-size:32px;line-height:1.15;font-weight:800;color:#FFFFFF;padding-top:8px;">DERECHO DE CONVERSIÓN</div>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE_ASEGURADO}}:</div>
+  <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">El <strong style="color:#6C6C6B;">derecho de conversión</strong> te da la oportunidad de seguir protegido en una póliza individual una vez que ya no pertenezcas a la póliza colectiva de <span style='white-space:nowrap;'>tu empresa actual.</span></p>
+  <p style="margin:12px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Este derecho se otorga tanto al <strong style="color:#6C6C6B;">asegurado titular</strong> como a <span style='white-space:nowrap;'>sus dependientes.</span></p>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Así funciona</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:24px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Cómo funciona?</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Convierte tu póliza colectiva</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">A una póliza individual.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ESCUDO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">En la separación de<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>initiva de tu empresa</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Cuando dejes de pertenecer a la póliza colectiva.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_CORAZON}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Y sigue manteniendo</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Las <strong style="color:#6C6C6B;">coberturas de tus siniestros</strong>.</div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#005AB4;border-radius:18px;" bgcolor="#005AB4"><tr><td style="padding:26px 28px 28px 28px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+    <div style="font-size:15px;color:#E3EEFA;">Te recomendamos contratar</div>
+    <div style="font-size:24px;line-height:1.25;font-weight:800;color:#FFFFFF;padding-top:4px;">EL DERECHO DE CONVERSIÓN</div>
+    <!-- Costos anuales tal como vienen en el diseño (PDF). -->
+    <table cellpadding="0" cellspacing="0" role="presentation" align="center" style="margin-top:18px;"><tr>
+      <td style="padding:0 6px;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#FFFFFF;border-radius:14px;padding:12px 20px;font-family:Gilroy, Arial, Helvetica, sans-serif;" bgcolor="#FFFFFF"><div style="font-size:24px;font-weight:800;color:#005AB4;">$540.56</div><div style="font-size:13px;color:#6C6C6B;">anuales</div></td></tr></table></td>
+      <td style="padding:0 6px;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#FFFFFF;border-radius:14px;padding:12px 20px;font-family:Gilroy, Arial, Helvetica, sans-serif;" bgcolor="#FFFFFF"><div style="font-size:24px;font-weight:800;color:#005AB4;">$507.81</div><div style="font-size:13px;color:#6C6C6B;">anuales</div></td></tr></table></td>
+    </tr></table>
+    <div style="font-size:13px;color:#E3EEFA;padding-top:12px;">Aplican condiciones generales.</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:2px solid #E3EEFA;border-radius:16px;margin-top:12px;"><tr>
+    <td align="center" style="padding:20px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">¿Ya lo tienes y lo quieres conservar?</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:6px;">¡Listo! No tienes que hacer nada más.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:2px solid #E3EEFA;border-radius:16px;margin-top:12px;"><tr>
+    <td align="center" style="padding:20px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">¿Aún no lo tienes?</div><div style="padding-top:14px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_RESPUESTA_CONTRATAR}}" style="display:inline-block;padding:14px 40px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#022843;text-decoration:none;border-radius:40px;">Contrata aquí</a></td></tr></table></div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:2px solid #E3EEFA;border-radius:16px;margin-top:12px;"><tr>
+    <td align="center" style="padding:20px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">¿Lo tienes y quieres cancelar?</div><div style="padding-top:14px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#022843;border-radius:40px;" bgcolor="#022843"><a href="{{LINK_RESPUESTA_CANCELAR}}" style="display:inline-block;padding:14px 40px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#FFFFFF;text-decoration:none;border-radius:40px;">Cancela aquí</a></td></tr></table></div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PULGAR}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iar en nosotros!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Es un gusto acompañarte a ti y a tu familia. Cuando pase algo, <span style='white-space:nowrap;'>aquí estaremos.</span></div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>idencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style='white-space:nowrap;'>y elimínalo.</span></div>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NOMBRE}}, learn about your conversion right</title>
+<style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } .col { display:block !important; width:100% !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:Gilroy, Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Stay protected in an individual policy when you leave your company’s group policy.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+
+<tr><td bgcolor="#022843" style="background:#022843;padding:34px 40px 36px 40px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="150" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:150px;height:auto;">
+  <div style="font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;padding-top:26px;">Your Major Medical insurance</div>
+  <div style="font-size:32px;line-height:1.15;font-weight:800;color:#FFFFFF;padding-top:8px;">CONVERSION RIGHT</div>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hi, {{NOMBRE_ASEGURADO}}:</div>
+  <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">The <strong style="color:#6C6C6B;">conversion right</strong> gives you the opportunity to remain protected in an individual policy once you no longer belong to your current company’s <span style='white-space:nowrap;'>group policy.</span></p>
+  <p style="margin:12px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">This right is granted to both the <strong style="color:#6C6C6B;">policyholder</strong> and <span style='white-space:nowrap;'>his or her dependents.</span></p>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">How it works</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:24px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">How does it work?</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Convert your group policy</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">To an individual policy.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ESCUDO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">In the <span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>inal separation from your company</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">When you no longer belong to the group policy.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_CORAZON}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">And continue to maintain</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Your <strong style="color:#6C6C6B;">claims coverage</strong>.</div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#005AB4;border-radius:18px;" bgcolor="#005AB4"><tr><td style="padding:26px 28px 28px 28px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+    <div style="font-size:15px;color:#E3EEFA;">We recommend you sign up for</div>
+    <div style="font-size:24px;line-height:1.25;font-weight:800;color:#FFFFFF;padding-top:4px;">THE CONVERSION RIGHT</div>
+    <!-- Costos anuales tal como vienen en el diseño (PDF). -->
+    <table cellpadding="0" cellspacing="0" role="presentation" align="center" style="margin-top:18px;"><tr>
+      <td style="padding:0 6px;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#FFFFFF;border-radius:14px;padding:12px 20px;font-family:Gilroy, Arial, Helvetica, sans-serif;" bgcolor="#FFFFFF"><div style="font-size:24px;font-weight:800;color:#005AB4;">$540.56</div><div style="font-size:13px;color:#6C6C6B;">per year</div></td></tr></table></td>
+      <td style="padding:0 6px;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td align="center" style="background:#FFFFFF;border-radius:14px;padding:12px 20px;font-family:Gilroy, Arial, Helvetica, sans-serif;" bgcolor="#FFFFFF"><div style="font-size:24px;font-weight:800;color:#005AB4;">$507.81</div><div style="font-size:13px;color:#6C6C6B;">per year</div></td></tr></table></td>
+    </tr></table>
+    <div style="font-size:13px;color:#E3EEFA;padding-top:12px;">General conditions apply.</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:2px solid #E3EEFA;border-radius:16px;margin-top:12px;"><tr>
+    <td align="center" style="padding:20px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Already have it and want to keep it?</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:6px;">You’re all set! There’s nothing else you need to do.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:2px solid #E3EEFA;border-radius:16px;margin-top:12px;"><tr>
+    <td align="center" style="padding:20px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Don’t have it yet?</div><div style="padding-top:14px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_RESPUESTA_CONTRATAR}}&amp;l=en" style="display:inline-block;padding:14px 40px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#022843;text-decoration:none;border-radius:40px;">Sign up here</a></td></tr></table></div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:2px solid #E3EEFA;border-radius:16px;margin-top:12px;"><tr>
+    <td align="center" style="padding:20px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Have it and want to cancel?</div><div style="padding-top:14px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#022843;border-radius:40px;" bgcolor="#022843"><a href="{{LINK_RESPUESTA_CANCELAR}}&amp;l=en" style="display:inline-block;padding:14px 40px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#FFFFFF;text-decoration:none;border-radius:40px;">Cancel here</a></td></tr></table></div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PULGAR}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">Thank you for trusting us!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">It’s a pleasure to be there for you and your family. Whenever something happens, <span style='white-space:nowrap;'>we’ll be here.</span></div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia and the Avanza Seguro Consultores team</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Read our <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Privacy Notice</a></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">This email and its attachments may contain con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>idential information<br>and are intended only for the person to whom it is addressed. If you received it by mistake, please let us know by replying to this message <span style='white-space:nowrap;'>and delete it.</span></div>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

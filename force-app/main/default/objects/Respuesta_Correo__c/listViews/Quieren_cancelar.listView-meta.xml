@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Quieren_cancelar</fullName>
+    <columns>NAME</columns>
+    <columns>Contacto__c</columns>
+    <columns>Certificado__c</columns>
+    <columns>Cuenta__c</columns>
+    <columns>Respuesta__c</columns>
+    <columns>Fecha_Respuesta__c</columns>
+    <columns>Plantilla__c</columns>
+    <columns>Fecha_Envio__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Respuesta__c</field>
+        <operation>equals</operation>
+        <value>Cancelar</value>
+    </filters>
+    <label>Quieren cancelar</label>
+</ListView>
