@@ -31,6 +31,7 @@ import subirDocumentoBaja from '@salesforce/apex/MovimientosColectivoController.
 import getPlantillas from '@salesforce/apex/ParticipantesPolizaController.getPlantillas';
 import cambiarSeguimiento from '@salesforce/apex/MovimientosColectivoController.cambiarSeguimiento';
 import enviarCorreo from '@salesforce/apex/ParticipantesPolizaController.enviarCorreo';
+import cupoCorreos from '@salesforce/apex/ParticipantesPolizaController.cupoCorreos';
 import enviarRenovacionGmm from '@salesforce/apex/RenovacionGmmContributoria.enviar';
 import { llamar, fijarPortal, descargarDocumento } from 'c/portalContexto';
 import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
@@ -1001,28 +1002,68 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const correos = {};
         destinatarios.filter((m) => !m.activo && cambiados[m.id] && cambiados[m.id] !== this.correoDe(m)).forEach((m) => { correos[m.id] = cambiados[m.id]; });
         const lote = adjuntar ? LOTE_CORREO_ADJUNTOS : LOTE_CORREO;
+        // Límite diario de correos de Salesforce: cada asegurado cuenta uno más uno por cada copia. Si no alcanza para
+        // todos, se avisa antes de empezar y solo se envía a los que caben (los demás quedan pendientes para otro día).
+        let paraEnviar = ids;
+        if (this.interno) {
+            const copias = (this.correo.copias || '').split(/[,;\s]+/).filter((x) => x.includes('@')).length;
+            const porAsegurado = 1 + copias;
+            let cupo = null;
+            try { cupo = await cupoCorreos(); } catch (e) { cupo = null; }
+            if (cupo !== null && cupo !== undefined && ids.length * porAsegurado > cupo) {
+                const caben = Math.floor(cupo / porAsegurado);
+                if (!caben) {
+                    this.toast('Límite diario de correos', `Salesforce ya no permite enviar más correos hoy (quedan ${cupo}). Intenta mañana.`, 'error');
+                    return;
+                }
+                const ok = await LightningConfirm.open({
+                    label: 'Límite diario de correos', theme: 'warning',
+                    message: `Hoy solo quedan ${cupo} correos en Salesforce y este envío necesita ${ids.length * porAsegurado}`
+                        + (copias ? ` (${ids.length} asegurados con ${copias} copia${copias === 1 ? '' : 's'} cada uno)` : '')
+                        + `. Se enviará a ${caben} de ${ids.length} asegurados; los demás quedan pendientes para enviarlos otro día. ¿Continuar?`
+                });
+                if (!ok) { return; }
+                paraEnviar = ids.slice(0, caben);
+            }
+        }
         let enviados = 0;
         const errores = [];
         // Movimientos que quedaron Concluidos al enviar (ya no tienen registros abiertos) y el aviso del resumen al cliente.
         const concluidos = [];
         const avisos = [];
         this.correo = { ...this.correo, enviando: true, errores: [] };
-        for (let i = 0; i < ids.length; i += lote) {
-            this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, ids.length)} de ${ids.length}…` };
+        // Un bloque que pasa un límite de Apex (CPU o memoria, sobre todo con adjuntos) se reintenta en dos mitades; si se
+        // acaba el cupo diario de correos o hay otro error, el envío se detiene y los que faltan quedan pendientes.
+        const enviarBloque = async (bloque) => {
             try {
                 const r = this.esRenovacionGmm
-                    ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote),
+                    ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: bloque,
                         fechaLimite: this.correo.fechaLimite, derecho: this.correo.derecho, copias: this.correo.copias })
-                    : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote), plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
+                    : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: bloque, plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
                         correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
                 enviados += r.enviados || 0;
                 errores.push(...(r.errores || []));
                 concluidos.push(...(r.concluidos || []));
                 if (r.aviso) { avisos.push(r.aviso); }
+                return true;
             } catch (err) {
-                errores.push(this.textoError(err));
-                break;
+                const msg = this.textoError(err);
+                if (bloque.length > 1 && /cpu|time limit|heap/i.test(msg)) {
+                    const mitad = Math.ceil(bloque.length / 2);
+                    return (await enviarBloque(bloque.slice(0, mitad))) && enviarBloque(bloque.slice(mitad));
+                }
+                errores.push(/single_email_limit|email limit/i.test(msg)
+                    ? 'Se alcanzó el límite diario de correos de Salesforce; los que faltan quedan pendientes para mañana.' : msg);
+                return false;
             }
+        };
+        for (let i = 0; i < paraEnviar.length; i += lote) {
+            this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, paraEnviar.length)} de ${paraEnviar.length}…` };
+            // eslint-disable-next-line no-await-in-loop
+            if (!(await enviarBloque(paraEnviar.slice(i, i + lote)))) { break; }
+        }
+        if (paraEnviar.length < ids.length) {
+            errores.push(`${ids.length - paraEnviar.length} asegurados no se enviaron hoy por el límite diario de correos; quedan pendientes.`);
         }
         this.correo = { ...this.correo, enviando: false, avance: '', errores };
         if (enviados) {

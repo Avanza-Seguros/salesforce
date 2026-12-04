@@ -454,4 +454,18 @@ private class ParticipantesPolizaControllerTest {
 		Assert.areEqual(delCliente.Id, deGrupo.get('Alta').Id, 'El cliente recibe su plantilla');
 		Assert.areEqual(general.Id, deOtra.get('Alta').Id, 'Otro cliente recibe la general, no la del grupo');
 	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: El cupo diario de correos se puede consultar antes de enviar.
+	 * @return void
+	 */
+	@isTest
+	static void cupoDeCorreos() {
+		Test.startTest();
+		Integer cupo = ParticipantesPolizaController.cupoCorreos();
+		Test.stopTest();
+		Assert.isTrue(cupo == null || cupo >= 0, 'Cupo: ' + cupo);
+	}
 }

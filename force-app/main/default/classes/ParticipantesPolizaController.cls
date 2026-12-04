@@ -155,6 +155,19 @@ public inherited sharing class ParticipantesPolizaController {
 	 * @description: Plantillas de correo activas para enviar a los participantes (sin las de ejemplo ni las del sistema).
 	 * @return lista {id, nombre, carpeta}.
 	 */
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Correos individuales que la org todavía puede enviar hoy (límite diario de Salesforce; cada
+	 *               destinatario, incluidas las copias, cuenta uno). Se revisa antes de un envío grande.
+	 * @return los que quedan, o null si la org no reporta el límite.
+	 */
+	@AuraEnabled
+	public static Integer cupoCorreos() {
+		System.OrgLimit l = OrgLimits.getMap().get('SingleEmail');
+		return l == null ? null : Math.max(0, l.getLimit() - l.getValue());
+	}
+
 	@AuraEnabled(cacheable=true)
 	public static List<Map<String, Object>> getPlantillas() {
 		List<Map<String, Object>> r = new List<Map<String, Object>>();
