@@ -304,6 +304,10 @@ Lo que trajeron:
   - **A quién:** a los titulares vigentes con correo de las pólizas de GMM vigentes de Foxconn y sus filiales, un correo por dirección y sin correos genéricos (unos 2,830).
   - **Al terminar:** deja una tarea en la cuenta Foxconn con el resumen.
   - **Qué no toca:** no marca el correo del asegurado como enviado ni concluye movimientos.
+- **Desplegado el 04/12/2026** (`0AfUn000001SNAnKAO`, 4 componentes, 4 de 4 pruebas): el flujo ahora es «Envío carta remanente Foxconn - PCE Paragon». Sigue **sin activar** (borrador). Cambiaron `EnvioPlantillaCliente`, `EnvioPlantillaClienteBatch`, su prueba y el flujo (commit `a5a456f1`).
+  - **A quién:** solo a las pólizas de GMM vigentes de PCE PARAGON SOLUTIONS (MEXICO) SA DE CV (`001Un00000u713yIAA`: GMG-27887, GMG-27888 y GMG-27889), unos 1,360 titulares. El cliente va como Id de la cuenta, para no depender de cómo se escriba el nombre. Por eso en DEV y UAT no encuentra a nadie.
+  - **Al terminar:** deja la tarea en la cuenta de PCE Paragon y manda el resumen a abraham.gonzalez@avanzaseguro.com, con copia a sergio.uribe@volestra.com. El resumen lleva adjunto «Resumen envío Carta_Remanente_GMM_Foxconn.csv», con la póliza, el certificado, el titular, el correo y el resultado de cada uno (enviado, no enviado u omitido, y por qué).
+  - **Después:** la versión del batch con las respuestas a los botones (sección «Respuestas a los botones de los correos») conserva todo esto.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 
