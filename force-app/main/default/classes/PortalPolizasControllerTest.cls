@@ -26,7 +26,7 @@ private class PortalPolizasControllerTest {
 		}
 		insert opp;
 		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
-			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = opp.Id,
+			Moneda__c = 'MXN', PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = opp.Id,
 			EffectiveDate = Datetime.now().addDays(-10), ExpirationDate = Datetime.now().addDays(355));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { p.PremiumFrequency = pe.getValue(); break; }
@@ -156,6 +156,50 @@ private class PortalPolizasControllerTest {
 		System.assertEquals(0, cortas);
 		System.assert(rechazada, 'Sin permiso no se puede simular otra cuenta');
 		System.assert(busquedaRechazada, 'Sin permiso no se pueden buscar cuentas');
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: La cuenta padre de un grupo ve como contratante las pólizas de sus filiales (hijas y nietas),
+	 * pero una filial no ve las de su cuenta padre ni las de sus hermanas, y nadie ve las de una cuenta ajena. En la
+	 * vista previa el grupo aparece aunque solo sus filiales tengan pólizas.
+	 * @return void
+	 */
+	@isTest
+	static void testGrupoDeCuentas() {
+		Account grupo = new Account(Name = 'Grupo Corporativo Prueba');
+		Account ajena = new Account(Name = 'Cuenta Ajena Prueba');
+		insert new List<Account>{ grupo, ajena };
+		Account filialA = new Account(Name = 'Filial A Prueba', ParentId = grupo.Id);
+		Account filialB = new Account(Name = 'Filial B Prueba', ParentId = grupo.Id);
+		insert new List<Account>{ filialA, filialB };
+		Account nieta = new Account(Name = 'Nieta Prueba', ParentId = filialA.Id);
+		insert nieta;
+
+		InsurancePolicy pA = poliza(filialA.Id, 'GRUPO-A');
+		InsurancePolicy pB = poliza(filialB.Id, 'GRUPO-B');
+		InsurancePolicy pNieta = poliza(nieta.Id, 'GRUPO-N');
+		InsurancePolicy pAjena = poliza(ajena.Id, 'GRUPO-X');
+		insert new List<InsurancePolicy>{ pA, pB, pNieta, pAjena };
+
+		Test.startTest();
+		PortalPolizasController.cuentaPrueba = grupo.Id;
+		Map<Id, String> delGrupo = PortalPolizasController.polizasDelUsuario(null);
+		PortalPolizasController.Detalle d = PortalPolizasController.detallePoliza(pB.Id, null);
+		PortalPolizasController.cuentaPrueba = filialA.Id;
+		Map<Id, String> deFilial = PortalPolizasController.polizasDelUsuario(null);
+		PortalPolizasController.permisoVistaPreviaPrueba = true;
+		List<PortalPolizasController.Cuenta> cuentas = PortalPolizasController.buscarCuentas('Grupo Corporativo');
+		Test.stopTest();
+
+		System.assertEquals(new Set<Id>{ pA.Id, pB.Id, pNieta.Id }, delGrupo.keySet(), 'El grupo ve las pólizas de sus filiales');
+		System.assertEquals('Titular', delGrupo.get(pA.Id));
+		System.assertEquals('GRUPO-B', d.poliza.numero);
+		System.assertEquals(new Set<Id>{ pA.Id, pNieta.Id }, deFilial.keySet(), 'La filial no ve las del padre ni las de su hermana');
+		System.assertEquals(1, cuentas.size());
+		System.assertEquals(grupo.Id, cuentas[0].id);
+		System.assertEquals(2, cuentas[0].polizas, 'Suma las pólizas de sus filiales directas');
 	}
 
 

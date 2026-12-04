@@ -2009,6 +2009,8 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             IVA__c: cob.iva,
             Referencia_Pago__c: cob.referenciaPago,
             CLABE__c: cob.clabe,
+            // Categoría de la carátula (colectivos: "00 JUBILADOS"); el sitio de empresas la usa para distinguir pólizas.
+            Categoria__c: d.categoria ? String(d.categoria).replace(/\s+/g, ' ').trim().substring(0, 255) : null,
             PolicyDescription: esAuto && descripcionAuto ? conPlan(descripcionAuto).substring(0, 255) : descripcionCorta
         };
         return map;

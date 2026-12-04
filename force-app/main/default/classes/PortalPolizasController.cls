@@ -3,7 +3,8 @@
  * @author: Sergio Uribe Toledo - Volestra
  * @description: Pólizas (InsurancePolicy) del cliente que entra al sitio Avanza Seguro.
  *   El usuario del sitio ve solo las pólizas de su cuenta: donde su cuenta es el asegurado titular
- *   (NameInsuredId) o donde él aparece como participante activo (por cuenta o por contacto).
+ *   (NameInsuredId), o lo es una de sus cuentas filiales (cuentas hijas por ParentId), o donde él aparece como
+ *   participante activo (por cuenta o por contacto).
  *   El filtro por cuenta/contacto del usuario es la frontera de seguridad: se aplica siempre en el
  *   servidor, por eso la clase no depende de reglas de compartición del sitio.
  *   Vista previa: un usuario interno con el permiso personalizado Portal_Polizas_Vista_Previa puede elegir
@@ -411,7 +412,8 @@ public without sharing class PortalPolizasController {
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Busca cuentas titulares de pólizas para la vista previa de administrador.
 	 * @param texto: Parte del nombre de la cuenta (mínimo 2 letras)
-	 * @return Hasta 20 cuentas con su número de pólizas como titular
+	 * @return Hasta 20 cuentas con su número de pólizas como titular (las cuentas padre suman las de sus filiales
+	 * directas, así aparece también un grupo cuyas pólizas están solo en sus filiales)
 	 */
 	@AuraEnabled(cacheable=true)
 	public static List<Cuenta> buscarCuentas(String texto) {
@@ -421,6 +423,7 @@ public without sharing class PortalPolizasController {
 		List<Cuenta> salida = new List<Cuenta>();
 		if (String.isBlank(texto) || texto.trim().length() < 2) { return salida; }
 		String patron = '%' + texto.trim().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%';
+		Map<Id, Cuenta> porId = new Map<Id, Cuenta>();
 		for (AggregateResult ar : [
 			SELECT NameInsuredId cuenta, NameInsured.Name nombre, COUNT(Id) n
 			FROM InsurancePolicy
@@ -429,13 +432,44 @@ public without sharing class PortalPolizasController {
 			ORDER BY NameInsured.Name
 			LIMIT 20
 		]) {
-			Cuenta c = new Cuenta();
-			c.id = (Id) ar.get('cuenta');
-			c.nombre = (String) ar.get('nombre');
-			c.polizas = (Integer) ar.get('n');
-			salida.add(c);
+			sumarCuenta(porId, (Id) ar.get('cuenta'), (String) ar.get('nombre'), (Integer) ar.get('n'));
+		}
+		for (AggregateResult ar : [
+			SELECT NameInsured.ParentId cuenta, NameInsured.Parent.Name nombre, COUNT(Id) n
+			FROM InsurancePolicy
+			WHERE NameInsured.ParentId != null AND NameInsured.Parent.Name LIKE :patron
+			GROUP BY NameInsured.ParentId, NameInsured.Parent.Name
+			ORDER BY NameInsured.Parent.Name
+			LIMIT 20
+		]) {
+			sumarCuenta(porId, (Id) ar.get('cuenta'), (String) ar.get('nombre'), (Integer) ar.get('n'));
+		}
+		Map<String, List<Cuenta>> porNombre = new Map<String, List<Cuenta>>();
+		for (Cuenta c : porId.values()) {
+			String k = c.nombre == null ? '' : c.nombre.toLowerCase();
+			if (!porNombre.containsKey(k)) { porNombre.put(k, new List<Cuenta>()); }
+			porNombre.get(k).add(c);
+		}
+		List<String> nombres = new List<String>(porNombre.keySet());
+		nombres.sort();
+		for (String k : nombres) {
+			for (Cuenta c : porNombre.get(k)) {
+				if (salida.size() < 20) { salida.add(c); }
+			}
 		}
 		return salida;
+	}
+
+	static void sumarCuenta(Map<Id, Cuenta> porId, Id id, String nombre, Integer n) {
+		Cuenta c = porId.get(id);
+		if (c == null) {
+			c = new Cuenta();
+			c.id = id;
+			c.nombre = nombre;
+			c.polizas = 0;
+			porId.put(id, c);
+		}
+		c.polizas += n == null ? 0 : n;
 	}
 
 	/**
@@ -620,7 +654,10 @@ public without sharing class PortalPolizasController {
 		if (cuenta == null && contacto == null) { return roles; }
 
 		if (cuenta != null) {
-			for (InsurancePolicy p : [SELECT Id FROM InsurancePolicy WHERE NameInsuredId = :cuenta LIMIT 2000]) {
+			// Las pólizas de las cuentas filiales (cuentas hijas por ParentId) son también del grupo: el usuario de la
+			// cuenta padre las ve como contratante.
+			Set<Id> grupo = cuentasDelGrupo(cuenta);
+			for (InsurancePolicy p : [SELECT Id FROM InsurancePolicy WHERE NameInsuredId IN :grupo LIMIT 2000]) {
 				roles.put(p.Id, 'Titular');
 			}
 		}
@@ -637,6 +674,32 @@ public without sharing class PortalPolizasController {
 			}
 		}
 		return roles;
+	}
+
+	/** Niveles de cuentas filiales que se recorren debajo de la cuenta del usuario. */
+	static final Integer NIVELES_GRUPO = 5;
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: La cuenta y sus filiales: las cuentas que cuelgan de ella por ParentId (hijas, nietas…, hasta
+	 * NIVELES_GRUPO niveles). Solo baja en la jerarquía: nunca incluye la cuenta padre ni las hermanas.
+	 * @param cuenta: Cuenta del usuario
+	 * @return Cuenta y filiales
+	 */
+	public static Set<Id> cuentasDelGrupo(Id cuenta) {
+		Set<Id> grupo = new Set<Id>();
+		if (cuenta == null) { return grupo; }
+		grupo.add(cuenta);
+		Set<Id> nivel = new Set<Id>{ cuenta };
+		for (Integer i = 0; i < NIVELES_GRUPO && !nivel.isEmpty(); i++) {
+			Set<Id> siguiente = new Set<Id>();
+			for (Account a : [SELECT Id FROM Account WHERE ParentId IN :nivel LIMIT 2000]) {
+				if (grupo.add(a.Id)) { siguiente.add(a.Id); }
+			}
+			nivel = siguiente;
+		}
+		return grupo;
 	}
 
 	/**
