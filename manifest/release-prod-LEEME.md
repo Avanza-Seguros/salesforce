@@ -280,6 +280,9 @@ Lo que trajeron:
   - la app `Avanza_Seguro`;
   - `Opportunity.Prima_Total__c`, que ya no es obligatorio.
 - **Perfiles:** Administrador y «Avanza Operativo» tienen lectura y edición en `Categoria__c`, `Fecha_Antiguedad__c` y `Prima_Total__c`. «Avanza Operativo» es nuevo en la rama y solo lleva eso.
+- **Desplegado el 04/12/2026 después de igualar la rama** (`0AfUn000001SMTFKA4`, 3 componentes, 14 de 14 pruebas):
+  - El envío de correos a asegurados ya no omite a nadie por el peso de sus adjuntos. Antes, cuando la suma de los archivos de una llamada pasaba de 4 MB, al resto se le avisaba «sus archivos pesan más de 4 MB». Ahora se cargan en memoria hasta 3 MB por llamada y los demás se adjuntan por referencia al archivo (`setEntityAttachments`), en `ParticipantesPolizaController`.
+  - Al enviar correos, la ventana muestra una barra de avance; en los envíos en segundo plano, el aviso también la trae (`movimientosColectivo`).
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 

@@ -1010,6 +1010,13 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     get erroresCorreo() { return this.correo.errores.map((t, i) => ({ key: String(i), texto: t })); }
     get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || (this.esAutomatica && !this.resumenAutomatico.alguna) || this.correo.enviando || (this.esRenovacionGmm && !this.correo.fechaLimite); }
     get textoBotonCorreo() { return this.correo.enviando ? 'Enviando…' : (this.concluye ? 'Enviar y concluir' : 'Enviar'); }
+    // Avance del envío en la ventana: barra con el porcentaje mientras se envía por bloques.
+    get avanceCorreoVisible() { return this.correo.enviando || !!this.correo.avance; }
+    get conProgresoCorreo() { return typeof this.correo.progreso === 'number'; }
+    get textoAvanceCorreo() {
+        const t = this.correo.avance || 'Enviando…';
+        return this.correo.enviando && this.conProgresoCorreo ? `${t} No cierres esta ventana.` : t;
+    }
     async enviarCorreos() {
         const validos = [...this.template.querySelectorAll('.correo-baja')].reduce((ok, c) => c.reportValidity() && ok, true);
         if (!validos) { return; }
@@ -1048,18 +1055,18 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
         // Envío grande: en segundo plano, por lotes en el servidor.
         if (this.interno && !this.esRenovacionGmm && !this.concluye && paraEnviar.length > ENVIO_EN_SEGUNDO_PLANO) {
-            this.correo = { ...this.correo, enviando: true, errores: [], avance: 'Iniciando el envío…' };
+            this.correo = { ...this.correo, enviando: true, errores: [], avance: 'Iniciando el envío…', progreso: 0 };
             try {
                 const jobId = await enviarCorreoEnSegundoPlano({ policyId: this._recordId, participanteIds: paraEnviar,
                     plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
                     correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
-                this.correo = { ...this.correo, enviando: false, avance: '' };
+                this.correo = { ...this.correo, enviando: false, avance: '', progreso: null };
                 this.modal = null;
                 this.seguirEnvio(jobId, paraEnviar.length, ids.length - paraEnviar.length);
                 this.toast('Envío de correos', `Se están enviando ${paraEnviar.length} correos en segundo plano. Puedes seguir trabajando o cerrar la pantalla; `
                     + 'al terminar quedará el resumen en una tarea de la póliza y te llegará por correo.', 'info');
             } catch (err) {
-                this.correo = { ...this.correo, enviando: false, avance: '', errores: [this.textoError(err)] };
+                this.correo = { ...this.correo, enviando: false, avance: '', progreso: null, errores: [this.textoError(err)] };
             }
             return;
         }
@@ -1068,7 +1075,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         // Movimientos que quedaron Concluidos al enviar (ya no tienen registros abiertos) y el aviso del resumen al cliente.
         const concluidos = [];
         const avisos = [];
-        this.correo = { ...this.correo, enviando: true, errores: [] };
+        this.correo = { ...this.correo, enviando: true, errores: [], progreso: 0, avance: `Enviando 0 de ${paraEnviar.length}…` };
         // Un bloque que pasa un límite de Apex (CPU o memoria, sobre todo con adjuntos) se reintenta en dos mitades; si se
         // acaba el cupo diario de correos o hay otro error, el envío se detiene y los que faltan quedan pendientes.
         const enviarBloque = async (bloque) => {
@@ -1095,14 +1102,16 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             }
         };
         for (let i = 0; i < paraEnviar.length; i += lote) {
-            this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, paraEnviar.length)} de ${paraEnviar.length}…` };
+            this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, paraEnviar.length)} de ${paraEnviar.length}…`,
+                progreso: Math.round((i / paraEnviar.length) * 100) };
             // eslint-disable-next-line no-await-in-loop
             if (!(await enviarBloque(paraEnviar.slice(i, i + lote)))) { break; }
+            this.correo = { ...this.correo, progreso: Math.round((Math.min(i + lote, paraEnviar.length) / paraEnviar.length) * 100) };
         }
         if (paraEnviar.length < ids.length) {
             errores.push(`${ids.length - paraEnviar.length} asegurados no se enviaron hoy por el límite diario de correos; quedan pendientes.`);
         }
-        this.correo = { ...this.correo, enviando: false, avance: '', errores };
+        this.correo = { ...this.correo, enviando: false, avance: '', progreso: null, errores };
         if (enviados) {
             // Al enviarse, el registro de cada uno queda Concluido y el movimiento que ya no tiene registros abiertos también (lo
             // hace el servidor).
@@ -1131,12 +1140,13 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Avance de un envío en segundo plano: se revisa cada pocos segundos mientras la pantalla está abierta.
     seguirEnvio(jobId, total, sinCupo) {
         this.detenerSeguimiento();
-        this.envioFondo = { texto: `Enviando ${total} correos en segundo plano…` };
+        this.envioFondo = { texto: `Enviando ${total} correos en segundo plano…`, progreso: 0 };
         const revisar = async () => {
             let e;
             try { e = await estadoEnvio({ jobId }); } catch (err) { return; }
             if (!e.terminado) {
-                this.envioFondo = { texto: `Enviando ${total} correos en segundo plano: lote ${e.procesados || 0} de ${e.total || '…'}.` };
+                this.envioFondo = { texto: `Enviando ${total} correos en segundo plano: lote ${e.procesados || 0} de ${e.total || '…'}.`,
+                    progreso: e.total ? Math.round(((e.procesados || 0) / e.total) * 100) : 0 };
                 return;
             }
             this.detenerSeguimiento();

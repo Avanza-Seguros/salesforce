@@ -14,6 +14,9 @@ public inherited sharing class ParticipantesPolizaController {
 	private static final String ROL_DEPENDIENTE = 'dependiente';
 	private static final String ROL_BENEFICIARIO = 'beneficiario';
 	private static final String ROL_OTRO = 'otro';
+	// Adjuntos que se cargan en memoria en una llamada (límite de memoria de Apex). Los que no caben se adjuntan por
+	// referencia al archivo (setEntityAttachments), sin cargarlos, así que se envían sin importar su tamaño.
+	@TestVisible private static Long maxAdjuntosEnMemoria = 3 * 1024 * 1024;
 
 	/**
 	 * @creation date: 01/11/2026
@@ -283,7 +286,8 @@ public inherited sharing class ParticipantesPolizaController {
 		Map<Id, Map<String, Object>> cuentasM = cuentas(aIds);
 		List<OrgWideEmailAddress> owe = [SELECT Id FROM OrgWideEmailAddress WHERE Address = 'info@avanzaseguro.com' LIMIT 1];
 		// A los dados de baja siempre se les adjunta su documento de baja (el subido o una constancia generada).
-		Map<Id, List<Messaging.EmailFileAttachment>> adjuntos = adjuntos(ps, adjuntarArchivos == true, pol, aseguradora);
+		Map<Id, List<String>> porReferencia = new Map<Id, List<String>>();
+		Map<Id, List<Messaging.EmailFileAttachment>> adjuntos = adjuntos(ps, adjuntarArchivos == true, pol, aseguradora, porReferencia);
 		// Lo que se cambió en el último cambio de cada uno (marcador {{DETALLE_CAMBIO}} de la plantilla de cambio).
 		Map<Id, String> detalles = detallesDeCambio(new Map<Id, InsurancePolicyParticipant>(ps).keySet());
 		// Número y fechas del último movimiento de cada uno y las filas de su último cambio (plantilla de cambio).
@@ -332,10 +336,6 @@ public inherited sharing class ParticipantesPolizaController {
 				}
 			}
 			if (String.isBlank(correo)) { errores.add(p.ParticipantName + ': no tiene correo.'); continue; }
-			if (adjuntos.containsKey(p.Id) && adjuntos.get(p.Id) == null) {
-				errores.add(p.ParticipantName + ': sus archivos pesan más de 4 MB; envíalo sin adjuntos.');
-				continue;
-			}
 			Id whoId = p.PrimaryParticipantContactId != null ? p.PrimaryParticipantContactId : (c == null ? null : (Id) c.get('personContactId'));
 			// El dependiente sin contacto: la plantilla se dirige a su titular.
 			if (whoId == null && titular != null) {
@@ -370,6 +370,7 @@ public inherited sharing class ParticipantesPolizaController {
 			if (!owe.isEmpty()) { m.setOrgWideEmailAddressId(owe[0].Id); }
 			m.setSaveAsActivity(false);
 			if (adjuntos.containsKey(p.Id)) { m.setFileAttachments(adjuntos.get(p.Id)); }
+			if (porReferencia.containsKey(p.Id)) { m.setEntityAttachments(porReferencia.get(p.Id)); }
 			mensajes.add(m);
 			destinos.add(p);
 			usadas.add(tpl);
@@ -567,10 +568,18 @@ public inherited sharing class ParticipantesPolizaController {
 
 	// Archivos de cada participante (contacto, cuenta o participante) como adjuntos. A un dado de baja solo se le adjunta
 	// el documento de su último movimiento de baja; si no se subió ninguno se genera una constancia de baja en PDF.
-	// Los activos solo llevan archivos si se pidió adjuntarlos (en un cambio, solo los del cambio). Si pasan de 4 MB en total se deja null para avisar.
+	// Los activos solo llevan archivos si se pidió adjuntarlos (en un cambio, solo los del cambio). Los archivos se cargan
+	// en memoria mientras quepan (maxAdjuntosEnMemoria en la llamada); los de quien ya no cabe van en porReferencia (Id de
+	// la versión del archivo, para setEntityAttachments), así que todos se envían sin importar el tamaño.
 	@TestVisible
 	private static Map<Id, List<Messaging.EmailFileAttachment>> adjuntos(List<InsurancePolicyParticipant> ps, Boolean todos,
 		InsurancePolicy pol, String aseguradora) {
+		return adjuntos(ps, todos, pol, aseguradora, new Map<Id, List<String>>());
+	}
+
+	@TestVisible
+	private static Map<Id, List<Messaging.EmailFileAttachment>> adjuntos(List<InsurancePolicyParticipant> ps, Boolean todos,
+		InsurancePolicy pol, String aseguradora, Map<Id, List<String>> porReferencia) {
 		Set<Id> ids = new Set<Id>();
 		Set<Id> inactivos = new Set<Id>();
 		for (InsurancePolicyParticipant p : ps) {
@@ -600,7 +609,9 @@ public inherited sharing class ParticipantesPolizaController {
 		Map<Id, List<Map<String, Object>>> archivos = archivosDe(ids);
 		Map<Id, Datetime> cambios = cambiosDe(ps, inactivos);
 		Map<Id, List<Object>> porParticipante = new Map<Id, List<Object>>();
+		Map<Id, List<Object>> sinCargar = new Map<Id, List<Object>>();
 		Set<Id> docIds = new Set<Id>();
+		Set<Id> docsSinCargar = new Set<Id>();
 		Long total = 0;
 		Map<Id, List<Messaging.EmailFileAttachment>> r = new Map<Id, List<Messaging.EmailFileAttachment>>();
 		for (InsurancePolicyParticipant p : ps) {
@@ -623,10 +634,28 @@ public inherited sharing class ParticipantesPolizaController {
 				Object t = ((Map<String, Object>) o).get('tamano');
 				if (t != null) { peso += (Integer) t; }
 			}
-			if (total + peso > 4 * 1024 * 1024) { r.put(p.Id, null); continue; }
+			if (total + peso > maxAdjuntosEnMemoria) {
+				sinCargar.put(p.Id, suyos);
+				for (Object o : suyos) { docsSinCargar.add((Id) ((Map<String, Object>) o).get('id')); }
+				continue;
+			}
 			total += peso;
 			porParticipante.put(p.Id, suyos);
 			for (Object o : suyos) { docIds.add((Id) ((Map<String, Object>) o).get('id')); }
+		}
+		if (!docsSinCargar.isEmpty()) {
+			Map<Id, Id> versionDe = new Map<Id, Id>();
+			for (ContentVersion v : [SELECT Id, ContentDocumentId FROM ContentVersion WHERE ContentDocumentId IN :docsSinCargar AND IsLatest = true]) {
+				versionDe.put(v.ContentDocumentId, v.Id);
+			}
+			for (Id pid : sinCargar.keySet()) {
+				List<String> l = new List<String>();
+				for (Object o : sinCargar.get(pid)) {
+					Id v = versionDe.get((Id) ((Map<String, Object>) o).get('id'));
+					if (v != null) { l.add(v); }
+				}
+				if (!l.isEmpty()) { porReferencia.put(pid, l); }
+			}
 		}
 		if (docIds.isEmpty()) { return r; }
 		Map<Id, ContentVersion> versiones = new Map<Id, ContentVersion>();
