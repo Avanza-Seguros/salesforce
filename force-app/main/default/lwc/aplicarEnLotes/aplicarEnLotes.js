@@ -29,7 +29,7 @@ export async function aplicarEnLotes(movs, enviarLote, config = {}) {
     const total = Math.max(1, Math.ceil(movs.length / tamano));
     const numeros = new Set(movs.map((m) => (vacio(m.endoso) ? '' : String(m.endoso).trim())).filter((x) => x));
     const primaEndoso = total === 1 || numeros.size <= 1;
-    const res = { altas: 0, bajas: 0, cambios: 0, endosos: 0, transaccionId: null, transacciones: {}, solicitud: null, ids: [] };
+    const res = { altas: 0, bajas: 0, cambios: 0, correosOmitidos: 0, endosos: 0, transaccionId: null, transacciones: {}, solicitud: null, ids: [] };
     let solicitud = config.solicitud || 'nueva';
     let solicitudNueva = false;
     for (let n = 0; n < total; n++) {
@@ -47,16 +47,21 @@ export async function aplicarEnLotes(movs, enviarLote, config = {}) {
         try {
             r = await enviarLote(lote, { solicitud, solicitudNueva, primaEndoso, numero: n + 1, total });
         } catch (e) {
-            // Los lotes anteriores ya quedaron aplicados: se avisa cuántos movimientos sí se registraron.
-            e.aplicados = inicio;
-            e.totalMovimientos = movs.length;
-            e.parcial = res;
-            throw e;
+            // El error de Apex llega como objeto de solo lectura: se arma uno nuevo con su mensaje y con cuántos
+            // movimientos sí quedaron aplicados en los lotes anteriores.
+            throw {
+                body: e && e.body,
+                message: (e && e.message) || '',
+                aplicados: inicio,
+                totalMovimientos: movs.length,
+                parcial: res
+            };
         }
         r = r || {};
         res.altas += r.altas || 0;
         res.bajas += r.bajas || 0;
         res.cambios += r.cambios || 0;
+        res.correosOmitidos += r.correosOmitidos || 0;
         res.endosos = Math.max(res.endosos, r.endosos || 0);
         if (!res.transaccionId && r.transaccionId) { res.transaccionId = r.transaccionId; }
         Object.assign(res.transacciones, r.transacciones || {});

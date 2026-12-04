@@ -1676,7 +1676,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
             this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.endosos > 1 ? ` Quedaron en ${r.endosos} endosos de la póliza.` : (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : ''))
-                + (r.solicitud ? ` Solicitud ${r.solicitud}.` : ''), 'success');
+                + (r.solicitud ? ` Solicitud ${r.solicitud}.` : '')
+                + (r.correosOmitidos ? ` ${r.correosOmitidos} correos no se guardaron porque esos asegurados (dependientes) no tienen contacto.` : ''), 'success');
             this.cerrarModal();
             this.vista = 'lista';
             this.revision = null;
@@ -1745,6 +1746,11 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             };
             this.comun = { fecha: this.fechaDefault, endoso: '', motivo: '', comentario: '', solicitud: 'nueva' };
             this.vista = 'revision';
+            // Correos de dependientes sin contacto: no hay dónde guardarlos y se omiten.
+            if (r.correosOmitidos) {
+                this.dispatchEvent(new ShowToastEvent({ title: 'Correos omitidos', variant: 'warning', mode: 'sticky',
+                    message: `${r.correosOmitidos} correos del archivo no se actualizarán: son de asegurados sin contacto (dependientes).` }));
+            }
             // Bajas del archivo de personas que no son asegurados: no se puede hacer nada con ellas, solo se avisa.
             const faltan = r.noEncontrados || [];
             if (faltan.length) {

@@ -253,6 +253,8 @@ public inherited sharing class MovimientosColectivoController {
 		// Altas del archivo de personas que ya están aseguradas (no se duplican; solo se avisa).
 		List<Object> duplicados = new List<Object>();
 		Integer sinCambios = 0;
+		// Correos del archivo de asegurados sin contacto ni cuenta (no se pueden guardar).
+		Integer correosOmitidos = 0;
 		// Renglones ya leídos (nombre, nacimiento, certificado y movimiento): uno repetido no se da de alta dos veces.
 		Map<String, Integer> vistos = new Map<String, Integer>();
 		for (Integer i = 0; i < entrada.size(); i++) {
@@ -295,6 +297,11 @@ public inherited sharing class MovimientosColectivoController {
 			}
 			usados.add((String) a.get('id'));
 			encontrado.put(i, (String) a.get('id'));
+			// Asegurado sin contacto ni cuenta (los dependientes): su correo no tiene dónde guardarse y se omite.
+			if (String.isNotBlank(e.email) && sinRegistroCorreo(a)) {
+				e.email = null;
+				correosOmitidos++;
+			}
 			List<Object> diferencias = diferencias(a, e);
 			// Cambio de nombre o apellidos: la misma persona con otro nombre (no un alta nueva).
 			Boolean otroNombre = e.movimiento == 'Cambio' && llaveNombre((String) a.get('nombre')) != n;
@@ -366,7 +373,7 @@ public inherited sharing class MovimientosColectivoController {
 			}
 		}
 		return new Map<String, Object>{ 'altas' => altasRes, 'bajas' => bajas, 'cambios' => cambios, 'sinCambios' => sinCambios,
-			'noEncontrados' => noEncontrados, 'duplicados' => duplicados };
+			'noEncontrados' => noEncontrados, 'duplicados' => duplicados, 'correosOmitidos' => correosOmitidos };
 	}
 
 	/**
@@ -514,6 +521,7 @@ public inherited sharing class MovimientosColectivoController {
 			for (SObject a : Database.query('SELECT Id FROM Account WHERE Id IN :cuentasCorreo AND IsPersonAccount = true')) { cuentasPersona.add(a.Id); }
 		}
 		List<SObject> correosNuevos = new List<SObject>();
+		Integer correosOmitidos = 0;
 		for (Movimiento m : movs) {
 			if (m.tipo != CAMBIO) { continue; }
 			InsurancePolicyParticipant p = participantes.get(Id.valueOf(m.id));
@@ -522,7 +530,10 @@ public inherited sharing class MovimientosColectivoController {
 			List<String> detalle = cambiarParticipante(p, m.datos, cats);
 			Contact nombreNuevo = cambiarNombre(p, m.datos, p.PrimaryParticipantContactId == null ? null : contactosNombre.get(p.PrimaryParticipantContactId), detalle);
 			if (nombreNuevo != null) { correosNuevos.add(nombreNuevo); }
-			if (String.isNotBlank(m.datos.email)) {
+			// Sin contacto ni cuenta (los dependientes) el correo no tiene dónde guardarse: se omite.
+			if (String.isNotBlank(m.datos.email) && p.PrimaryParticipantContactId == null && p.PrimaryParticipantAccountId == null) {
+				correosOmitidos++;
+			} else if (String.isNotBlank(m.datos.email)) {
 				String nuevo = m.datos.email.trim();
 				String antes = correosActuales.get(p.Id);
 				if (antes == null || !antes.equalsIgnoreCase(nuevo)) {
@@ -571,7 +582,7 @@ public inherited sharing class MovimientosColectivoController {
 		Integer altas = altasPoliza(pol, movs, cats, registro);
 		insert registro;
 		EndosoPoliza.agregar(registro);
-		return new Map<String, Object>{ 'altas' => altas, 'bajas' => bajas, 'cambios' => cambios };
+		return new Map<String, Object>{ 'altas' => altas, 'bajas' => bajas, 'cambios' => cambios, 'correosOmitidos' => correosOmitidos };
 	}
 
 	/**
@@ -1967,11 +1978,16 @@ public inherited sharing class MovimientosColectivoController {
 			l.add(dif('RFC', a.get('rfc'), e.rfc.deleteWhitespace().toUpperCase()));
 		}
 		// Correo: solo en la póliza (ahí el asegurado trae su correo del contacto o cuenta).
-		if (String.isNotBlank(e.email) && a.containsKey('correo')
+		if (String.isNotBlank(e.email) && a.containsKey('correo') && !sinRegistroCorreo(a)
 				&& (a.get('correo') == null || !e.email.trim().equalsIgnoreCase((String) a.get('correo')))) {
 			l.add(dif('Correo', a.get('correo'), e.email.trim()));
 		}
 		return l;
+	}
+
+	// Asegurado de la póliza sin contacto ni cuenta (p. ej. un dependiente): no hay dónde guardar su correo.
+	private static Boolean sinRegistroCorreo(Map<String, Object> a) {
+		return a.containsKey('contactoId') && a.get('contactoId') == null && a.get('cuentaId') == null;
 	}
 
 	/**

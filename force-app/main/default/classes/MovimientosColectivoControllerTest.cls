@@ -1068,4 +1068,33 @@ private class MovimientosColectivoControllerTest {
 			System.assertEquals('En proceso', m.Seguimiento_Solicitud__c, 'Mismo seguimiento que el primer lote');
 		}
 	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Archivo de correos: el de un dependiente sin contacto ni cuenta no se propone ni hace fallar la carga
+	 *               (se omite y se cuenta); el del titular sí se actualiza.
+	 * @return void
+	 */
+	@isTest
+	static void correoDeDependienteSinContactoSeOmite() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		InsurancePolicyParticipant dep = [SELECT Id, PrimaryParticipantContactId, PrimaryParticipantAccountId FROM InsurancePolicyParticipant
+			WHERE InsurancePolicyId = :pol.Id AND RelatedInsPolicyParticipantId != null LIMIT 1];
+		dep.PrimaryParticipantContactId = null;
+		dep.PrimaryParticipantAccountId = null;
+		update dep;
+		Test.startTest();
+		Map<String, Object> rev = MovimientosColectivoController.compararArchivo(pol.Id, JSON.serialize(new List<Object>{
+			new Map<String, Object>{ 'fila' => 2, 'nombreCompleto' => 'María López Ruiz', 'certificado' => '001', 'email' => 'maria@example.com' }
+		}), false);
+		Map<String, Object> r = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new List<Object>{
+			mov('cambio', dep.Id, new Map<String, Object>{ 'email' => 'maria@example.com' })
+		}));
+		Test.stopTest();
+		System.assertEquals(1, rev.get('correosOmitidos'), 'Se avisa el correo que no se puede guardar');
+		System.assertEquals(0, ((List<Object>) rev.get('cambios')).size(), 'No se propone un cambio solo de correo');
+		System.assertEquals(1, r.get('correosOmitidos'));
+		System.assertEquals(0, r.get('cambios'));
+	}
 }
