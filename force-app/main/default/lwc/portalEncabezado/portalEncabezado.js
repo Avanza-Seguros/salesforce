@@ -6,11 +6,14 @@ import { NavigationMixin, CurrentPageReference } from 'lightning/navigation';
 import basePath from '@salesforce/community/basePath';
 import encabezado from '@salesforce/apex/PortalSitioController.encabezado';
 import dashboard from '@salesforce/apex/PortalPolizasController.dashboard';
+// El mismo logo de las plantillas de correo, en azul oscuro para la barra blanca.
+import LOGO from '@salesforce/resourceUrl/Portal_Logo_Avanza';
 
 const DIAS_AVISO = 30;
 
 export default class PortalEncabezado extends NavigationMixin(LightningElement) {
     @api textoInicio = 'Inicio';
+    logoUrl = LOGO;
     @api placeholderBusqueda = 'Busca tu póliza por número, ramo o aseguradora';
 
     datos;

@@ -1,7 +1,8 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con 632 componentes y API 68.0.
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 671, porque ya incluye lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»).
+- **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
 - **Contenido:** solo lo que va a PROD.
@@ -227,3 +228,69 @@ Los otros errores vienen de esos:
    Las de prueba se borraron. Lo mismo se hizo en DEV y UAT, desde Siniestros-en-Claims.
 6. Decidir si se programa el aviso de renovación.
 7. Visto bueno de Avanza a las decisiones de listas, etapas y reglas, que ya están en PROD.
+8. **Activar los flujos del paquete.** Encontrado el 04/12/2026: los 11 flujos se desplegaron como borrador (versión 1) y en PROD ninguno tiene versión activa. Nueve van activos en la rama:
+   - `Enviar_Correo_InsurancePolicy`, que es el de la acción Enviar correo de la póliza;
+   - `Solicitud_Movimientos_Aviso`;
+   - `Enviar_Correo_Oportunidad`;
+   - `Cambia_oportunidad_a_proceso_emision`;
+   - `Set_PriceBook`, `Coverages_QLI_Product`, `Create_Quote_Line_Items_to_Quote`, `Quote_Stage_Accepted` y `Update_Quote_OppValues`, de cotizaciones.
+
+   `Change_Quotes_Status` y `Create_Insured_Policy` van obsoletos en la rama; para ellos no hay que hacer nada.
+
+## Cambios en PROD después de la liberación
+
+Del 30/11 al 04/12/2026 se hicieron en PROD 44 despliegues más, todos con el usuario Administrador Avanza: desde `0AfUn000001S8gPKAS` hasta `0AfUn000001SLddKAG`. Entre todos tocaron 69 componentes.
+
+El 04/12/2026 la rama se igualó a PROD. De cada archivo se tomó la versión que está en PROD:
+- **Si hay un commit con el mismo contenido**, se tomó ese archivo tal cual. Vienen de `claude/vibrant-poitras-b05536`, `claude/affectionate-villani-889a3d`, `claude/clever-elion-67d01a`, `claude/vigorous-brattain-014f90`, `claude/baja-gmm-sin-ligaduras`, `claude/plantilla-por-cliente` y `Siniestros-en-Claims`.
+- **Si ningún commit coincide**, porque se desplegó armado a mano, se tomó el archivo de PROD. Son:
+  - `EndosoPoliza`, `MovimientosColectivoController` y su prueba;
+  - los LWC `movimientosColectivo`, `movimientosFlotilla`, `movimientosUbicaciones` y `portalPolizas`;
+  - `PortalPolizasController` y su prueba;
+  - la plantilla `Bienvenida_GMM_Foxconn`, la app `Avanza_Seguro`, la página `Contact_Record_Page2`, el formato `Account-Account Layout`, y la cola `MIAW_Queue` con su enrutamiento.
+
+Lo que trajeron:
+- **Movimientos de asegurados, vehículos y ubicaciones:**
+  - Los archivos con miles de altas se aplican en lotes de 300 (LWC nuevo `aplicarEnLotes`). Antes fallaban con «Too many DML rows: 10001».
+  - Si un lote falla, se muestra el error real.
+  - El correo de un dependiente sin contacto se omite.
+  - Un nombre sin certificado ni fecha de nacimiento ya no se propone como alta.
+  - Las tablas son más rápidas con miles de registros.
+  - La antigüedad del censo llega al asegurado (campo nuevo `GroupCensusMember.Fecha_Antiguedad__c`).
+- **Correos a asegurados:**
+  - Se usa primero la plantilla del cliente y, si no hay, la del ramo (`PlantillaCorreo`).
+  - Con más de 100 asegurados, el envío sigue en segundo plano (`EnvioCorreosAseguradosBatch`).
+  - Antes de enviar se revisa el cupo diario de correos, y se puede enviar solo a los siguientes 100.
+  - Hay un correo al cliente cuando se concluye la solicitud (`AvisoMovimientoConcluido`, plantilla `Movimiento_Concluido_Cliente`).
+- **Plantillas:**
+  - «Baja GMM» y «Cambio GMM» tienen el diseño final.
+  - «Bienvenida GMM» se renombró en PROD a «Bienvenida GMM FOXCONN» (`Bienvenida_GMM_Foxconn`), con las ligas de Foxconn escritas en la plantilla. Ya no hay una bienvenida general del ramo.
+  - Hay 22 imágenes nuevas en la carpeta Correos Avanza.
+- **Adjuntar documentos de varios asegurados:** se suben por lotes y a quién es cada archivo se detecta con un índice (`ArchivosAseguradoVisibilidad`, `ContentDocumentLinkTrigger` y `clasificadorArchivos`).
+- **Sitio de empresas:**
+  - El logo es el de las plantillas (recurso `Portal_Logo_Avanza`).
+  - «Mis pólizas» sale ordenada en el inicio.
+  - El listado de pólizas ya no muestra primas (`portalPolizas` y `PortalPolizasController`).
+- **Lector de carátulas:** guarda la categoría de la carátula (campo nuevo `InsurancePolicy.Categoria__c`, `policyCreator` y el prompt `Analizador_Poliza_Auto`). En una póliza sin oportunidad, la empresa contratante ya no se crea como asegurado (`PolicyController`).
+- **Oportunidades:** cambios en `colectivoPersonas` y `opportunityCreator`.
+- **Desplegados el 30/11 y el 01/12, sin commit en git:**
+  - la página `Contact_Record_Page2`;
+  - la cola `MIAW_Queue` con su enrutamiento `MIAW_Routing_Config`;
+  - el formato `Account-Account Layout`;
+  - la app `Avanza_Seguro`;
+  - `Opportunity.Prima_Total__c`, que ya no es obligatorio.
+- **Perfiles:** Administrador y «Avanza Operativo» tienen lectura y edición en `Categoria__c`, `Fecha_Antiguedad__c` y `Prima_Total__c`. «Avanza Operativo» es nuevo en la rama y solo lleva eso.
+
+Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
+
+| Manifiesto | Antes | Ahora |
+|---|---|---|
+| `release-prod.xml` | 632 | 671 |
+| `validar-uat.xml` | 626 | 665 |
+
+**Comprobación:**
+- **Comparación:** se recuperó de PROD todo lo del manifiesto y lo desplegado después. Ahora coinciden 798 de los 1,097 archivos, contra 758 antes. Todo el código y las plantillas de esos despliegues coinciden con PROD. Las diferencias que quedan ya estaban el 27/11 y solo son de cómo Salesforce devuelve el XML: el encabezado, `<trackHistory>`, el orden de los permisos y los prompts sin el texto de sus versiones. También quedan los flujos en borrador (punto 8 de «Pendiente en PROD»).
+- **Validación en UAT sin desplegar** (`0AfcU00000CUYOjSAP`):
+  - **Componentes:** los 68 compilan sin errores.
+  - **App `Avanza_Seguro`:** quedó fuera porque usa páginas que solo existen en PROD, como `Cuentas_Avanza` (intento `0AfcU00000CUYJtSAP`).
+  - **Pruebas:** 41 de 126 fallan en UAT porque allá está `PolicyCurrencyService`, de Cobranza, que exige moneda en la póliza. En PROD no existe, y estas mismas versiones pasaron sus pruebas al desplegarse ahí.

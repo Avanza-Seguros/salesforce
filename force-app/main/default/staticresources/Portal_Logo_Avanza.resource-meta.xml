@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Public</cacheControl>
+    <contentType>image/png</contentType>
+    <description>Logo de Avanza Seguro Consultores (el de las plantillas de correo, en azul oscuro) para el encabezado del sitio Avanza Empresas.</description>
+</StaticResource>

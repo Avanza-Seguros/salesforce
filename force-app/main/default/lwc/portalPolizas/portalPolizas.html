@@ -56,11 +56,6 @@
                         <div class="n">{totalVigentes}</div>
                         <div class="s">{textoDePolizas}</div>
                     </div>
-                    <div lwc:if={primaEnVigorTexto} class="glass">
-                        <div class="l">Prima en vigor</div>
-                        <div class="n">{primaEnVigorTexto}</div>
-                        <div class="s">suma de sus primas</div>
-                    </div>
                 </div>
             </section>
 
@@ -96,7 +91,7 @@
                     <div lwc:else class="tbox">
                         <table>
                             <thead>
-                                <tr><th>Póliza</th><th>Ramo · Aseguradora</th><th>Estado</th><th>Vigencia</th><th class="r">Prima</th><th><span class="oculto">Acciones</span></th></tr>
+                                <tr><th>Póliza</th><th>Ramo · Aseguradora</th><th>Estado</th><th>Vigencia</th><th><span class="oculto">Acciones</span></th></tr>
                             </thead>
                             <tbody>
                                 <template for:each={polizasFiltradas} for:item="p">
@@ -107,6 +102,8 @@
                                                 <div>
                                                     <div class="nm"><button class="link link_poliza" data-id={p.id} onclick={handleAbrir} title={p.textoAbrir}>Póliza {p.numero}</button></div>
                                                     <div lwc:if={p.subPoliza} class="sb ell" title={p.subPoliza}>{p.subPoliza}</div>
+                                                    <div lwc:if={p.contratanteTexto} class="sb ell" title={p.contratanteTexto}>{p.contratanteTexto}</div>
+                                                    <div lwc:if={p.categoriaTexto} class="sb ell" title={p.categoriaTexto}>{p.categoriaTexto}</div>
                                                 </div>
                                             </div>
                                         </td>
@@ -118,8 +115,10 @@
                                             <span class={p.estadoClase}><span class="dot"></span>{p.estadoTexto}</span>
                                             <div lwc:if={p.tieneVencido} class="sb texto_error">Pago vencido: {p.montoVencidoTexto}</div>
                                         </td>
-                                        <td>{p.vigencia}</td>
-                                        <td class="r money">{p.primaTexto}</td>
+                                        <td>
+                                            <div>{p.vigencia}</div>
+                                            <div lwc:if={p.datosCaratula} class="sb">{p.datosCaratula}</div>
+                                        </td>
                                         <td class="r">
                                             <button class="link" data-id={p.id} onclick={handleAbrir} aria-label={p.textoAbrir}>Ver detalle ›</button>
                                         </td>
@@ -166,11 +165,7 @@
                         </div>
                     </div>
                     <div class="hero-side">
-                        <div class={claseGlassPrima}>
-                            <div class="l">Prima total</div>
-                            <div class="n">{detalle.poliza.primaTexto}</div>
-                            <div lwc:if={detalle.poliza.formaPagoMoneda} class="s">{detalle.poliza.formaPagoMoneda}</div>
-                        </div>
+                        <!-- El sitio no muestra la prima total de la póliza (la de cada asegurado sí, en su pestaña). -->
                         <template lwc:if={detalle.poliza.tieneVencido}>
                             <div class="glass">
                                 <div class="l">Pago vencido</div>
@@ -226,7 +221,8 @@
                         </template>
                     </template>
 
-                    <div class="bloque">
+                    <!-- Documentos: la sección solo aparece cuando la póliza tiene documentos que el cliente puede ver. -->
+                    <div lwc:if={hayDocumentos} class="bloque">
                         <h3 class="sec">Documentos</h3>
                         <template lwc:if={hayDocumentos}>
                             <div lwc:if={errorDescarga} class="aviso aviso_error" role="alert">{errorDescarga}</div>
@@ -257,7 +253,6 @@
                                 </template>
                             </ul>
                         </template>
-                        <div lwc:else class="empty">No hay documentos disponibles para esta póliza.</div>
                     </div>
                 </section>
 
@@ -350,7 +345,7 @@
                     <template lwc:elseif={pestanaVigencias.datos}>
                         <div class="tbox">
                             <table>
-                                <thead><tr><th>Vigencia</th><th>Número de póliza</th><th>Renovación</th><th>Estado</th><th class="r">Prima</th><template lwc:if={conPagos}><th class="r">Pagado</th><th class="r">Pendiente</th></template></tr></thead>
+                                <thead><tr><th>Vigencia</th><th>Número de póliza</th><th>Renovación</th><th>Estado</th><template lwc:if={conPagos}><th class="r">Pagado</th><th class="r">Pendiente</th></template></tr></thead>
                                 <tbody>
                                     <template for:each={pestanaVigencias.datos.vigencias} for:item="v">
                                         <tr key={v.id} class={v.clase}>
@@ -369,7 +364,6 @@
                                             <td>{v.numero}</td>
                                             <td>{v.renovacion}</td>
                                             <td><span lwc:if={v.estado} class={v.estadoClase}><span class="dot"></span>{v.estado}</span></td>
-                                            <td class="r money">{v.primaTexto}</td>
                                             <template lwc:if={conPagos}>
                                                 <td class="r">{v.pagadoTexto}</td>
                                                 <td class="r money">{v.pendienteTexto}</td>

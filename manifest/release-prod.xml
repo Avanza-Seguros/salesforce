@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
+        <members>ArchivosAseguradoVisibilidad</members>
+        <members>ArchivosAseguradoVisibilidadTest</members>
         <members>AseguradosController</members>
         <members>AseguradosControllerTest</members>
         <members>AvisoMovimientoConcluido</members>
@@ -32,6 +34,7 @@
         <members>EndosoPoliza</members>
         <members>EnvioCorreoPlantilla</members>
         <members>EnvioCorreoPlantillaTest</members>
+        <members>EnvioCorreosAseguradosBatch</members>
         <members>FlotillaComparativoPdfController</members>
         <members>FlotillaController</members>
         <members>FlotillaControllerTest</members>
@@ -59,6 +62,8 @@
         <members>PdfOpportunityCreatorController</members>
         <members>PdfOpportunityCreatorControllerTest</members>
         <members>PdfProcessorController</members>
+        <members>PlantillaCorreo</members>
+        <members>PlantillaCorreoTest</members>
         <members>PolicyController</members>
         <members>PolicyControllerTest</members>
         <members>PolizaNumeroUnico</members>
@@ -94,6 +99,7 @@
     </types>
     <types>
         <members>BienPolizaVigenciaTrigger</members>
+        <members>ContentDocumentLinkTrigger</members>
         <members>PolizaReglasTrigger</members>
         <name>ApexTrigger</name>
     </types>
@@ -111,6 +117,10 @@
         <members>Quote.Quote</members>
         <members>QuoteLineItem.Quote_Line_Items</members>
         <name>CompactLayout</name>
+    </types>
+    <types>
+        <members>Avanza_Seguro</members>
+        <name>CustomApplication</name>
     </types>
     <types>
         <members>Account.PersonAssistantName</members>
@@ -177,6 +187,7 @@
         <members>GroupCensus.Oportunidad__c</members>
         <members>GroupCensusMember.Certificado__c</members>
         <members>GroupCensusMember.Edad__c</members>
+        <members>GroupCensusMember.Fecha_Antiguedad__c</members>
         <members>GroupCensusMember.Prima__c</members>
         <members>GroupCensusMember.RFC__c</members>
         <members>GroupCensusMember.Suma_Asegurada__c</members>
@@ -208,6 +219,7 @@
         <members>InsurancePolicy.Aseguradora__c</members>
         <members>InsurancePolicy.BillingType</members>
         <members>InsurancePolicy.CLABE__c</members>
+        <members>InsurancePolicy.Categoria__c</members>
         <members>InsurancePolicy.Derecho_Poliza__c</members>
         <members>InsurancePolicy.Descuento__c</members>
         <members>InsurancePolicy.Financiamiento__c</members>
@@ -498,18 +510,40 @@
     </types>
     <types>
         <members>Correos_Avanza</members>
+        <members>Correos_Avanza/Correo_GMM_Auna_Qr_Android</members>
+        <members>Correos_Avanza/Correo_GMM_Auna_Qr_Ios</members>
         <members>Correos_Avanza/Correo_GMM_Dra_Portapapeles</members>
         <members>Correos_Avanza/Correo_GMM_Dra_Pulgar</members>
         <members>Correos_Avanza/Correo_GMM_Dra_Saludando</members>
         <members>Correos_Avanza/Correo_GMM_Dra_Senalando</members>
+        <members>Correos_Avanza/Correo_GMM_Hero_Bienvenida</members>
         <members>Correos_Avanza/Correo_GMM_Hero_Fondo</members>
+        <members>Correos_Avanza/Correo_GMM_Hero_Fondo_Baja</members>
+        <members>Correos_Avanza/Correo_GMM_Hero_Fondo_Cambio</members>
+        <members>Correos_Avanza/Correo_GMM_Hero_Fondo_Mov</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Alerta</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Ambulancia</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Celular</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Corazon</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Credencial</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Diente</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Documento</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Escudo</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Lupa</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Maternidad</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Porcentaje</members>
         <members>Correos_Avanza/Correo_GMM_Icono_Reloj</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Sobre</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Telefono_Fijo</members>
+        <members>Correos_Avanza/Correo_GMM_Icono_Whatsapp</members>
+        <members>Correos_Avanza/Correo_GMM_Logo_Auna</members>
         <members>Correos_Avanza/Correo_GMM_Logo_Avanza_Blanco</members>
+        <members>Correos_Avanza/Correo_GMM_Logo_Nyl</members>
+        <members>Correos_Avanza/Correo_GMM_Muela_Dental</members>
+        <members>Correos_Avanza/Correo_GMM_Pie_Logo</members>
+        <members>Correos_Avanza/Correo_GMM_Smnyl_Qr_Android</members>
+        <members>Correos_Avanza/Correo_GMM_Smnyl_Qr_Ios</members>
+        <members>Correos_Avanza/Correo_GMM_Video_Portada</members>
         <members>Correos_Avanza/Correo_Icono_Correo</members>
         <members>Correos_Avanza/Correo_Icono_WhatsApp</members>
         <members>Correos_Avanza/Correo_Logo_Avanza</members>
@@ -518,10 +552,11 @@
     <types>
         <members>Empresas/Aviso_Renovacion_Poliza</members>
         <members>Empresas/Baja_GMM</members>
-        <members>Empresas/Bienvenida_GMM</members>
+        <members>Empresas/Bienvenida_GMM_Foxconn</members>
         <members>Empresas/Cambio_GMM</members>
         <members>Empresas/Cotizacion_Auto_Comparativo</members>
         <members>Empresas/Cotizacion_Auto_Una_Opcion</members>
+        <members>Empresas/Movimiento_Concluido_Cliente</members>
         <members>Empresas/Renovacion_GMM_Contributoria</members>
         <name>EmailTemplate</name>
     </types>
@@ -532,6 +567,7 @@
     <types>
         <members>Aseguradora_P_gina_de_registro</members>
         <members>Aseguradora_P_gina_de_registro1</members>
+        <members>Contact_Record_Page2</members>
         <members>Insurance_Policy_Record_Page</members>
         <name>FlexiPage</name>
     </types>
@@ -573,6 +609,7 @@
         <name>GlobalValueSet</name>
     </types>
     <types>
+        <members>Account-Account Layout</members>
         <members>Account-Business Account Layout</members>
         <members>Aseguradora__c-Formato Aseguradora</members>
         <members>Case-Case Layout</members>
@@ -591,6 +628,7 @@
         <name>Layout</name>
     </types>
     <types>
+        <members>aplicarEnLotes</members>
         <members>avisoRenovacionPoliza</members>
         <members>buscadorRegistro</members>
         <members>cargaMasivaPolizas</members>
@@ -656,10 +694,19 @@
     </types>
     <types>
         <members>Admin</members>
+        <members>Avanza Operativo</members>
         <members>Partner Community Avanza</members>
         <members>Partner Community User</members>
         <members>Standard Partner Community</members>
         <name>Profile</name>
+    </types>
+    <types>
+        <members>MIAW_Queue</members>
+        <name>Queue</name>
+    </types>
+    <types>
+        <members>MIAW_Routing_Config</members>
+        <name>QueueRoutingConfig</name>
     </types>
     <types>
         <members>InsurancePolicy.Aviso_Renovacion</members>
@@ -695,6 +742,7 @@
         <members>Correo_Fuente_Annifont</members>
         <members>Correo_Fuente_Gilroy_Extrabold</members>
         <members>Correo_Fuente_Gilroy_Medium</members>
+        <members>Portal_Logo_Avanza</members>
         <members>fuentes_pdf</members>
         <name>StaticResource</name>
     </types>

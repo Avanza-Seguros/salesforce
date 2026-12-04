@@ -3,7 +3,8 @@
  * @author: Sergio Uribe Toledo - Volestra
  * @description: Pólizas (InsurancePolicy) del cliente que entra al sitio Avanza Seguro.
  *   El usuario del sitio ve solo las pólizas de su cuenta: donde su cuenta es el asegurado titular
- *   (NameInsuredId) o donde él aparece como participante activo (por cuenta o por contacto).
+ *   (NameInsuredId), o lo es una de sus cuentas filiales (cuentas hijas por ParentId), o donde él aparece como
+ *   participante activo (por cuenta o por contacto).
  *   El filtro por cuenta/contacto del usuario es la frontera de seguridad: se aplica siempre en el
  *   servidor, por eso la clase no depende de reglas de compartición del sitio.
  *   Vista previa: un usuario interno con el permiso personalizado Portal_Polizas_Vista_Previa puede elegir
@@ -39,6 +40,10 @@ public without sharing class PortalPolizasController {
 		@AuraEnabled public String descripcion;
 		@AuraEnabled public String titular;
 		@AuraEnabled public String miRol;
+		/** Solo en el listado: datos de la carátula para identificar la póliza. */
+		@AuraEnabled public Integer asegurados;
+		@AuraEnabled public String categoria;
+		@AuraEnabled public Decimal sumaAsegurada;
 	}
 
 	public class Documento {
@@ -336,7 +341,8 @@ public without sharing class PortalPolizasController {
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Busca cuentas titulares de pólizas para la vista previa de administrador.
 	 * @param texto: Parte del nombre de la cuenta (mínimo 2 letras)
-	 * @return Hasta 20 cuentas con su número de pólizas como titular
+	 * @return Hasta 20 cuentas con su número de pólizas como titular (las cuentas padre suman las de sus filiales
+	 * directas, así aparece también un grupo cuyas pólizas están solo en sus filiales)
 	 */
 	@AuraEnabled(cacheable=true)
 	public static List<Cuenta> buscarCuentas(String texto) {
@@ -346,6 +352,7 @@ public without sharing class PortalPolizasController {
 		List<Cuenta> salida = new List<Cuenta>();
 		if (String.isBlank(texto) || texto.trim().length() < 2) { return salida; }
 		String patron = '%' + texto.trim().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%';
+		Map<Id, Cuenta> porId = new Map<Id, Cuenta>();
 		for (AggregateResult ar : [
 			SELECT NameInsuredId cuenta, NameInsured.Name nombre, COUNT(Id) n
 			FROM InsurancePolicy
@@ -354,13 +361,44 @@ public without sharing class PortalPolizasController {
 			ORDER BY NameInsured.Name
 			LIMIT 20
 		]) {
-			Cuenta c = new Cuenta();
-			c.id = (Id) ar.get('cuenta');
-			c.nombre = (String) ar.get('nombre');
-			c.polizas = (Integer) ar.get('n');
-			salida.add(c);
+			sumarCuenta(porId, (Id) ar.get('cuenta'), (String) ar.get('nombre'), (Integer) ar.get('n'));
+		}
+		for (AggregateResult ar : [
+			SELECT NameInsured.ParentId cuenta, NameInsured.Parent.Name nombre, COUNT(Id) n
+			FROM InsurancePolicy
+			WHERE NameInsured.ParentId != null AND NameInsured.Parent.Name LIKE :patron
+			GROUP BY NameInsured.ParentId, NameInsured.Parent.Name
+			ORDER BY NameInsured.Parent.Name
+			LIMIT 20
+		]) {
+			sumarCuenta(porId, (Id) ar.get('cuenta'), (String) ar.get('nombre'), (Integer) ar.get('n'));
+		}
+		Map<String, List<Cuenta>> porNombre = new Map<String, List<Cuenta>>();
+		for (Cuenta c : porId.values()) {
+			String k = c.nombre == null ? '' : c.nombre.toLowerCase();
+			if (!porNombre.containsKey(k)) { porNombre.put(k, new List<Cuenta>()); }
+			porNombre.get(k).add(c);
+		}
+		List<String> nombres = new List<String>(porNombre.keySet());
+		nombres.sort();
+		for (String k : nombres) {
+			for (Cuenta c : porNombre.get(k)) {
+				if (salida.size() < 20) { salida.add(c); }
+			}
 		}
 		return salida;
+	}
+
+	static void sumarCuenta(Map<Id, Cuenta> porId, Id id, String nombre, Integer n) {
+		Cuenta c = porId.get(id);
+		if (c == null) {
+			c = new Cuenta();
+			c.id = id;
+			c.nombre = nombre;
+			c.polizas = 0;
+			porId.put(id, c);
+		}
+		c.polizas += n == null ? 0 : n;
 	}
 
 	/**
@@ -380,11 +418,80 @@ public without sharing class PortalPolizasController {
 			for (InsurancePolicy p : Database.query(consulta() + ' WHERE Id IN :ids ORDER BY ExpirationDate DESC NULLS LAST, Name')) {
 				salida.add(convertir(p, roles.get(p.Id)));
 			}
+			datosCaratula(salida);
 			return salida;
 		} catch (AuraHandledException e) {
 			throw e;
 		} catch (Exception e) {
 			throw error(e);
+		}
+	}
+
+	/** Roles que no son asegurados (misma regla que PortalPolizasPestanas.esAsegurado). */
+	static final List<String> ROLES_NO_ASEGURADO = new List<String>{ 'contrat', 'benefic', 'pagador', 'owner', 'policyholder' };
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Datos de la carátula que ayudan a distinguir pólizas parecidas en el listado (p. ej. varias GMM
+	 * colectivas del mismo contratante): asegurados vigentes, la categoría (la de la carátula o, si la póliza no la
+	 * tiene, las de sus asegurados) y la suma asegurada de la cobertura básica.
+	 * Los asegurados solo se cuentan en las pólizas donde el usuario es el contratante.
+	 * @param polizas: Pólizas del listado
+	 * @return void
+	 */
+	@TestVisible
+	static void datosCaratula(List<Poliza> polizas) {
+		Map<Id, Poliza> porId = new Map<Id, Poliza>();
+		Set<Id> propias = new Set<Id>();
+		for (Poliza p : polizas) {
+			porId.put(p.id, p);
+			if (p.miRol == 'Titular') { propias.add(p.id); }
+		}
+		if (porId.isEmpty()) { return; }
+		Map<Id, Set<String>> categorias = new Map<Id, Set<String>>();
+		if (!propias.isEmpty()) {
+			// Role es selección múltiple (no se agrupa): se excluyen en el filtro los valores que no son asegurado.
+			List<String> excluidos = new List<String>();
+			for (Schema.PicklistEntry pe : InsurancePolicyParticipant.Role.getDescribe().getPicklistValues()) {
+				String v = pe.getValue().toLowerCase();
+				for (String r : ROLES_NO_ASEGURADO) {
+					if (v.contains(r)) { excluidos.add('\'' + String.escapeSingleQuotes(pe.getValue()) + '\''); break; }
+				}
+			}
+			String soql = 'SELECT InsurancePolicyId pol, Categoria__c cat, COUNT(Id) n FROM InsurancePolicyParticipant '
+				+ 'WHERE InsurancePolicyId IN :propias AND Motivo_Baja__c = null '
+				+ 'AND (IsActiveParticipant != false OR EffectiveToDate = null) '
+				+ (excluidos.isEmpty() ? '' : 'AND Role EXCLUDES (' + String.join(excluidos, ',') + ') ')
+				+ 'GROUP BY InsurancePolicyId, Categoria__c LIMIT 2000';
+			for (AggregateResult ar : (List<AggregateResult>) Database.query(soql)) {
+				Id pid = (Id) ar.get('pol');
+				Poliza p = porId.get(pid);
+				p.asegurados = (p.asegurados == null ? 0 : p.asegurados) + (Integer) ar.get('n');
+				String cat = (String) ar.get('cat');
+				if (String.isNotBlank(cat)) {
+					if (!categorias.containsKey(pid)) { categorias.put(pid, new Set<String>()); }
+					categorias.get(pid).add(cat.trim());
+				}
+			}
+		}
+		for (Id pid : categorias.keySet()) {
+			// La categoría de la carátula (campo de la póliza) tiene prioridad sobre los códigos de los asegurados.
+			if (porId.get(pid).categoria != null) { continue; }
+			List<String> l = new List<String>(categorias.get(pid));
+			l.sort();
+			porId.get(pid).categoria = l.size() > 3
+				? String.join(new List<String>{ l[0], l[1], l[2] }, ', ') + '…' : String.join(l, ', ');
+		}
+		Set<Id> ids = porId.keySet();
+		for (InsurancePolicyCoverage c : [
+			SELECT InsurancePolicyId, LimitAmount FROM InsurancePolicyCoverage
+			WHERE InsurancePolicyId IN :ids AND (CoverageName LIKE 'BÁSICA%' OR CoverageName LIKE 'BASICA%')
+				AND LimitAmount > 0
+			LIMIT 2000
+		]) {
+			Poliza p = porId.get(c.InsurancePolicyId);
+			if (p.sumaAsegurada == null || c.LimitAmount > p.sumaAsegurada) { p.sumaAsegurada = c.LimitAmount; }
 		}
 	}
 
@@ -414,6 +521,7 @@ public without sharing class PortalPolizasController {
 				WHERE LinkedEntityId = :policyId AND Visibility = 'AllUsers'
 				ORDER BY ContentDocument.LastModifiedDate DESC LIMIT 50
 			]) {
+				if (esCaratula(l.ContentDocument.Title)) { continue; }
 				Documento doc = new Documento();
 				doc.id = l.ContentDocumentId;
 				doc.titulo = l.ContentDocument.Title;
@@ -428,6 +536,18 @@ public without sharing class PortalPolizasController {
 		} catch (Exception e) {
 			throw error(e);
 		}
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Las carátulas de póliza no se muestran ni se descargan en el sitio, aunque estén publicadas.
+	 * @param titulo: Título del archivo
+	 * @return true si el título dice «carátula» (con o sin acento, sin importar mayúsculas)
+	 */
+	@TestVisible
+	static Boolean esCaratula(String titulo) {
+		return titulo != null && titulo.toLowerCase().replace('á', 'a').contains('caratula');
 	}
 
 	/** Tope del archivo que se entrega por Apex (la respuesta va en base64 y crece ~33%). */
@@ -464,6 +584,9 @@ public without sharing class PortalPolizasController {
 				SELECT Title, FileExtension, FileType, ContentSize, VersionData
 				FROM ContentVersion WHERE ContentDocumentId = :documentId AND IsLatest = true LIMIT 1
 			];
+			if (esCaratula(v.Title)) {
+				throw new AuraHandledException('El documento no existe o no tienes acceso a él.');
+			}
 			if (v.ContentSize > MAX_BYTES_DESCARGA) {
 				throw new AuraHandledException('El documento es demasiado grande para descargarlo aquí. Pídelo a tu asesor.');
 			}
@@ -545,7 +668,10 @@ public without sharing class PortalPolizasController {
 		if (cuenta == null && contacto == null) { return roles; }
 
 		if (cuenta != null) {
-			for (InsurancePolicy p : [SELECT Id FROM InsurancePolicy WHERE NameInsuredId = :cuenta LIMIT 2000]) {
+			// Las pólizas de las cuentas filiales (cuentas hijas por ParentId) son también del grupo: el usuario de la
+			// cuenta padre las ve como contratante.
+			Set<Id> grupo = cuentasDelGrupo(cuenta);
+			for (InsurancePolicy p : [SELECT Id FROM InsurancePolicy WHERE NameInsuredId IN :grupo LIMIT 2000]) {
 				roles.put(p.Id, 'Titular');
 			}
 		}
@@ -562,6 +688,32 @@ public without sharing class PortalPolizasController {
 			}
 		}
 		return roles;
+	}
+
+	/** Niveles de cuentas filiales que se recorren debajo de la cuenta del usuario. */
+	static final Integer NIVELES_GRUPO = 5;
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: La cuenta y sus filiales: las cuentas que cuelgan de ella por ParentId (hijas, nietas…, hasta
+	 * NIVELES_GRUPO niveles). Solo baja en la jerarquía: nunca incluye la cuenta padre ni las hermanas.
+	 * @param cuenta: Cuenta del usuario
+	 * @return Cuenta y filiales
+	 */
+	public static Set<Id> cuentasDelGrupo(Id cuenta) {
+		Set<Id> grupo = new Set<Id>();
+		if (cuenta == null) { return grupo; }
+		grupo.add(cuenta);
+		Set<Id> nivel = new Set<Id>{ cuenta };
+		for (Integer i = 0; i < NIVELES_GRUPO && !nivel.isEmpty(); i++) {
+			Set<Id> siguiente = new Set<Id>();
+			for (Account a : [SELECT Id FROM Account WHERE ParentId IN :nivel LIMIT 2000]) {
+				if (grupo.add(a.Id)) { siguiente.add(a.Id); }
+			}
+			nivel = siguiente;
+		}
+		return grupo;
 	}
 
 	/**
@@ -584,7 +736,7 @@ public without sharing class PortalPolizasController {
 	static String consulta() {
 		return 'SELECT Id, Name, toLabel(Ramo__c), toLabel(PolicyType), Aseguradora__r.Name, toLabel(Status), IsActive, '
 			+ 'EffectiveDate, ExpirationDate, PremiumAmount, Moneda__c, toLabel(PremiumFrequency), '
-			+ 'PolicyDescription, NameInsured.Name '
+			+ 'PolicyDescription, NameInsured.Name, Categoria__c '
 			+ 'FROM InsurancePolicy';
 	}
 
@@ -613,6 +765,7 @@ public without sharing class PortalPolizasController {
 		// Sin Cobranza no hay próximo pago, vencido ni por pagar confiables, y el bien asegurado lo llenaba Cobranza.
 		o.descripcion = p.PolicyDescription;
 		o.titular = p.NameInsured?.Name;
+		o.categoria = String.isBlank(p.Categoria__c) ? null : p.Categoria__c;
 		o.miRol = rol;
 		return o;
 	}

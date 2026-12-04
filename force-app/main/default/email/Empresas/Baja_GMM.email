@@ -1,82 +1,123 @@
-<!DOCTYPE html>
-<html lang="es">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Confirmación de baja</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NOMBRE}}, confirmación de baja de tu Seguro de Gastos Médicos Mayores</title>
+<style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } }
+</style>
 </head>
-<body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;">
-<tr><td align="center" style="padding:20px 10px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;border:1px solid #D5DEEE;">
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:'Gilroy', Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Adjuntamos tu documento de baja. Te explicamos qué signi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ica y cómo puedes seguir protegido.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
 
-  <!-- Encabezado -->
-  <tr><td style="background:#1F4E9C;color:#ffffff;padding:30px 30px 25px 30px;text-align:center;">
-    <div style="font-size:26px;font-weight:bold;">Confirmación de baja</div>
-    <div style="font-size:16px;margin-top:6px;">De tu Seguro de Gastos Médicos Mayores</div>
-  </td></tr>
-
-  <!-- Saludo -->
-  <tr><td style="padding:25px 30px 10px 30px;font-size:15px;line-height:22px;">
-    Hola <strong>{{NOMBRE_ASEGURADO}}</strong>,<br><br>
-    Te informamos que se realizó tu baja de la póliza colectiva de Seguro de Gastos Médicos Mayores.
-    Agradecemos el tiempo que formaste parte de ella.
-  </td></tr>
-
-  <!-- Datos de la baja -->
-  <tr><td style="padding:10px 30px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3FB;border-left:4px solid #1F4E9C;">
-      <tr><td style="padding:15px 18px;font-size:14px;line-height:21px;">
-        <strong style="color:#1F4E9C;">En este correo encontrarás:</strong><br>
-        El documento de baja de tu seguro de Gastos Médicos Mayores con <strong>{{ASEGURADORA}}</strong>.<br><br>
-        <span style="color:#1F4E9C;">Póliza:</span> {{POLIZA}} &nbsp;|&nbsp;
-        <span style="color:#1F4E9C;">Certificado:</span> {{CERTIFICADO}}<br>
-        <span style="color:#1F4E9C;">Vigencia de la póliza:</span> {{VIGENCIA}}
-      </td></tr>
-    </table>
-  </td></tr>
-
-  <!-- Qué significa -->
-  <tr><td style="padding:20px 30px 5px 30px;font-size:15px;line-height:22px;">
-    <div style="font-size:17px;font-weight:bold;color:#1F4E9C;margin-bottom:6px;">¿Qué significa tu baja?</div>
-    A partir de la fecha indicada en el documento adjunto ya no cuentas con la cobertura de esta póliza, ni tú ni tus
-    dependientes registrados. Te recomendamos conservar el documento para cualquier aclaración.
-  </td></tr>
-
-  <!-- Continuidad -->
-  <tr><td style="padding:15px 30px 5px 30px;border-top:1px solid #D5DEEE;font-size:15px;line-height:22px;">
-    <div style="font-size:17px;font-weight:bold;color:#1F4E9C;margin-bottom:6px;">No te quedes sin protección</div>
-    Si deseas conservar un seguro de gastos médicos de forma individual, podemos ayudarte a encontrar la mejor opción
-    para ti y tu familia, considerando tu antigüedad cuando la aseguradora lo permita.
-  </td></tr>
-  <tr><td style="padding:10px 30px 20px 30px;">
-    <a href="mailto:{{CORREO_SERVICIO}}" style="display:inline-block;background:#1F4E9C;color:#ffffff;text-decoration:none;padding:10px 22px;font-size:14px;font-weight:bold;">Solicitar asesoría</a>
-  </td></tr>
-
-  <!-- Dudas -->
-  <tr><td style="padding:15px 30px 20px 30px;border-top:1px solid #D5DEEE;font-size:15px;line-height:22px;">
-    <div style="font-size:17px;font-weight:bold;color:#1F4E9C;margin-bottom:6px;">¿Tienes dudas?</div>
-    Si tienes alguna pregunta sobre tu baja o sobre un reembolso o trámite en curso, escríbenos a
-    <a href="mailto:{{CORREO_SERVICIO}}" style="color:#1F4E9C;font-weight:bold;">{{CORREO_SERVICIO}}</a>.
-  </td></tr>
-
-  <!-- Otros seguros -->
-  <tr><td style="background:#EEF3FB;padding:20px 30px;font-size:14px;line-height:21px;text-align:center;">
-    En <strong>Avanza Seguro Consultores</strong> contamos con una amplia gama de seguros para cubrir tus necesidades:<br>
-    <span style="color:#1F4E9C;font-weight:bold;">Gastos Médicos · Educación · Retiro · Vida · Auto · Mascotas</span><br><br>
-    Contáctanos si deseas una asesoría gratuita.
-  </td></tr>
-
-  <!-- Pie -->
-  <tr><td style="background:#1F4E9C;color:#ffffff;padding:18px 30px;text-align:center;font-size:14px;font-weight:bold;">
-    Avanza Seguro Consultores | Contigo siempre
-  </td></tr>
-  <tr><td style="padding:15px 30px;font-size:10px;line-height:14px;color:#777777;">
-    Este correo electrónico y sus archivos anexos podrían contener información confidencial y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje y elimínalo.
-  </td></tr>
-
-</table>
+<tr><td background="{{IMG_HERO_FONDO_BAJA}}" bgcolor="#5A3FB8" valign="top" style="background:#5A3FB8 url('{{IMG_HERO_FONDO_BAJA}}') center top / cover no-repeat;padding:0;height:340px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="padding:40px 20px 0 20px;text-align:center;">
+    <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="210" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto 36px auto;border:0;width:210px;height:auto;">
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:42px;line-height:1.1;font-weight:800;color:#F2F5FB;">Con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmación de baja</div>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;color:#F2F5FB;padding:14px 0 0 0;">de tu Seguro de <strong style="color:#21CCFF;">Gastos Médicos Mayores</strong></div>
+    <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:18px;color:#E6E0FF;padding:12px 0 60px 0;">Que nada te detenga</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE}}:</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td valign="bottom" style="padding-right:12px;">
+      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Te informamos que se realizó tu <strong style='color:#6C6C6B;'>baja de la póliza colectiva</strong> de Seguro de Gastos Médicos Mayores. Agradecemos el tiempo que formaste parte de ella.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+        <td align="center" style="background:#EEEEEE;border-radius:14px;padding:14px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;text-align:center;" bgcolor="#EEEEEE">¡Hola! Soy la <strong style="color:#005AB4;">Doctora Dalia</strong> y te explico<br>lo que necesitas saber sobre tu baja.</td>
+      </tr></table>
+    </td>
+    <td valign="bottom" width="96" align="right"><img src="{{IMG_DRA_SALUDANDO}}" width="96" alt="Doctora Dalia" style="display:block;border:0;width:96px;height:auto;"></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:28px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">En este correo encontrarás</div>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:0;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Documento de baja</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">De tu Seguro de Gastos Médicos Mayores con {{ASEGURADORA}}. Lo encontrarás adjunto a <span style='white-space:nowrap;'>este correo.</span></div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:1px solid #6C6C6B;border-radius:16px;border-collapse:separate;margin-top:14px;" bgcolor="#FFFFFF">
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Aseguradora</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{ASEGURADORA}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Póliza</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{POLIZA}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{CERTIFICADO}}</td></tr>
+  </table>
+</td></tr>
+<tr><td style="padding:20px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
+    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Qué signi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ica tu baja?</div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ALERTA}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Fin de tu cobertura</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">A partir de la fecha indicada en el documento adjunto ya no cuentas con la cobertura de esta póliza, ni tus dependientes registrados.</div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Conserva tu documento</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Te recomendamos guardar el documento de baja para cualquier aclaración futura.</div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:40px 0 0 0;"><table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#022843;" bgcolor="#022843"><tr><td style="padding:34px 34px 38px 34px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td valign="middle" style="padding:0 6px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Seguimos contigo</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#FFFFFF;text-align:left;">NO TE QUEDES SIN PROTECCIÓN</div>
+      <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.55;color:#DCE8F3;padding-top:10px;">Si deseas conservar un seguro de gastos médicos de forma individual, podemos ayudarte a encontrar la mejor opción para ti y tu familia.</div></td>
+    <td width="96" valign="middle" align="right"><img src="{{IMG_DRA_PULGAR}}" width="90" alt="" style="display:block;border:0;width:90px;height:auto;"></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:22px;"><tr>
+    <td width="50%" valign="top" style="padding:0 6px;">
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#0A3858;border:1px solid #1C4A6E;border-radius:16px;" bgcolor="#0A3858"><tr><td style="padding:18px 16px 20px 16px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
+        <table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr><td><img src="{{IMG_ICONO_CORAZON}}" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px;"></td></tr></table>
+        <div style="font-size:16px;font-weight:800;color:#FFFFFF;padding-top:10px;">Para ti y tu familia</div>
+        <div style="font-size:14px;line-height:1.5;color:#C6D7E6;padding-top:4px;">Te ayudamos a elegir el plan individual que mejor se adapte a lo que necesitas.</div>
+      </td></tr></table></td>
+    <td width="50%" valign="top" style="padding:0 6px;">
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#0A3858;border:1px solid #1C4A6E;border-radius:16px;" bgcolor="#0A3858"><tr><td style="padding:18px 16px 20px 16px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
+        <table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr><td><img src="{{IMG_ICONO_RELOJ}}" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px;"></td></tr></table>
+        <div style="font-size:16px;font-weight:800;color:#FFFFFF;padding-top:10px;">Tu antigüedad cuenta</div>
+        <div style="font-size:14px;line-height:1.5;color:#C6D7E6;padding-top:4px;">La consideramos para tu nuevo plan cuando la aseguradora <span style='white-space:nowrap;'>lo permita.</span></div>
+      </td></tr></table></td>
+  </tr></table>
+  <div style="padding-top:26px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="mailto:cotizaciones@avanzaseguro.com?subject=Solicitud%20de%20cotizaci%C3%B3n%20para%20conservar%20mi%20Seguro%20de%20Gastos%20M%C3%A9dicos%20Mayores%20-%20{{NOMBRE_ASEGURADO_URL}}&body=Hola%2C%20equipo%20Avanza%20Seguro%3A%0A%0ARecib%C3%AD%20la%20confirmaci%C3%B3n%20de%20mi%20baja%20de%20la%20p%C3%B3liza%20colectiva%20de%20Gastos%20M%C3%A9dicos%20Mayores%20con%20{{ASEGURADORA_URL}}%20%28p%C3%B3liza%20{{POLIZA_URL}}%2C%20certificado%20{{CERTIFICADO_URL}}%29%20y%20me%20interesa%20mantener%20mi%20protecci%C3%B3n.%0A%0ALes%20solicito%20una%20cotizaci%C3%B3n%20de%20un%20seguro%20de%20gastos%20m%C3%A9dicos%20individual%20que%20me%20permita%20conservar%20la%20antig%C3%BCedad%20que%20tengo%20en%20la%20p%C3%B3liza%20colectiva%2C%20en%20la%20medida%20en%20que%20la%20aseguradora%20lo%20permita.%0A%0APersonas%20a%20asegurar%20%28borra%20lo%20que%20no%20aplique%29%3A%0A-%20Yo%0A-%20Mi%20c%C3%B3nyuge%0A-%20Mis%20hijos%0A%0AFecha%20de%20nacimiento%20de%20cada%20persona%3A%20%0AC%C3%B3digo%20postal%3A%20%0ATel%C3%A9fono%20de%20contacto%3A%20%0A%0AQuedo%20en%20espera%20de%20su%20propuesta.%0A%0ASaludos%2C%0A{{NOMBRE_ASEGURADO_URL}}" style="display:inline-block;padding:15px 44px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#022843;text-decoration:none;border-radius:40px;">Solicitar cotización</a></td></tr></table></div>
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;color:#DCE8F3;text-align:center;padding-top:14px;">Ó mandar un WhatsApp al: <a href="https://wa.me/523329989474?text=Hola%2C%20equipo%20Avanza%20Seguro.%20Soy%20{{NOMBRE_ASEGURADO_URL}}.%20Recib%C3%AD%20la%20confirmaci%C3%B3n%20de%20mi%20baja%20de%20la%20p%C3%B3liza%20colectiva%20de%20Gastos%20M%C3%A9dicos%20Mayores%20y%20me%20gustar%C3%ADa%20recibir%20una%20cotizaci%C3%B3n%20de%20un%20seguro%20de%20gastos%20m%C3%A9dicos%20individual." style="color:#21CCFF;font-weight:800;text-decoration:none;white-space:nowrap;">33 2998 9474</a></div>
+</td></tr></table></td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PORTAPAPELES}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iar en nosotros!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Fue un gusto acompañarte. Cuando quieras volver a proteger tu salud y la de tu familia, <span style="white-space:nowrap;">aquí estaremos.</span></div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>idencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style="white-space:nowrap;">y elimínalo.</span></div>
 </td></tr>
 </table>
+</td></tr></table>
 </body>
 </html>

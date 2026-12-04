@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
     <available>true</available>
-    <description>Plantilla para el correo de baja desde Asegurados de la póliza. Se envía al correo personal con el documento de baja adjunto. Los marcadores {{NOMBRE_ASEGURADO}}, {{POLIZA}}, {{CERTIFICADO}}, {{ASEGURADORA}}, {{VIGENCIA}} y {{CORREO_SERVICIO}} se llenan al enviar.</description>
+    <description>Baja de asegurados (Enviar correo de la póliza), con el documento de baja adjunto. Marcadores: {{NOMBRE}}, {{NOMBRE_ASEGURADO}}, {{ASEGURADORA}}, {{POLIZA}}, {{CERTIFICADO}} y sus versiones _URL dentro de las ligas. Ningún dato del cliente ni del asegurado va escrito en la plantilla: los marcadores {{...}} se llenan al enviar (ver la clase PlantillaCorreo). Las imágenes {{IMG_X}} son los documentos públicos Correo_GMM_X de la carpeta Correos Avanza y las ligas {{LINK_X}} los documentos de tipo liga Correo_GMM_Liga_X; una sección &lt;!-- SI:X --&gt; solo aparece si X tiene valor.</description>
     <encodingKey>UTF-8</encodingKey>
     <name>Baja GMM</name>
     <style>none</style>
-    <subject>Confirmación de baja de tu Seguro de Gastos Médicos Mayores</subject>
+    <subject>{{NOMBRE}}, confirmación de baja de tu Seguro de Gastos Médicos Mayores</subject>
     <type>custom</type>
     <uiType>Aloha</uiType>
 </EmailTemplate>

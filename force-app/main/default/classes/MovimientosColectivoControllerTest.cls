@@ -1105,4 +1105,131 @@ private class MovimientosColectivoControllerTest {
 		System.assertEquals('Alta', movs[0].Tipo__c);
 		System.assert(movs[0].Detalle__c.contains('→ 00') && !movs[0].Detalle__c.contains('→ 01'), movs[0].Detalle__c);
 	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Envío grande en lotes (como lo parte el LWC): el segundo lote sigue la solicitud nueva del primero
+	 *               (mismo folio y En proceso) y su dependiente se liga al titular que se dio de alta en el primer lote.
+	 * @return void
+	 */
+	@isTest
+	static void aplicarEnLotesMismaSolicitud() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		Map<String, Object> titular = mov('alta', null, new Map<String, Object>{ 'nombreCompleto' => 'Lote Uno Titular', 'parentesco' => 'Titular',
+			'sexo' => 'Hombre', 'certificado' => '900' });
+		Test.startTest();
+		Map<String, Object> r1 = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ titular }, 'solicitud' => 'nueva' }));
+		String folio = (String) r1.get('solicitud');
+		Id titularId = (Id) ((List<Object>) r1.get('ids'))[0];
+		Map<String, Object> dependiente = mov('alta', null, new Map<String, Object>{ 'nombreCompleto' => 'Lote Dos Dependiente',
+			'parentesco' => 'Cónyuge', 'sexo' => 'Mujer', 'certificado' => '900' });
+		dependiente.put('titularId', titularId);
+		Map<String, Object> r2 = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ dependiente }, 'solicitud' => folio, 'solicitudNueva' => true }));
+		Test.stopTest();
+
+		System.assertEquals(folio, r2.get('solicitud'), 'El segundo lote va a la misma solicitud');
+		System.assertEquals(titularId, [SELECT RelatedInsPolicyParticipantId FROM InsurancePolicyParticipant
+			WHERE InsurancePolicyId = :pol.Id AND ParticipantName = 'Lote Dos Dependiente'].RelatedInsPolicyParticipantId);
+		List<Movimiento_Poliza__c> movs = [SELECT Solicitud__c, Seguimiento_Solicitud__c FROM Movimiento_Poliza__c
+			WHERE Poliza__c = :pol.Id AND Asegurado__c LIKE 'Lote %'];
+		System.assertEquals(2, movs.size());
+		for (Movimiento_Poliza__c m : movs) {
+			System.assertEquals(folio, m.Solicitud__c);
+			System.assertEquals('En proceso', m.Seguimiento_Solicitud__c, 'Mismo seguimiento que el primer lote');
+		}
+	}
+
+	/**
+	 * @description: La fecha de antigüedad del archivo se compara con la del asegurado de la póliza (no con el censo).
+	 */
+	@isTest
+	static void testDiferenciaAntiguedad() {
+		CensoColectivoController.MiembroEntrada e = new CensoColectivoController.MiembroEntrada();
+		e.fechaAntiguedad = '2015-03-01';
+		Map<String, Object> enPoliza = new Map<String, Object>{ 'fechaAntiguedad' => null };
+		List<Object> difs = MovimientosColectivoController.diferencias(enPoliza, e);
+		System.assertEquals(1, difs.size(), 'Antigüedad nueva en la póliza');
+		enPoliza.put('fechaAntiguedad', Date.newInstance(2015, 3, 1));
+		System.assertEquals(0, MovimientosColectivoController.diferencias(enPoliza, e).size(), 'Misma antigüedad');
+		System.assertEquals(0, MovimientosColectivoController.diferencias(new Map<String, Object>(), e).size(), 'Censo de oportunidad');
+	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Archivo de correos: el de un dependiente sin contacto ni cuenta no se propone ni hace fallar la carga
+	 *               (se omite y se cuenta); el del titular sí se actualiza.
+	 * @return void
+	 */
+	@isTest
+	static void correoDeDependienteSinContactoSeOmite() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		InsurancePolicyParticipant dep = [SELECT Id, PrimaryParticipantContactId, PrimaryParticipantAccountId FROM InsurancePolicyParticipant
+			WHERE InsurancePolicyId = :pol.Id AND RelatedInsPolicyParticipantId != null LIMIT 1];
+		dep.PrimaryParticipantContactId = null;
+		dep.PrimaryParticipantAccountId = null;
+		update dep;
+		Test.startTest();
+		Map<String, Object> rev = MovimientosColectivoController.compararArchivo(pol.Id, JSON.serialize(new List<Object>{
+			new Map<String, Object>{ 'fila' => 2, 'nombreCompleto' => 'María López Ruiz', 'certificado' => '001', 'email' => 'maria@example.com' }
+		}), false);
+		Map<String, Object> r = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new List<Object>{
+			mov('cambio', dep.Id, new Map<String, Object>{ 'email' => 'maria@example.com' })
+		}));
+		Test.stopTest();
+		System.assertEquals(1, rev.get('correosOmitidos'), 'Se avisa el correo que no se puede guardar');
+		System.assertEquals(0, ((List<Object>) rev.get('cambios')).size(), 'No se propone un cambio solo de correo');
+		System.assertEquals(1, r.get('correosOmitidos'));
+		System.assertEquals(0, r.get('cambios'));
+	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Un archivo de correos con nombres que no están en la póliza y sin certificado ni fecha de nacimiento
+	 *               no propone altas (solo los avisa); con certificado sí se propone el alta.
+	 * @return void
+	 */
+	@isTest
+	static void sinCertificadoNiNacimientoNoEsAlta() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		Test.startTest();
+		Map<String, Object> rev = MovimientosColectivoController.compararArchivo(pol.Id, JSON.serialize(new List<Object>{
+			new Map<String, Object>{ 'fila' => 2, 'nombreCompleto' => 'Empleado Sin Datos Uno', 'email' => 'uno@example.com' },
+			new Map<String, Object>{ 'fila' => 3, 'nombreCompleto' => 'Persona Nueva Dos', 'certificado' => '050', 'email' => 'dos@example.com' }
+		}), false);
+		Test.stopTest();
+		System.assertEquals(1, ((List<Object>) rev.get('sinIdentificar')).size(), 'Se avisa sin darlo de alta');
+		List<Object> altas = (List<Object>) rev.get('altas');
+		System.assertEquals(1, altas.size(), 'Solo el que trae certificado es alta');
+		System.assertEquals('Persona Nueva Dos', ((Map<String, Object>) altas[0]).get('nombre'));
+	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Archivo de correos en Salesforce: el cambio que solo trae el correo se aplica como corrección (sin
+	 *               movimiento): el correo queda en el contacto y no se registra un Cambio.
+	 * @return void
+	 */
+	@isTest
+	static void correoDelArchivoSinMovimiento() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		InsurancePolicyParticipant juan = [SELECT Id, PrimaryParticipantContactId FROM InsurancePolicyParticipant
+			WHERE InsurancePolicyId = :pol.Id AND RelatedInsPolicyParticipantId = null AND PrimaryParticipantContactId != null LIMIT 1];
+		Integer antes = [SELECT COUNT() FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		Map<String, Object> m = mov('cambio', juan.Id, new Map<String, Object>{ 'email' => 'juan.nuevo@example.com' });
+		m.put('sinMovimiento', true);
+		Test.startTest();
+		Map<String, Object> r = MovimientosColectivoController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ m }, 'solicitud' => 'nueva' }));
+		Test.stopTest();
+		System.assertEquals(antes, [SELECT COUNT() FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id], 'No se registra un movimiento');
+		System.assertEquals('juan.nuevo@example.com', [SELECT Email FROM Contact WHERE Id = :juan.PrimaryParticipantContactId].Email);
+		System.assertEquals(null, r.get('solicitud'), 'Sin movimientos no se abre una solicitud');
+	}
+
 }

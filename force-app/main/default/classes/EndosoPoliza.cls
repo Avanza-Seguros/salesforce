@@ -80,8 +80,11 @@ public inherited sharing class EndosoPoliza {
 	 * @return el folio pedido, o null.
 	 */
 	public static String solicitud(String json) {
+		continuaNueva = false;
 		if (String.isBlank(json) || !json.trim().startsWith('{')) { return null; }
 		Map<String, Object> m = (Map<String, Object>) System.JSON.deserializeUntyped(json);
+		// Lote siguiente de un envío grande (el LWC parte los movimientos): sigue la solicitud nueva que abrió el primero.
+		continuaNueva = m.get('solicitudNueva') == true;
 		Object s = m.get('solicitud');
 		return s == null || String.isBlank(String.valueOf(s)) ? null : String.valueOf(s).trim();
 	}
@@ -96,6 +99,11 @@ public inherited sharing class EndosoPoliza {
 	 * @param pedida: folio de una solicitud de la póliza, o null / 'nueva'.
 	 * @return el folio de la solicitud, o null si no hubo movimientos.
 	 */
+	// El folio pedido es la solicitud nueva que abrió el primer lote del mismo envío: los movimientos quedan igual que los de
+	// ese lote (En proceso), como si se hubieran aplicado en una sola llamada.
+	@TestVisible
+	private static Boolean continuaNueva = false;
+
 	public static String asignarSolicitud(Id policyId, String pedida) {
 		List<Movimiento_Poliza__c> l = new List<Movimiento_Poliza__c>();
 		for (Movimiento_Poliza__c m : insertados) {
@@ -112,7 +120,7 @@ public inherited sharing class EndosoPoliza {
 			// El estatus del caso no cambia aquí: el ejecutivo lo cambia a mano en el seguimiento.
 		}
 		if (folio == null) { folio = siguienteFolio(policyId); }
-		Boolean existente = folio == pedida;
+		Boolean existente = folio == pedida && continuaNueva != true;
 		// Agregar registros a un movimiento no le cambia el estatus.
 		if (existente) { fijarEstatus(policyId, new Set<String>{ folio }); }
 		for (Movimiento_Poliza__c m : l) {

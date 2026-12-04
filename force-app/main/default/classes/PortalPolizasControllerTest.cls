@@ -26,7 +26,7 @@ private class PortalPolizasControllerTest {
 		}
 		insert opp;
 		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
-			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = opp.Id,
+			Moneda__c = 'MXN', PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = opp.Id,
 			EffectiveDate = Datetime.now().addDays(-10), ExpirationDate = Datetime.now().addDays(355));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { p.PremiumFrequency = pe.getValue(); break; }
@@ -56,12 +56,18 @@ private class PortalPolizasControllerTest {
 		insert new InsurancePolicyParticipant(InsurancePolicyId = colectiva.Id, PrimaryParticipantContactId = yo.Id,
 			IsActiveParticipant = true, Role = InsurancePolicyParticipant.Role.getDescribe().getPicklistValues()[0].getValue());
 
-		ContentVersion cv = new ContentVersion(Title = 'Caratula', PathOnClient = 'caratula.pdf',
+		ContentVersion cv = new ContentVersion(Title = 'Condiciones generales', PathOnClient = 'condiciones.pdf',
 			VersionData = Blob.valueOf('pdf'));
-		insert cv;
+		// Las carátulas no se muestran en el sitio aunque estén publicadas.
+		ContentVersion caratula = new ContentVersion(Title = 'CARÁTULA PORTAL-001', PathOnClient = 'caratula.pdf',
+			VersionData = Blob.valueOf('pdf'));
+		insert new List<ContentVersion>{ cv, caratula };
 		Id docId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :cv.Id].ContentDocumentId;
-		insert new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = titular.Id,
-			ShareType = 'V', Visibility = 'AllUsers');
+		Id caratulaId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :caratula.Id].ContentDocumentId;
+		insert new List<ContentDocumentLink>{
+			new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = titular.Id, ShareType = 'V', Visibility = 'AllUsers'),
+			new ContentDocumentLink(ContentDocumentId = caratulaId, LinkedEntityId = titular.Id, ShareType = 'V', Visibility = 'AllUsers')
+		};
 
 		PortalPolizasController.cuentaPrueba = mia.Id;
 		PortalPolizasController.contactoPrueba = yo.Id;
@@ -83,9 +89,16 @@ private class PortalPolizasControllerTest {
 		} catch (AuraHandledException e) {
 			archivoBloqueado = true;
 		}
+		Boolean caratulaBloqueada = false;
+		try {
+			PortalPolizasController.descargarDocumento(titular.Id, caratulaId, null);
+		} catch (AuraHandledException e) {
+			caratulaBloqueada = true;
+		}
 		Test.stopTest();
 
-		System.assertEquals('Caratula.pdf', archivo.nombre);
+		System.assertEquals('Condiciones generales.pdf', archivo.nombre);
+		System.assert(caratulaBloqueada, 'La carátula no se descarga en el sitio');
 		System.assertEquals(EncodingUtil.base64Encode(Blob.valueOf('pdf')), archivo.base64);
 		System.assert(archivoBloqueado, 'Solo entrega archivos ligados a la póliza indicada');
 
@@ -94,7 +107,7 @@ private class PortalPolizasControllerTest {
 		System.assertEquals(new Set<String>{ 'PORTAL-001', 'PORTAL-002' }, numeros);
 		System.assertEquals('Titular', d.poliza.miRol);
 		System.assertEquals(1, d.documentos.size());
-		System.assertEquals('Caratula', d.documentos[0].titulo);
+		System.assertEquals('Condiciones generales', d.documentos[0].titulo, 'La carátula no aparece');
 		System.assert(bloqueada, 'No debe entregar el detalle de una póliza ajena');
 	}
 
@@ -156,6 +169,92 @@ private class PortalPolizasControllerTest {
 		System.assertEquals(0, cortas);
 		System.assert(rechazada, 'Sin permiso no se puede simular otra cuenta');
 		System.assert(busquedaRechazada, 'Sin permiso no se pueden buscar cuentas');
+	}
+
+	/**
+	 * @creation date: 02/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: La cuenta padre de un grupo ve como contratante las pólizas de sus filiales (hijas y nietas),
+	 * pero una filial no ve las de su cuenta padre ni las de sus hermanas, y nadie ve las de una cuenta ajena. En la
+	 * vista previa el grupo aparece aunque solo sus filiales tengan pólizas.
+	 * @return void
+	 */
+	@isTest
+	static void testDatosCaratulaEnListado() {
+		Account mia = new Account(Name = 'Cliente Caratula');
+		insert mia;
+		Contact c1 = new Contact(LastName = 'Uno', AccountId = mia.Id);
+		Contact c2 = new Contact(LastName = 'Dos', AccountId = mia.Id);
+		Contact c3 = new Contact(LastName = 'Tres', AccountId = mia.Id);
+		insert new List<Contact>{ c1, c2, c3 };
+		InsurancePolicy p = poliza(mia.Id, 'CARAT-001');
+		insert p;
+		String rol;
+		for (Schema.PicklistEntry pe : InsurancePolicyParticipant.Role.getDescribe().getPicklistValues()) {
+			String v = pe.getValue().toLowerCase();
+			if (pe.isActive() && !v.contains('contrat') && !v.contains('benefic') && !v.contains('pagador')
+					&& !v.contains('owner') && !v.contains('policyholder')) { rol = pe.getValue(); break; }
+		}
+		insert new List<InsurancePolicyParticipant>{
+			new InsurancePolicyParticipant(InsurancePolicyId = p.Id, PrimaryParticipantContactId = c1.Id, Role = rol,
+				IsActiveParticipant = true, Categoria__c = '00 JUBILADOS'),
+			new InsurancePolicyParticipant(InsurancePolicyId = p.Id, PrimaryParticipantContactId = c2.Id, Role = rol,
+				IsActiveParticipant = true, Categoria__c = '00 JUBILADOS'),
+			// Dado de baja: no cuenta.
+			new InsurancePolicyParticipant(InsurancePolicyId = p.Id, PrimaryParticipantContactId = c3.Id, Role = rol,
+				IsActiveParticipant = false, EffectiveToDate = Date.today().addDays(-1), Categoria__c = '01 OTROS')
+		};
+		PortalPolizasController.cuentaPrueba = mia.Id;
+
+		Test.startTest();
+		List<PortalPolizasController.Poliza> lista = PortalPolizasController.misPolizas(null);
+		Test.stopTest();
+
+		System.assertEquals(1, lista.size());
+		System.assertEquals(2, lista[0].asegurados, 'Solo los asegurados vigentes');
+		System.assertEquals('00 JUBILADOS', lista[0].categoria);
+		System.assertEquals('Cliente Caratula', lista[0].titular, 'El contratante va en el listado');
+
+		// Con la categoría de la carátula en la póliza, esa es la que se muestra.
+		p.Categoria__c = '00 EMPLEADOS';
+		update p;
+		System.assertEquals('00 EMPLEADOS', PortalPolizasController.misPolizas(null)[0].categoria);
+	}
+
+	@isTest
+	static void testGrupoDeCuentas() {
+		Account grupo = new Account(Name = 'Grupo Corporativo Prueba');
+		Account ajena = new Account(Name = 'Cuenta Ajena Prueba');
+		insert new List<Account>{ grupo, ajena };
+		Account filialA = new Account(Name = 'Filial A Prueba', ParentId = grupo.Id);
+		Account filialB = new Account(Name = 'Filial B Prueba', ParentId = grupo.Id);
+		insert new List<Account>{ filialA, filialB };
+		Account nieta = new Account(Name = 'Nieta Prueba', ParentId = filialA.Id);
+		insert nieta;
+
+		InsurancePolicy pA = poliza(filialA.Id, 'GRUPO-A');
+		InsurancePolicy pB = poliza(filialB.Id, 'GRUPO-B');
+		InsurancePolicy pNieta = poliza(nieta.Id, 'GRUPO-N');
+		InsurancePolicy pAjena = poliza(ajena.Id, 'GRUPO-X');
+		insert new List<InsurancePolicy>{ pA, pB, pNieta, pAjena };
+
+		Test.startTest();
+		PortalPolizasController.cuentaPrueba = grupo.Id;
+		Map<Id, String> delGrupo = PortalPolizasController.polizasDelUsuario(null);
+		PortalPolizasController.Detalle d = PortalPolizasController.detallePoliza(pB.Id, null);
+		PortalPolizasController.cuentaPrueba = filialA.Id;
+		Map<Id, String> deFilial = PortalPolizasController.polizasDelUsuario(null);
+		PortalPolizasController.permisoVistaPreviaPrueba = true;
+		List<PortalPolizasController.Cuenta> cuentas = PortalPolizasController.buscarCuentas('Grupo Corporativo');
+		Test.stopTest();
+
+		System.assertEquals(new Set<Id>{ pA.Id, pB.Id, pNieta.Id }, delGrupo.keySet(), 'El grupo ve las pólizas de sus filiales');
+		System.assertEquals('Titular', delGrupo.get(pA.Id));
+		System.assertEquals('GRUPO-B', d.poliza.numero);
+		System.assertEquals(new Set<Id>{ pA.Id, pNieta.Id }, deFilial.keySet(), 'La filial no ve las del padre ni las de su hermana');
+		System.assertEquals(1, cuentas.size());
+		System.assertEquals(grupo.Id, cuentas[0].id);
+		System.assertEquals(2, cuentas[0].polizas, 'Suma las pólizas de sus filiales directas');
 	}
 
 

@@ -16,7 +16,7 @@
     <template if:true={visible}>
         <div class={claseRaiz}>
             <template if:true={cargando}>
-                <div class="mov-cargando"><lightning-spinner alternative-text="Procesando" size="small"></lightning-spinner></div>
+                <div class="mov-cargando"><lightning-spinner alternative-text="Procesando" size="small"></lightning-spinner><template if:true={avance}><p class="mov-avance">{avance}</p></template></div>
             </template>
 
             <div class="mov-encabezado">
@@ -40,6 +40,12 @@
                 </template>
             </div>
 
+            <template if:true={envioFondo}>
+                <div class="mov-aviso" role="status">
+                    <lightning-icon icon-name="utility:email" size="x-small"></lightning-icon>
+                    <span>{envioFondo.texto}</span>
+                </div>
+            </template>
             <template if:true={errorMensaje}>
                 <div class="mov-error" role="alert">
                     <lightning-icon icon-name="utility:error" variant="error" size="x-small"></lightning-icon>
@@ -824,7 +830,15 @@
                                     <lightning-file-upload label="Archivos grandes (hasta 10 por selección)" name="archivosVarios" record-id={recordId}
                                         onuploadfinished={archivosVariosSubidos} multiple></lightning-file-upload>
                                 </details>
-                                <template if:true={subiendoVarios}><p class="slds-m-top_x-small">{textoSubiendo}</p></template>
+                                <template if:true={avanceVisibleVarios}>
+                                    <div class="varios-avance" role="status" aria-live="polite">
+                                        <div class="varios-avance-texto">
+                                            <lightning-spinner alternative-text="Procesando archivos" size="x-small" variant="brand" class="varios-avance-spinner"></lightning-spinner>
+                                            <span>{textoSubiendo}</span>
+                                        </div>
+                                        <lightning-progress-bar value={avanceVarios} size="medium" variant="circular"></lightning-progress-bar>
+                                    </div>
+                                </template>
                                 <template if:true={hayVarios}>
                                     <h4 class="mov-seccion seccion-alta">{textoVarios}</h4>
                                     <div class="mov-scroll">
@@ -853,6 +867,15 @@
                                             </tbody>
                                         </table>
                                     </div>
+                                    <template if:true={hayPaginasVarios}>
+                                        <div class="varios-paginas">
+                                            <lightning-button-icon icon-name="utility:chevronleft" alternative-text="Página anterior" variant="border-filled"
+                                                onclick={paginaAnteriorVarios} disabled={sinAnteriorVarios}></lightning-button-icon>
+                                            <span class="sub">{textoPaginaVarios}</span>
+                                            <lightning-button-icon icon-name="utility:chevronright" alternative-text="Página siguiente" variant="border-filled"
+                                                onclick={paginaSiguienteVarios} disabled={sinSiguienteVarios}></lightning-button-icon>
+                                        </div>
+                                    </template>
                                     <p class="sub slds-m-top_x-small">Los archivos sin asignar se quedan en la póliza.</p>
                                 </template>
                             </div>
@@ -917,6 +940,10 @@
                                         <lightning-input type="checkbox" class="slds-m-bottom_x-small" label="Incluir a quienes ya lo recibieron (se les envía de nuevo)"
                                             checked={incluirEnviados} onchange={cambiarIncluirEnviados} disabled={correo.enviando}></lightning-input>
                                     </template>
+                                    <template lwc:if={hayMasDeUnLote}>
+                                        <lightning-input type="checkbox" class="slds-m-bottom_x-small" label={textoPorLotes}
+                                            checked={enviaPorLotes} onchange={cambiarPorLotes} disabled={correo.enviando}></lightning-input>
+                                    </template>
                                     <div class="mov-excel-lista slds-m-bottom_small" role="radiogroup" aria-label="Solicitudes">
                                         <template for:each={solicitudesCorreo} for:item="s">
                                             <label key={s.key} class="mov-excel-fecha">
@@ -941,8 +968,20 @@
                                     </div>
                                 </template>
                                 <template if:true={avisoReenvio}><p class="sub slds-m-bottom_small">{avisoReenvio}</p></template>
-                                <lightning-combobox label="Plantilla" placeholder="Selecciona la plantilla" options={plantillas}
-                                    value={correo.plantilla} onchange={cambiarPlantilla} required></lightning-combobox>
+                                <lightning-combobox label="Plantilla" placeholder="Selecciona la plantilla" options={opcionesPlantilla}
+                                    value={correo.plantilla} onchange={cambiarPlantilla} required
+                                    field-level-help="Automática: a cada asegurado la de su movimiento en el ramo de la póliza (Bienvenida, Baja o Cambio). Elige otra para enviar la misma a todos."></lightning-combobox>
+                                <template lwc:if={esAutomatica}>
+                                    <ul class="sub slds-m-top_xx-small">
+                                        <template for:each={lineasAutomatica} for:item="l"><li key={l.key}>{l.texto}</li></template>
+                                    </ul>
+                                    <template lwc:if={hayFaltanAutomatica}>
+                                        <div class="slds-text-color_error slds-m-top_xx-small">
+                                            <p>A estos no se les enviará; elige su plantilla a mano:</p>
+                                            <template for:each={faltanAutomatica} for:item="f"><p key={f.key}>{f.texto}</p></template>
+                                        </div>
+                                    </template>
+                                </template>
                                 <template lwc:if={esRenovacionGmm}>
                                     <p class="sub slds-m-top_x-small">Cada titular recibe un correo con su familia, la prima de cada asegurado y el total a pagar (los dependientes no reciben uno propio).</p>
                                     <div class="slds-grid slds-gutters_small slds-m-top_x-small">

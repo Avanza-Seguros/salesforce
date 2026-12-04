@@ -22,6 +22,7 @@ import compararArchivo from '@salesforce/apex/MovimientosFlotillaController.comp
 import subirArchivo from '@salesforce/apex/MovimientosColectivoController.subirArchivo';
 import traerDePoliza from '@salesforce/apex/MovimientosFlotillaController.traerDePoliza';
 import { llamar, fijarPortal } from 'c/portalContexto';
+import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
 const aplicarSitio = (p) => llamar('MovimientosFlotilla.aplicar', p, aplicar);
 const compararArchivoSitio = (p) => llamar('MovimientosFlotilla.compararArchivo', p, compararArchivo);
@@ -34,6 +35,8 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
     @api readOnly = false;
     @track datos = null;
     @track revision = null;
+    // Avance del envío en lotes («Aplicando lote 2 de 9…»).
+    avance = '';
     // Endoso leído del documento de la aseguradora: prima y documento para c-datos-endoso.
     endosoLeido = null;
     documentoEndoso = null;
@@ -50,6 +53,16 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
     get sinTramite() { return this.enPoliza && this.interno; }
     get filtro() { return this.filtroElegido || this.filtroInicial; }
     busqueda = '';
+    // Pólizas con muchos registros: lo que se calcula sobre todos (filtros, conteos, pendientes) se guarda y solo se
+    // recalcula cuando cambian los datos, el filtro o la búsqueda, no en cada clic.
+    _memo = {};
+    memo(clave, deps, calcular) {
+        const c = this._memo[clave];
+        if (c && c.deps.length === deps.length && c.deps.every((d, i) => d === deps[i])) { return c.valor; }
+        const valor = calcular();
+        this._memo[clave] = { deps, valor };
+        return valor;
+    }
     busquedaHistorial = '';
     pagina = 1;
     modal = null;
@@ -166,7 +179,7 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
     verArchivo() { this.vista = 'archivo'; this.revision = null; }
 
     get vehiculos() { return (this.datos && this.datos.vehiculos) || []; }
-    get vigentes() { return this.vehiculos.filter((v) => v.activo); }
+    get vigentes() { return this.memo('vigentes', [this.datos], () => this.vehiculos.filter((v) => v.activo)); }
     get totalVigentes() { return this.vigentes.length; }
     get totalBajas() { return this.vehiculos.length - this.totalVigentes; }
     get valorVigentes() { return moneda(this.vigentes.reduce((s, v) => s + (v.valor || 0), 0)) || '—'; }
@@ -199,6 +212,9 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
     tienePendiente(x, info) { return this.esPendiente(x, info) || (x.movimientos || []).some((y) => this.esPendiente(y, info)); }
     // Pendientes como se ven en la tabla: solicitudes (agrupada) o registros.
     get totalPendientes() {
+        return this.memo('totalPendientes', [this.datos, this.agrupado], () => this.calcularPendientes());
+    }
+    calcularPendientes() {
         const info = this.infoSolicitudes;
         if (!this.agrupado) { return this.vehiculos.filter((x) => this.tienePendiente(x, info)).length; }
         const folios = new Set(this.solicitudes.filter((x) => x.portal && !x.total && (x.seguimiento === 'Solicitado' || x.seguimiento === 'En proceso')).map((x) => x.folio));
@@ -213,14 +229,24 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
         return this.filtro === 'pendientes' && !this.fold(this.busqueda).trim() ? 'No hay movimientos pendientes por atender.'
             : 'No hay registros con este filtro.' + (this.filtro === 'todos' ? '' : ' Elige «Todos» para buscar en toda la póliza.');
     }
+    // La búsqueda se aplica cuando se deja de escribir (no con cada letra).
     handleBusqueda(e) {
+        const valor = e.target.value || '';
+        clearTimeout(this._busquedaTimer);
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._busquedaTimer = setTimeout(() => this.aplicarBusqueda(valor), 300);
+    }
+    aplicarBusqueda(valor) {
         const antes = !!this.fold(this.busqueda).trim();
-        this.busqueda = e.target.value || '';
+        this.busqueda = valor;
         if (antes !== !!this.fold(this.busqueda).trim()) { this.volteadas = new Set(); }
         this.pagina = 1;
     }
 
     get filtrados() {
+        return this.memo('filtrados', [this.datos, this.filtro, this.busqueda], () => this.calcularFiltrados());
+    }
+    calcularFiltrados() {
         const q = this.fold(this.busqueda);
         const pendientes = this.filtro === 'pendientes';
         const info = pendientes ? this.infoSolicitudes : null;
@@ -267,7 +293,7 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
     volteadas = new Set();
     estaColapsada(folio) { return this.volteadas.has(folio) === !!this.fold(this.busqueda).trim(); }
     get solicitudes() { return (this.datos && this.datos.solicitudes) || []; }
-    get infoSolicitudes() { return new Map(this.solicitudes.map((x) => [x.folio, x])); }
+    get infoSolicitudes() { return this.memo('infoSolicitudes', [this.datos], () => new Map(this.solicitudes.map((x) => [x.folio, x]))); }
     // Seguimiento del trámite del registro: Concluido al cerrarse su movimiento; si no, el que se le eligió a mano o el de
     // su solicitud (Solicitado o En proceso). Sin movimiento registrado, nada.
     seguimientoDe(r, info) {
@@ -341,6 +367,9 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
             && (s.seguimiento === 'Solicitado' || s.seguimiento === 'En proceso' || (this.portal && s.seguimiento === 'Rechazada'));
     }
     get filtradosAgrupados() {
+        return this.memo('filtradosAgrupados', [this.datos, this.filtro, this.busqueda], () => this.calcularAgrupados());
+    }
+    calcularAgrupados() {
         const infoVacias = this.infoSolicitudes;
         const porFolio = new Map(this.solicitudes.map((x) => [x.folio, []]));
         porFolio.set('', []);
@@ -669,12 +698,17 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
         if (this.vista !== 'revision') { this._endososLeidos = []; }
         this.cargando = true;
         try {
-            const r = await aplicarSitio({
+            // Muchos movimientos van en varias llamadas (una sola rebasaría los límites de Apex); pocos, en una.
+            const primasEndosos = this.primasEndososLeidos();
+            const r = await aplicarEnLotes(movs, (lote, o) => aplicarSitio({
                 recordId: this._recordId,
                 movimientosJson: this.enPoliza
-                    ? JSON.stringify({ movimientos: movs, endoso: prima, endosos: this.primasEndososLeidos(),
-                        solicitud: (this.vista === 'revision' ? (this.comun || {}).solicitud : (this.form || {}).solicitud) || 'nueva' })
-                    : JSON.stringify(movs)
+                    ? JSON.stringify({ movimientos: lote, endoso: o.primaEndoso ? prima : null, endosos: primasEndosos,
+                        solicitud: o.solicitud, solicitudNueva: o.solicitudNueva })
+                    : JSON.stringify(lote)
+            }), {
+                solicitud: (this.vista === 'revision' ? (this.comun || {}).solicitud : (this.form || {}).solicitud) || 'nueva',
+                alAvanzar: (n, total) => { this.avance = total > 1 ? `Aplicando lote ${n} de ${total}…` : ''; }
             });
             if (this.enPoliza) { await this.subirDocumentosEndosos(r.transacciones); }
             this._endososLeidos = [];
@@ -692,7 +726,7 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
             if (r.altas) { partes.push(`${r.altas} altas`); }
             if (r.bajas) { partes.push(`${r.bajas} bajas`); }
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
-            this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
+            this.toast('Movimientos', movs.every((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : '')
                 + (r.solicitud ? ` Solicitud ${r.solicitud}.` : ''), 'success');
             this.cerrarModal();
@@ -702,8 +736,17 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
             this.avisarCambio();
         } catch (e) {
             this.mostrarError(e);
+            // Parte de los lotes ya quedó aplicada: se muestra la lista con lo que sí se registró.
+            if (e && e.aplicados) {
+                this.cerrarModal();
+                this.vista = 'lista';
+                this.revision = null;
+                await this.cargar();
+                this.avisarCambio();
+            }
         } finally {
             this.cargando = false;
+            this.avance = '';
         }
     }
 
@@ -874,7 +917,11 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
             movs.push({ tipo: 'baja', id: b.id, motivo: b.motivo || c.motivo || null, ...this.datosDeEndoso(b.endoso) });
         });
         this.revision.cambios.filter((x) => x.sel).forEach((x) => {
-            movs.push({ tipo: 'cambio', id: x.registroId || x.id, datos: x.datos, ...this.datosDeEndoso(x.endoso) });
+            // Archivo de datos: en Salesforce solo se actualizan los datos, sin registrar un movimiento. El renglón de un
+            // endoso de la aseguradora (con su número) sí es un movimiento. En el sitio sí queda la solicitud del cliente.
+            const e = this.datosDeEndoso(x.endoso);
+            const soloDatos = this.enPoliza && this.interno && !e.endoso;
+            movs.push({ tipo: 'cambio', id: x.registroId || x.id, datos: x.datos, ...e, sinMovimiento: soloDatos, movimientoId: null });
         });
         this.revision.altas.filter((a) => a.sel).forEach((a) => {
             movs.push({ tipo: 'alta', datos: a.datos, ...this.datosDeEndoso(a.endoso) });
@@ -1087,7 +1134,7 @@ export default class MovimientosFlotilla extends NavigationMixin(LightningElemen
         return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     }
     mostrarError(e) {
-        const msg = (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.';
+        const msg = avisoParcial(e, (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.');
         this.errorMensaje = msg;
         this.dispatchEvent(new ShowToastEvent({ title: 'Vehículos', message: msg, variant: 'error' }));
     }
