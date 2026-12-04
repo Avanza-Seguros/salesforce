@@ -940,6 +940,10 @@
                                         <lightning-input type="checkbox" class="slds-m-bottom_x-small" label="Incluir a quienes ya lo recibieron (se les envía de nuevo)"
                                             checked={incluirEnviados} onchange={cambiarIncluirEnviados} disabled={correo.enviando}></lightning-input>
                                     </template>
+                                    <template lwc:if={hayMasDeUnLote}>
+                                        <lightning-input type="checkbox" class="slds-m-bottom_x-small" label={textoPorLotes}
+                                            checked={enviaPorLotes} onchange={cambiarPorLotes} disabled={correo.enviando}></lightning-input>
+                                    </template>
                                     <div class="mov-excel-lista slds-m-bottom_small" role="radiogroup" aria-label="Solicitudes">
                                         <template for:each={solicitudesCorreo} for:item="s">
                                             <label key={s.key} class="mov-excel-fecha">

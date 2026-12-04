@@ -58,6 +58,8 @@ const LOTE_CORREO_ADJUNTOS = 5;
 // Envíos de más asegurados que esto se hacen en segundo plano (proceso por lotes en el servidor, como la consola de envíos
 // masivos): siguen aunque se cierre la pantalla y al terminar queda el resumen en una tarea de la póliza.
 const ENVIO_EN_SEGUNDO_PLANO = 100;
+// «Enviar correo a pendientes» por lotes: con la opción marcada, cada envío va a esta cantidad y los demás siguen pendientes.
+const LOTE_PENDIENTES = 100;
 // Cada cuánto se revisa el avance del envío en segundo plano (ms).
 const REVISAR_ENVIO = 5000;
 // Tamaño máximo por archivo al subir en lote (el contenido viaja en base64 a Apex, que admite unos 4 MB por llamada).
@@ -852,6 +854,11 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.concluyeRegistro = null;
         this.abrirCorreo(primera ? primera.ids : [], false);
     }
+    // Pendientes por lotes de 100: la opción aparece cuando hay más de un lote.
+    get hayMasDeUnLote() { return this.correoPorSolicitud && this.destinatarios.length > LOTE_PENDIENTES; }
+    get enviaPorLotes() { return this.hayMasDeUnLote && this.correo.porLotes === true; }
+    get textoPorLotes() { return `Enviar solo a los siguientes ${LOTE_PENDIENTES} (los demás quedan pendientes para el siguiente envío)`; }
+    cambiarPorLotes(e) { this.correo = { ...this.correo, porLotes: e.target.checked }; }
     cambiarIncluirEnviados(e) {
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
         this.incluirEnviados = e.target.checked;
@@ -985,6 +992,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const d = this.destinatarios;
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
         const deSolicitud = this.concluyeFolio ? ` del movimiento ${this.concluyeFolio.replace(/^SOL-/i, '')}` : elegida ? ` de ${elegida.folio ? 'la solicitud ' + elegida.folio : 'los registros sin solicitud'}` : '';
+        if (this.enviaPorLotes) {
+            return `Se enviará a ${LOTE_PENDIENTES} de ${d.length} asegurados${deSolicitud}; los demás quedan pendientes para el siguiente envío.`;
+        }
         if (d.length === 1) { return `Se enviará a ${d[0].nombre} (${this.correoFinal(d[0])})${deSolicitud}.`; }
         if (this.correoPorSolicitud && this.incluirEnviados) {
             return `Se enviará a ${d.length} asegurados${deSolicitud} con correo, también a quienes ya lo recibieron.`;
@@ -1005,7 +1015,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         if (!validos) { return; }
         const { plantilla, adjuntar } = this.correo;
         const cambiados = this.correo.cambiados || {};
-        const destinatarios = this.destinatarios;
+        // Por lotes: solo los siguientes 100; los demás siguen pendientes para el siguiente envío.
+        const destinatarios = this.enviaPorLotes ? this.destinatarios.slice(0, LOTE_PENDIENTES) : this.destinatarios;
         const ids = destinatarios.map((m) => m.id);
         // Solo los que se cambiaron: quedan como el correo personal de la baja.
         const correos = {};
