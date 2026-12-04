@@ -253,6 +253,8 @@ public inherited sharing class MovimientosColectivoController {
 		// Altas del archivo de personas que ya están aseguradas (no se duplican; solo se avisa).
 		List<Object> duplicados = new List<Object>();
 		Integer sinCambios = 0;
+		// Personas del archivo que no están en la póliza y vienen sin certificado ni fecha de nacimiento (no se proponen como alta).
+		List<Object> sinIdentificar = new List<Object>();
 		// Correos del archivo de asegurados sin contacto ni cuenta (no se pueden guardar).
 		Integer correosOmitidos = 0;
 		// Renglones ya leídos (nombre, nacimiento, certificado y movimiento): uno repetido no se da de alta dos veces.
@@ -292,6 +294,14 @@ public inherited sharing class MovimientosColectivoController {
 				continue;
 			}
 			if (a == null) {
+				// Sin certificado ni fecha de nacimiento no se da de alta a nadie: suele ser un archivo de correos con otro
+				// nombre (p. ej. el del empleado en vez del asegurado). Solo se avisa.
+				// No aplica al dependiente ligado a su titular ni al renglón que el archivo marca como Alta.
+				if (String.isBlank(cert(e.certificado)) && String.isBlank(e.fechaNacimiento) && e.titularIndex == null
+						&& e.movimiento != 'Alta') {
+					sinIdentificar.add(new Map<String, Object>{ 'fila' => fila, 'nombre' => nombreDe(e) });
+					continue;
+				}
 				altas.add(i);
 				continue;
 			}
@@ -373,7 +383,8 @@ public inherited sharing class MovimientosColectivoController {
 			}
 		}
 		return new Map<String, Object>{ 'altas' => altasRes, 'bajas' => bajas, 'cambios' => cambios, 'sinCambios' => sinCambios,
-			'noEncontrados' => noEncontrados, 'duplicados' => duplicados, 'correosOmitidos' => correosOmitidos };
+			'noEncontrados' => noEncontrados, 'duplicados' => duplicados, 'correosOmitidos' => correosOmitidos,
+			'sinIdentificar' => sinIdentificar };
 	}
 
 	/**

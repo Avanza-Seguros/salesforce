@@ -1097,4 +1097,26 @@ private class MovimientosColectivoControllerTest {
 		System.assertEquals(1, r.get('correosOmitidos'));
 		System.assertEquals(0, r.get('cambios'));
 	}
+
+	/**
+	 * @creation date: 03/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Un archivo de correos con nombres que no están en la póliza y sin certificado ni fecha de nacimiento
+	 *               no propone altas (solo los avisa); con certificado sí se propone el alta.
+	 * @return void
+	 */
+	@isTest
+	static void sinCertificadoNiNacimientoNoEsAlta() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		Test.startTest();
+		Map<String, Object> rev = MovimientosColectivoController.compararArchivo(pol.Id, JSON.serialize(new List<Object>{
+			new Map<String, Object>{ 'fila' => 2, 'nombreCompleto' => 'Empleado Sin Datos Uno', 'email' => 'uno@example.com' },
+			new Map<String, Object>{ 'fila' => 3, 'nombreCompleto' => 'Persona Nueva Dos', 'certificado' => '050', 'email' => 'dos@example.com' }
+		}), false);
+		Test.stopTest();
+		System.assertEquals(1, ((List<Object>) rev.get('sinIdentificar')).size(), 'Se avisa sin darlo de alta');
+		List<Object> altas = (List<Object>) rev.get('altas');
+		System.assertEquals(1, altas.size(), 'Solo el que trae certificado es alta');
+		System.assertEquals('Persona Nueva Dos', ((Map<String, Object>) altas[0]).get('nombre'));
+	}
 }

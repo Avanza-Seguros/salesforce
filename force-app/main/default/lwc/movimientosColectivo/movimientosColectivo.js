@@ -1746,6 +1746,13 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             };
             this.comun = { fecha: this.fechaDefault, endoso: '', motivo: '', comentario: '', solicitud: 'nueva' };
             this.vista = 'revision';
+            // Personas que no están en la póliza y vienen sin certificado ni fecha de nacimiento: no se dan de alta.
+            const sinId = r.sinIdentificar || [];
+            if (sinId.length) {
+                const nombres = sinId.slice(0, 5).map((x) => x.nombre).join(', ') + (sinId.length > 5 ? ` y ${sinId.length - 5} más` : '');
+                this.dispatchEvent(new ShowToastEvent({ title: 'No encontrados en la póliza', variant: 'warning', mode: 'sticky',
+                    message: `${sinId.length} personas del archivo no están en la póliza y no traen certificado ni fecha de nacimiento, por lo que no se darán de alta: ${nombres}.` }));
+            }
             // Correos de dependientes sin contacto: no hay dónde guardarlos y se omiten.
             if (r.correosOmitidos) {
                 this.dispatchEvent(new ShowToastEvent({ title: 'Correos omitidos', variant: 'warning', mode: 'sticky',
