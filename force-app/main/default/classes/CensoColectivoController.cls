@@ -948,6 +948,7 @@ public inherited sharing class CensoColectivoController {
 		setTexto(m, 'FirstName', String.isBlank(nombre) ? '-' : nombre.normalizeSpace());
 		setTexto(m, 'Lastname', String.isBlank(apellidos) ? completo : apellidos.normalizeSpace());
 		m.Birthdate = fecha(e.fechaNacimiento);
+		m.Fecha_Antiguedad__c = fecha(e.fechaAntiguedad);
 		// FSC solo acepta la fecha de alta en el titular; el dependiente toma la de su titular.
 		if (e.titularIndex == null) { m.JoinDate = fecha(e.fechaAlta); }
 		if (e.edad != null && e.edad >= 0 && e.edad < 130) { m.Edad__c = e.edad.round(System.RoundingMode.DOWN); }
@@ -1210,7 +1211,7 @@ public inherited sharing class CensoColectivoController {
 		List<GroupCensusMember> miembros = [
 			SELECT Id, FirstName, LastName, Name, Gender, RelationshipToPrimaryMember, PrimaryGroupCensusMemberId,
 				PrimaryGroupCensusMember.JoinDate, GroupClassId, GroupClass.Name, JoinDate, Birthdate, Certificado__c, RFC__c, ContactId, Prima__c,
-				Email, PhoneNumber, Suma_Asegurada__c
+				Email, PhoneNumber, Suma_Asegurada__c, Fecha_Antiguedad__c
 			FROM GroupCensusMember
 			WHERE GroupCensus.Oportunidad__c = :opportunityId
 			ORDER BY PrimaryGroupCensusMemberId NULLS FIRST, Certificado__c, Name
@@ -1226,7 +1227,7 @@ public inherited sharing class CensoColectivoController {
 		for (InsurancePolicyParticipant p : [
 			SELECT Id, ParticipantName, ParticipantCode, RelationshipToInsured, RelatedInsPolicyParticipantId,
 				EffectiveFromDate, EffectiveToDate, EffectiveDate, ExpirationDate, FechaNacimiento__c, Identificacion__c,
-				PrimaryParticipantContactId, Categoria__c, PriorParticipantId
+				PrimaryParticipantContactId, Categoria__c, PriorParticipantId, Fecha_Antiguedad__c
 			FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :policyId
 		]) {
 			yaEstan.put(llaveParticipante(p.ParticipantCode, p.ParticipantName), p);
@@ -1513,7 +1514,7 @@ public inherited sharing class CensoColectivoController {
 		Boolean cambio = false;
 		for (String campo : new List<String>{ 'ParticipantCode', 'EffectiveFromDate', 'EffectiveToDate', 'EffectiveDate', 'ExpirationDate',
 				'FechaNacimiento__c', 'Identificacion__c', 'RelationshipToInsured', 'RelatedInsPolicyParticipantId',
-				'PrimaryParticipantContactId', 'Categoria__c' }) {
+				'PrimaryParticipantContactId', 'Categoria__c', 'Fecha_Antiguedad__c' }) {
 			if (existe.get(campo) == null && nuevo.get(campo) != null) {
 				existe.put(campo, nuevo.get(campo));
 				cambio = true;
@@ -1664,6 +1665,8 @@ public inherited sharing class CensoColectivoController {
 			p.ExpirationDate = pol.ExpirationDate;
 		}
 		if (m.Birthdate != null) { p.FechaNacimiento__c = m.Birthdate; }
+		// Antigüedad reconocida del censo (el miembro consultado sin el campo no la tiene).
+		if (m.isSet('Fecha_Antiguedad__c') && m.Fecha_Antiguedad__c != null) { p.Fecha_Antiguedad__c = m.Fecha_Antiguedad__c; }
 		// Edad del listado (cuando solo trae la edad); el miembro consultado sin el campo no la tiene.
 		if (m.isSet('Edad__c') && m.Edad__c != null) { p.Edad__c = m.Edad__c; }
 		p.Sexo__c = sexoMiembro(m);

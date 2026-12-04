@@ -284,18 +284,9 @@ export default class PortalPolizas extends LightningElement {
         return [this.titulo, empresa].filter(Boolean).join(' · ');
     }
 
-    // Suma de las primas vigentes, solo si todas están en la misma moneda (si no, no se muestra).
-    get primaEnVigorTexto() {
-        const vigentes = this.polizas.filter((p) => p.vigente && p.prima != null);
-        if (!vigentes.length) return null;
-        const monedas = new Set(vigentes.map((p) => codigoMoneda(p.moneda)));
-        if (monedas.size !== 1) return null;
-        const total = vigentes.reduce((s, p) => s + Number(p.prima || 0), 0);
-        return this.moneda(total, vigentes[0].moneda);
-    }
-
+    // El listado de pólizas no muestra primas: la tarjeta de vigentes ocupa todo el ancho.
     get claseGlassVigentes() {
-        return this.primaEnVigorTexto ? 'glass' : 'glass wide';
+        return 'glass wide';
     }
 
 
@@ -371,11 +362,6 @@ export default class PortalPolizas extends LightningElement {
     }
 
     // Banda azul del detalle: la prima ocupa todo el ancho si no hay segundo indicador (vencido o por pagar).
-    get claseGlassPrima() {
-        const p = this.detalle && this.detalle.poliza;
-        return p && (p.tieneVencido || p.montoPorPagarTexto) ? 'glass' : 'glass wide';
-    }
-
     get chipDetalle() {
         return (this.detalle && this.detalle.poliza && this.detalle.poliza.chip) || 'P';
     }
@@ -607,11 +593,19 @@ export default class PortalPolizas extends LightningElement {
             textoAbrir: `Ver detalle de la póliza ${p.numero}`,
             vigencia: this.rango(p.inicioVigencia, p.finVigencia),
             primaTexto: p.prima != null ? fmt(p.prima) : '—',
+            // Listado: datos de la carátula para distinguir pólizas parecidas del mismo grupo.
+            contratanteTexto: p.titular || null,
+            // Solo el nombre de la categoría: sin la clave numérica del inicio («00 JUBILADOS» → «JUBILADOS»).
+            categoriaTexto: p.categoria ? (String(p.categoria).replace(/^\s*\d+[\s.\-]*/, '').trim() || p.categoria) : null,
+            datosCaratula: [
+                p.asegurados > 0 ? `${new Intl.NumberFormat('es-MX').format(p.asegurados)} ${p.asegurados === 1 ? 'asegurado' : 'asegurados'}` : null,
+                p.sumaAsegurada > 0 ? `Suma asegurada ${fmt(p.sumaAsegurada)}` : null
+            ].filter(Boolean).join(' · ') || null,
             proximoPagoTexto: this.fecha(p.proximoPago),
             montoVencidoTexto: tieneVencido ? fmt(p.montoVencido) : null,
             montoPorPagarTexto: p.montoPorPagar > 0 ? fmt(p.montoPorPagar) : null,
             tieneVencido,
-            textoBusqueda: [p.numero, p.ramo, p.aseguradora, p.tipo, p.bienAsegurado, p.titular]
+            textoBusqueda: [p.numero, p.ramo, p.aseguradora, p.tipo, p.bienAsegurado, p.titular, p.categoria]
                 .filter(Boolean)
                 .join(' ')
                 .toLowerCase()

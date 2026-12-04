@@ -1105,4 +1105,19 @@ private class MovimientosColectivoControllerTest {
 		System.assertEquals('Alta', movs[0].Tipo__c);
 		System.assert(movs[0].Detalle__c.contains('→ 00') && !movs[0].Detalle__c.contains('→ 01'), movs[0].Detalle__c);
 	}
+
+	/**
+	 * @description: La fecha de antigüedad del archivo se compara con la del asegurado de la póliza (no con el censo).
+	 */
+	@isTest
+	static void testDiferenciaAntiguedad() {
+		CensoColectivoController.MiembroEntrada e = new CensoColectivoController.MiembroEntrada();
+		e.fechaAntiguedad = '2015-03-01';
+		Map<String, Object> enPoliza = new Map<String, Object>{ 'fechaAntiguedad' => null };
+		List<Object> difs = MovimientosColectivoController.diferencias(enPoliza, e);
+		System.assertEquals(1, difs.size(), 'Antigüedad nueva en la póliza');
+		enPoliza.put('fechaAntiguedad', Date.newInstance(2015, 3, 1));
+		System.assertEquals(0, MovimientosColectivoController.diferencias(enPoliza, e).size(), 'Misma antigüedad');
+		System.assertEquals(0, MovimientosColectivoController.diferencias(new Map<String, Object>(), e).size(), 'Censo de oportunidad');
+	}
 }

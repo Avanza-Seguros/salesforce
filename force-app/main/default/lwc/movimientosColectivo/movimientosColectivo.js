@@ -55,6 +55,8 @@ const MAX_ARCHIVO_LOTE = 3 * 1024 * 1024;
 const MAX_PAGINAS_PDF = 40;
 
 const POR_PAGINA = 50;
+// Orden de textos (nombres, certificados): una sola instancia; localeCompare con opciones es lento con miles de registros.
+const COLLATOR = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 // Registro que aún no tiene número de certificado (lo pone la aseguradora).
 const POR_ASIGNAR = 'POR ASIGNAR';
 const PARENTESCOS = ['Cónyuge', 'Hijo(a)', 'Padre/Madre', 'Suegro(a)', 'Otro'];
@@ -92,6 +94,26 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     get filtroInicial() { return this.enPoliza && this.interno ? 'pendientes' : 'vigentes'; }
     get filtro() { return this.filtroElegido || this.filtroInicial; }
     busqueda = '';
+    // Pólizas con miles de asegurados: lo que se calcula sobre todos (filtros, conteos, orden, pendientes de correo) se
+    // guarda y solo se recalcula cuando cambian los datos, el filtro, la búsqueda o el orden, no en cada clic.
+    _memo = {};
+    memo(clave, deps, calcular) {
+        const c = this._memo[clave];
+        if (c && c.deps.length === deps.length && c.deps.every((d, i) => d === deps[i])) { return c.valor; }
+        const valor = calcular();
+        this._memo[clave] = { deps, valor };
+        return valor;
+    }
+    // Texto de búsqueda de cada asegurado, ya sin acentos.
+    textoBusqueda(m) {
+        const textos = this.memo('textos', [this.datos], () => new Map());
+        let t = textos.get(m);
+        if (t === undefined) {
+            t = this.fold(`${m.nombre} ${m.certificado || ''} ${m.titularNombre || ''} ${m.categoria || ''} ${m.correo || ''}`);
+            textos.set(m, t);
+        }
+        return t;
+    }
     busquedaHistorial = '';
     pagina = 1;
     modal = null;
@@ -226,9 +248,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     verArchivo() { this.vista = 'archivo'; this.revision = null; }
 
     get miembros() { return (this.datos && this.datos.miembros) || []; }
-    get vigentes() { return this.miembros.filter((m) => m.activo); }
+    get vigentes() { return this.memo('vigentes', [this.datos], () => this.miembros.filter((m) => m.activo)); }
     get totalVigentes() { return this.vigentes.length; }
-    get totalTitulares() { return this.vigentes.filter((m) => m.esTitular).length; }
+    get totalTitulares() { return this.memo('titulares', [this.datos], () => this.vigentes.filter((m) => m.esTitular).length); }
     get totalDependientes() { return this.totalVigentes - this.totalTitulares; }
     get totalBajas() { return this.miembros.length - this.totalVigentes; }
     get totalMovimientos() { return ((this.datos && this.datos.movimientos) || []).length; }
@@ -255,12 +277,17 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Lista
     // ============================================================
     get opcionesFiltro() {
+        const n = this.memo('conteos', [this.datos], () => ({
+            cambios: this.miembros.filter((m) => m.tipoMovimiento === 'Cambio').length,
+            sinCorreo: this.miembros.filter((m) => this.sinEnviar(m)).length,
+            conCorreo: this.miembros.filter((m) => m.correoEnviado).length
+        }));
         return [
             this.interno ? { label: `Pendientes (${this.totalPendientes})`, value: 'pendientes' } : { label: `Vigentes (${this.totalVigentes})`, value: 'vigentes' },
             { label: `Dados de baja (${this.totalBajas})`, value: 'bajas' },
-            { label: `Cambios (${this.miembros.filter((m) => m.tipoMovimiento === 'Cambio').length})`, value: 'cambios' },
-            { label: `Correo sin enviar (${this.miembros.filter((m) => this.sinEnviar(m)).length})`, value: 'sincorreo' },
-            { label: `Correo enviado (${this.miembros.filter((m) => m.correoEnviado).length})`, value: 'concorreo' },
+            { label: `Cambios (${n.cambios})`, value: 'cambios' },
+            { label: `Correo sin enviar (${n.sinCorreo})`, value: 'sincorreo' },
+            { label: `Correo enviado (${n.conCorreo})`, value: 'concorreo' },
             { label: `Todos (${this.miembros.length})`, value: 'todos' }
         ];
     }
@@ -276,6 +303,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     tienePendiente(x, info) { return this.esPendiente(x, info) || (x.movimientos || []).some((y) => this.esPendiente(y, info)); }
     // Pendientes como se ven en la tabla: solicitudes (agrupada) o registros.
     get totalPendientes() {
+        return this.memo('totalPendientes', [this.datos, this.agrupado], () => this.calcularPendientes());
+    }
+    calcularPendientes() {
         const info = this.infoSolicitudes;
         if (!this.agrupado) { return this.miembros.filter((x) => this.tienePendiente(x, info)).length; }
         const folios = new Set(this.solicitudes.filter((x) => x.portal && !x.total && (x.seguimiento === 'Solicitado' || x.seguimiento === 'En proceso')).map((x) => x.folio));
@@ -290,9 +320,16 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return this.filtro === 'pendientes' && !this.fold(this.busqueda).trim() ? 'No hay movimientos pendientes por atender.'
             : 'No hay registros con este filtro.' + (this.filtro === 'todos' ? '' : ' Elige «Todos» para buscar en toda la póliza.');
     }
+    // La búsqueda se aplica cuando se deja de escribir (no con cada letra).
     handleBusqueda(e) {
+        const valor = e.target.value || '';
+        clearTimeout(this._busquedaTimer);
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._busquedaTimer = setTimeout(() => this.aplicarBusqueda(valor), 300);
+    }
+    aplicarBusqueda(valor) {
         const antes = !!this.fold(this.busqueda).trim();
-        this.busqueda = e.target.value || '';
+        this.busqueda = valor;
         if (antes !== !!this.fold(this.busqueda).trim()) { this.volteadas = new Set(); }
         this.pagina = 1;
     }
@@ -357,7 +394,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         if (vacioA || vacioB) { return vacioA === vacioB ? 0 : (vacioA ? 1 : -1); }
         const r = typeof va === 'number' && typeof vb === 'number'
             ? va - vb
-            : String(va).localeCompare(String(vb), 'es', { numeric: true, sensitivity: 'base' });
+            : COLLATOR.compare(String(va), String(vb));
         return asc ? r : -r;
     }
     // Las familias no se separan: el titular decide la posición y sus dependientes se ordenan debajo de él.
@@ -377,9 +414,13 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
 
     get filtrados() {
-        return this.ordenarLista(this.filtradosSinOrden);
+        const sinOrden = this.filtradosSinOrden;
+        return this.memo('filtrados', [sinOrden, this.orden], () => this.ordenarLista(sinOrden));
     }
     get filtradosSinOrden() {
+        return this.memo('filtradosSinOrden', [this.datos, this.filtro, this.busqueda], () => this.calcularFiltrados());
+    }
+    calcularFiltrados() {
         const q = this.fold(this.busqueda);
         const pendientes = this.filtro === 'pendientes';
         const info = pendientes ? this.infoSolicitudes : null;
@@ -391,7 +432,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             if (this.filtro === 'sincorreo' && !this.sinEnviar(m)) { return false; }
             if (this.filtro === 'concorreo' && !m.correoEnviado) { return false; }
             if (!q) { return true; }
-            return this.fold(`${m.nombre} ${m.certificado || ''} ${m.titularNombre || ''} ${m.categoria || ''} ${m.correo || ''}`).includes(q);
+            return this.textoBusqueda(m).includes(q);
         });
     }
     // ============================================================
@@ -432,8 +473,23 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     concluyeRegistro = null;
     get concluye() { return !!this.concluyeFolio || !!this.concluyeRegistro; }
     // El registro con correo por enviar: solo el último movimiento del asegurado (el correo es de ese).
-    pendienteDe(movimientoId) { return movimientoId ? this.pendientesCorreo.find((m) => m.movimientoId === movimientoId) : null; }
-    pendientesDe(folio) { return folio ? this.pendientesCorreo.filter((m) => m.solicitud === folio) : []; }
+    pendienteDe(movimientoId) { return movimientoId ? this.indicePendientes.porMovimiento.get(movimientoId) || null : null; }
+    pendientesDe(folio) { return folio ? this.indicePendientes.porFolio.get(folio) || [] : []; }
+    // Pendientes de correo por movimiento y por solicitud (cada renglón y cada solicitud los consulta).
+    get indicePendientes() {
+        return this.memo('indicePendientes', [this.datos], () => {
+            const porMovimiento = new Map();
+            const porFolio = new Map();
+            this.pendientesCorreo.forEach((m) => {
+                if (m.movimientoId && !porMovimiento.has(m.movimientoId)) { porMovimiento.set(m.movimientoId, m); }
+                if (m.solicitud) {
+                    if (!porFolio.has(m.solicitud)) { porFolio.set(m.solicitud, []); }
+                    porFolio.get(m.solicitud).push(m);
+                }
+            });
+            return { porMovimiento, porFolio };
+        });
+    }
     handleConcluir(e) {
         const { folio, movimientoId } = e.detail;
         if (movimientoId) {
@@ -484,7 +540,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     volteadas = new Set();
     estaColapsada(folio) { return this.volteadas.has(folio) === !!this.fold(this.busqueda).trim(); }
     get solicitudes() { return (this.datos && this.datos.solicitudes) || []; }
-    get infoSolicitudes() { return new Map(this.solicitudes.map((x) => [x.folio, x])); }
+    get infoSolicitudes() { return this.memo('infoSolicitudes', [this.datos], () => new Map(this.solicitudes.map((x) => [x.folio, x]))); }
     // Seguimiento del trámite del registro: Concluido al cerrarse su movimiento; si no, el que se le eligió a mano o el de
     // su solicitud (Solicitado o En proceso). Sin movimiento registrado, nada.
     seguimientoDe(m, info) {
@@ -548,6 +604,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             && (s.seguimiento === 'Solicitado' || s.seguimiento === 'En proceso' || (this.portal && s.seguimiento === 'Rechazada'));
     }
     get filtradosAgrupados() {
+        return this.memo('filtradosAgrupados', [this.datos, this.filtro, this.busqueda, this.orden], () => this.calcularAgrupados());
+    }
+    calcularAgrupados() {
         const infoVacias = this.infoSolicitudes;
         const porFolio = new Map(this.solicitudes.map((x) => [x.folio, []]));
         porFolio.set('', []);
@@ -559,7 +618,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 if (sinSolicitud.has(m.id)) { porFolio.get('').push(m); }
                 return;
             }
-            if (q && !this.fold(`${m.nombre} ${m.certificado || ''} ${m.titularNombre || ''} ${m.categoria || ''} ${m.correo || ''}`).includes(q)) { return; }
+            if (q && !this.textoBusqueda(m).includes(q)) { return; }
             movs.filter((x) => this.pasaMovimiento(x, infoVacias)).forEach((x) => porFolio.get(x.solicitud).push(x));
         });
         return [...porFolio.entries()].filter(([k, l]) => l.length || this.vacia(infoVacias.get(k))).map(([k, l]) => ({ folio: k, lista: this.ordenarLista(l) }));
@@ -730,7 +789,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Pendientes del filtro actual (todas las páginas): vigentes con correo a los que no se les ha enviado.
     // Pendientes: altas, cambios y bajas cuyo correo aún no se envía (a la baja se le escribe a su correo personal).
     // Se toman de todos los asegurados (no del filtro de la tabla), porque las bajas no salen en «Vigentes».
-    get pendientesCorreo() { return this.miembros.filter((m) => !m.correoEnviado && m.seguimientoMov !== 'Rechazado' && (this.correoDe(m) || this.bajaPorEnviar(m))); }
+    get pendientesCorreo() {
+        return this.memo('pendientesCorreo', [this.datos],
+            () => this.miembros.filter((m) => !m.correoEnviado && m.seguimientoMov !== 'Rechazado' && (this.correoDe(m) || this.bajaPorEnviar(m))));
+    }
     // Sin enviar: vigentes sin correo enviado y bajas con correo personal por enviar.
     // A un registro rechazado no se le envía el correo.
     sinEnviar(m) { return !m.correoEnviado && m.seguimientoMov !== 'Rechazado' && (m.activo || !!this.correoDe(m)); }
@@ -751,8 +813,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     get sinPendientesCorreo() { return this.pendientesCorreo.length === 0 && this.reenviablesCorreo.length === 0; }
     // Asegurados de una solicitud a los que ya se les envió el correo (se le puede volver a enviar a todo el movimiento).
     get reenviablesCorreo() {
-        return this.miembros.filter((m) => m.correoEnviado && !!m.solicitud && m.seguimientoMov !== 'Rechazado'
-            && (this.correoDe(m) || this.bajaPorEnviar(m)));
+        return this.memo('reenviablesCorreo', [this.datos], () => this.miembros.filter((m) => m.correoEnviado && !!m.solicitud
+            && m.seguimientoMov !== 'Rechazado' && (this.correoDe(m) || this.bajaPorEnviar(m))));
     }
     get hayReenviables() { return this.reenviablesCorreo.length > 0; }
     // Pendientes por solicitud: se elige la solicitud (la más reciente por omisión) y solo se envía a sus pendientes; con

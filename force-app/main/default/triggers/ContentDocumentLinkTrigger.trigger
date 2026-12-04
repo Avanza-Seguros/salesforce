@@ -5,7 +5,13 @@
 * description: This trigger is handleding the generation of url's for quick download stored at custom object created for that.
  **/
 
-trigger ContentDocumentLinkTrigger on ContentDocumentLink (after insert) {
+trigger ContentDocumentLinkTrigger on ContentDocumentLink (before insert, after insert) {
+
+// Antes de insertar: los archivos de los asegurados de pólizas de empresa quedan visibles en el sitio.
+if (trigger.isInsert && trigger.isBefore) {
+    ArchivosAseguradoVisibilidad.publicar(trigger.new);
+}
+
 
 //When is after insert   
 if(trigger.isInsert && trigger.isAfter){

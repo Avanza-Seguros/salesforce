@@ -47,6 +47,8 @@ export const CAMPOS_CENSO = [
     { key: 'certificado', label: 'Certificado', alias: ['certificado', 'no certificado', 'num certificado', 'numero de certificado', 'cert', 'no de certificado', 'certif'] },
     // El alta del participante se toma de la fecha de movimiento (no de la fecha de alta, ingreso o antigüedad).
     { key: 'fechaAlta', label: 'Fecha de movimiento', tipo: 'fecha', excluir: ['tipo', 'clave', 'motivo'], alias: ['fecha de movimiento', 'fecha movimiento', 'fecha de mov', 'fecha mov', 'fec mov', 'f movimiento', 'f mov', 'fecmov', 'fmov', 'fecha mto', 'fecha de mto'] },
+    // Fecha de antigüedad reconocida (RA): se guarda en el asegurado, no es su fecha de alta.
+    { key: 'fechaAntiguedad', label: 'Fecha de antigüedad', tipo: 'fecha', alias: ['fecha de antiguedad', 'fecha antiguedad', 'f antiguedad', 'fec antiguedad', 'fecha de antig', 'fecha antig', 'antiguedad', 'antiguedad reconocida', 'reconocimiento de antiguedad', 'fecha de reconocimiento de antiguedad', 'fingem', 'int fingem'] },
     { key: 'tipoMovimiento', label: 'Tipo de movimiento (alta/baja/cambio)', excluir: ['fecha', 'motivo'], alias: ['tipo de movimiento', 'tipo movimiento', 'tipo de mov', 'tipo mov', 'tipo de movto', 'tipo movto', 'movimiento', 'movto', 'mov', 'clave de movimiento', 'clave movimiento', 'cve mov', 'cve movimiento', 'tipo de operacion', 'operacion', 'a b c', 'abc', 'tipo'] },
     // Soporte de recibo de la aseguradora (GMM, p. ej. el ajuste "AJF"): cada renglón trae el número de movimiento o
     // endoso en que entró y lo que cobra o devuelve; de ahí salen los endosos con su prima.
@@ -403,6 +405,9 @@ function normalizarRenglon(d, usaMF, sexo12) {
     const fa = fecha(d.fechaAlta);
     if (fa.invalida) { r.avisos.push(`Fecha de movimiento no válida (${txt(d.fechaAlta)})`); }
     r.fechaAlta = fa.iso;
+    const fant = fecha(d.fechaAntiguedad);
+    if (fant.invalida) { r.avisos.push(`Fecha de antigüedad no válida (${txt(d.fechaAntiguedad)})`); }
+    r.fechaAntiguedad = fant.iso;
     let edad = numero(d.edad);
     if (r.fechaNacimiento) { edad = edadDe(r.fechaNacimiento); }
     r.edad = edad === null ? null : Math.floor(edad);
@@ -544,6 +549,7 @@ export function payloadMiembro(r) {
         prima: r.prima,
         certificado: r.certificado,
         fechaAlta: r.fechaAlta || null,
+        fechaAntiguedad: r.fechaAntiguedad || null,
         movimiento: r.movimiento || null,
         numeroEndoso: r.numeroEndoso || null,
         recargo: r.recargo ?? null,
