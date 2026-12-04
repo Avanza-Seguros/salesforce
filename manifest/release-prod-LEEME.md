@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 704 (`validar-uat.xml`, 698): 679 (673) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación») y 25 de «Respuestas a los botones de los correos», que todavía no está en PROD.
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 704 (`validar-uat.xml`, 698): 679 (673) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación») y 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026.
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -319,14 +319,18 @@ Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_G
   - **App `Avanza_Seguro`:** quedó fuera porque usa páginas que solo existen en PROD, como `Cuentas_Avanza` (intento `0AfcU00000CUYJtSAP`).
   - **Pruebas:** 41 de 126 fallan en UAT porque allá está `PolicyCurrencyService`, de Cobranza, que exige moneda en la póliza. En PROD no existe, y estas mismas versiones pasaron sus pruebas al desplegarse ahí.
 
-## Respuestas a los botones de los correos (sin desplegar en PROD)
+## Respuestas a los botones de los correos
 
-Hecho el 04/12/2026. **Desplegado en DEV** (`0AfVE00000Qmu7N0AR`) **y en UAT** (`0AfcU00000CVLvjSAH`), con 10 de 10 pruebas en cada uno. Ese mismo día otra sesión desplegó en DEV, UAT y PROD su versión de `EnvioPlantillaClienteBatch` (resumen por correo con CSV y cliente por Id) sin esta lógica. Se volvió a poner encima de esa versión y se desplegó el batch con su prueba en DEV y UAT (11 de 11 pruebas). Falta PROD. Sirve para saber qué asegurado dio clic en «Contrata aquí» o en «Cancela aquí» del correo del derecho de conversión de Luxoft.
+Hecho el 04/12/2026. **Desplegado en DEV** (`0AfVE00000Qmu7N0AR`) **y en UAT** (`0AfcU00000CVLvjSAH`), con 10 de 10 pruebas en cada uno. Ese mismo día otra sesión desplegó en DEV, UAT y PROD su versión de `EnvioPlantillaClienteBatch` (resumen por correo con CSV y cliente por Id) sin esta lógica. Se volvió a poner encima de esa versión y se desplegó el batch con su prueba en DEV y UAT (11 de 11 pruebas). Sirve para saber qué asegurado dio clic en «Contrata aquí» o en «Cancela aquí» del correo del derecho de conversión de Luxoft.
+
+**Desplegado en PROD el 04/12/2026** (validación `0AfUn000001SNCPKA4`, Quick Deploy `0AfUn000001SNE1KAO`): 27 componentes (los 25 de los manifiestos más `EnvioPlantillaClienteBatch` y su prueba), 11 de 11 pruebas.
+- **Antes:** PROD tenía el batch, su prueba y `EnvioPlantillaCliente` iguales al commit `a5a456f1`, y nada de lo demás. Respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-04-antes-de-respuestas-correo` (con el `despliegue.xml` que se usó).
+- **Después:** `Respuestas_Correo` quedó asignado a Administrador Avanza. La página `https://avanzaseguro.my.site.com/empresas/RespuestaCorreo` abre sin sesión, en español y con `&l=en` en inglés; con un código que no existe muestra «Esta liga no es válida». No se crearon registros de prueba en PROD: guardar la respuesta se probó en DEV y UAT.
 
 - **Plantillas:** «Derecho de conversión LUXOFT (español)» y «(inglés)» (`Empresas/Derecho_Conversion_Luxoft_ES` y `_EN`), con el texto de los PDF y el diseño de los correos de GMM. Se envían con la acción `EnvioPlantillaCliente` (cliente Luxoft, ramo GMM), igual que la carta remanente de Foxconn.
 - **Una liga por correo:** los botones son los marcadores `{{LINK_RESPUESTA_CONTRATAR}}` y `{{LINK_RESPUESTA_CANCELAR}}`. Al enviar, `EnvioPlantillaClienteBatch` crea un registro de **Respuesta a correo** (`Respuesta_Correo__c`) por correo, con un código aleatorio de 32 caracteres, el contacto, la póliza, el contratante, el certificado, la plantilla y la fecha de envío. Si el correo no sale, su registro se borra. Las plantillas sin esos marcadores se envían igual que antes.
 - **Página pública:** `RespuestaCorreo`, en el sitio Avanza Empresas (`https://…/empresas/RespuestaCorreo?t=<código>&o=Contratar`). Al abrirse no guarda nada, porque los filtros de correo corporativo abren las ligas solos. Pide confirmar y guarda al dar clic en **Confirmar**. Si el asegurado cambia de opinión, queda la última respuesta y el campo Historial guarda todas. Con `&l=en` (plantilla en inglés), la página sale en inglés. Una liga alterada o inventada muestra «Esta liga no es válida».
 - **Usuario invitado:** al perfil «Avanza Empresas Profile» solo se le agregó la página `RespuestaCorreo` y la clase `RespuestaCorreoController`. El archivo del perfil en la rama solo lleva eso. La clase es sin sharing y solo llega al registro de su código.
 - **Para consultarlo:** pestaña «Respuestas a correos», con las vistas Todas, Quieren contratar, Quieren cancelar y Sin respuesta. Los reportes salen del tipo estándar del objeto. Hace falta el conjunto de permisos **`Respuestas_Correo`**, que da lectura y permite corregir la respuesta a mano. En DEV y UAT ya está asignado a Administrador Avanza.
-- **Al pasar a PROD:** asignar `Respuestas_Correo` a quien vaya a consultar y crear el flujo de envío de Luxoft (o lanzar `EnvioPlantillaCliente` desde uno).
+- **Falta en PROD:** asignar `Respuestas_Correo` a quien más vaya a consultar y crear el flujo de envío de Luxoft (o lanzar `EnvioPlantillaCliente` desde uno).
 
