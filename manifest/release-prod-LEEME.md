@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 675 (`validar-uat.xml`, 669), porque ya incluye lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»).
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 679 (`validar-uat.xml`, 673), porque ya incluye lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»).
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -298,6 +298,12 @@ Lo que trajeron:
     - su liga pública de descarga;
     - el documento de tipo liga `Correo_GMM_Liga_Carta_Remanente` (`015Un00000B7zJmIAJ`) en Correos Avanza, que es el `{{LINK_CARTA_REMANENTE}}` del botón «Descargar carta remanente».
   - **Para cambiar la carta:** se sube una nueva versión del mismo archivo y la liga sigue sirviendo, porque apunta a la última versión.
+- **Desplegado el 04/12/2026** (`0AfUn000001SMrRKAW`, 4 componentes, 3 de 3 pruebas): flujo programado «Envío carta remanente Foxconn» (`Envio_Carta_Remanente_Foxconn`). Quedó **sin activar** (borrador v1).
+  - **Cuándo corre:** una sola vez. El inicio provisional es el 07/12/2026 a las 09:00; hay que confirmar fecha y hora en Flow Builder antes de activarlo.
+  - **Qué hace:** llama a la acción `EnvioPlantillaCliente`, que lanza `EnvioPlantillaClienteBatch` en lotes de 50 con la plantilla `Carta_Remanente_GMM_Foxconn`.
+  - **A quién:** a los titulares vigentes con correo de las pólizas de GMM vigentes de Foxconn y sus filiales, un correo por dirección y sin correos genéricos (unos 2,830).
+  - **Al terminar:** deja una tarea en la cuenta Foxconn con el resumen.
+  - **Qué no toca:** no marca el correo del asegurado como enviado ni concluye movimientos.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 

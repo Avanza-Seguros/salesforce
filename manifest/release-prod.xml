@@ -35,6 +35,9 @@
         <members>EnvioCorreoPlantilla</members>
         <members>EnvioCorreoPlantillaTest</members>
         <members>EnvioCorreosAseguradosBatch</members>
+        <members>EnvioPlantillaCliente</members>
+        <members>EnvioPlantillaClienteBatch</members>
+        <members>EnvioPlantillaClienteTest</members>
         <members>FlotillaComparativoPdfController</members>
         <members>FlotillaController</members>
         <members>FlotillaControllerTest</members>
@@ -583,6 +586,7 @@
         <members>Create_Quote_Line_Items_to_Quote</members>
         <members>Enviar_Correo_InsurancePolicy</members>
         <members>Enviar_Correo_Oportunidad</members>
+        <members>Envio_Carta_Remanente_Foxconn</members>
         <members>Quote_Stage_Accepted</members>
         <members>Set_PriceBook</members>
         <members>Solicitud_Movimientos_Aviso</members>
