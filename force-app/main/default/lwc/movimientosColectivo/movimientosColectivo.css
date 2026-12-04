@@ -73,6 +73,10 @@
     flex: 1 1 20rem;
 }
 
+.mov-aviso-barra {
+    flex: 1 1 100%;
+}
+
 .mov-stats {
     display: flex;
     flex-wrap: wrap;

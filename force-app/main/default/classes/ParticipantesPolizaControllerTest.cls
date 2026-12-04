@@ -24,7 +24,7 @@ private class ParticipantesPolizaControllerTest {
 		insert new List<Contact>{ titular, conyuge };
 
 		Datetime inicio = Datetime.now().addDays(-30);
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-PART-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 50000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-PART-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 50000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', 'Vida');
 		// La póliza necesita su moneda (PolicyCurrencyService).
@@ -293,6 +293,31 @@ private class ParticipantesPolizaControllerTest {
 		Test.stopTest();
 		Assert.areEqual('Baja firmada.pdf', r.get(baja.Id)[0].getFileName(), 'Si se subió documento se adjunta ese');
 		Assert.areEqual(1, r.get(baja.Id).size());
+	}
+
+	// Los archivos que ya no caben en memoria en la llamada no se omiten: van por referencia (Id de la versión del archivo).
+	@isTest
+	static void testAdjuntosPorReferencia() {
+		InsurancePolicy pol = [SELECT Id, Name, EffectiveDate, ExpirationDate FROM InsurancePolicy WHERE Name = 'POL-PART-1' LIMIT 1];
+		InsurancePolicyParticipant baja = [SELECT Id FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :pol.Id AND IsActiveParticipant = false AND EffectiveToDate != null LIMIT 1];
+		Movimiento_Poliza__c mov = new Movimiento_Poliza__c(Poliza__c = pol.Id, Participante__c = baja.Id, Tipo__c = 'Baja',
+			Contexto__c = 'Endoso', Fecha_Movimiento__c = Date.today(), Numero_Endoso__c = 'E-10');
+		insert mov;
+		ContentVersion cv = new ContentVersion(Title = 'Baja firmada', PathOnClient = 'baja.pdf', VersionData = Blob.valueOf('pdf'),
+			FirstPublishLocationId = mov.Id);
+		insert cv;
+		List<InsurancePolicyParticipant> ps = [
+			SELECT Id, ParticipantName, ParticipantCode, PrimaryParticipantContactId, PrimaryParticipantAccountId, IsActiveParticipant, Correo_Personal__c,
+				Motivo_Baja__c, EffectiveToDate
+			FROM InsurancePolicyParticipant WHERE Id = :baja.Id
+		];
+		ParticipantesPolizaController.maxAdjuntosEnMemoria = 0;
+		Map<Id, List<String>> porReferencia = new Map<Id, List<String>>();
+		Test.startTest();
+		Map<Id, List<Messaging.EmailFileAttachment>> r = ParticipantesPolizaController.adjuntos(ps, false, pol, 'Aseguradora Test', porReferencia);
+		Test.stopTest();
+		Assert.isFalse(r.containsKey(baja.Id), 'No se carga en memoria');
+		Assert.areEqual(new List<String>{ cv.Id }, porReferencia.get(baja.Id), 'Va por referencia a su versión');
 	}
 
 	// Marcadores {{...}} de las plantillas: valores, enlaces sin valor y marcadores desconocidos.

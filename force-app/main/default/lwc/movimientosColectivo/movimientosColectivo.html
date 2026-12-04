@@ -44,6 +44,7 @@
                 <div class="mov-aviso" role="status">
                     <lightning-icon icon-name="utility:email" size="x-small"></lightning-icon>
                     <span>{envioFondo.texto}</span>
+                    <lightning-progress-bar class="mov-aviso-barra" value={envioFondo.progreso} size="medium" variant="circular"></lightning-progress-bar>
                 </div>
             </template>
             <template if:true={errorMensaje}>
@@ -1000,7 +1001,15 @@
                                     checked={correo.adjuntar} onchange={cambiarAdjuntar}></lightning-input>
                                 </template>
                                 <p class="sub slds-m-top_x-small">El correo sale de info@avanzaseguro.com. A un alta solo se le adjuntan su certificado y su credencial (nunca la carta de antigüedad); a quien tiene un cambio, solo los archivos del cambio. A los dados de baja siempre se les adjunta su baja (el documento subido o una constancia generada). Al enviarse, el asegurado queda marcado como «Enviado» y su registro queda Concluido; cuando ya se les envió a todos los de un movimiento, el movimiento también queda Concluido y se manda el resumen al cliente.</p>
-                                <template if:true={correo.avance}><p class="slds-m-top_small">{correo.avance}</p></template>
+                                <template lwc:if={avanceCorreoVisible}>
+                                    <div class="varios-avance" role="status" aria-live="polite">
+                                        <div class="varios-avance-texto">
+                                            <template lwc:if={correo.enviando}><lightning-spinner alternative-text="Enviando correos" size="x-small" variant="brand" class="varios-avance-spinner"></lightning-spinner></template>
+                                            <span>{textoAvanceCorreo}</span>
+                                        </div>
+                                        <template lwc:if={conProgresoCorreo}><lightning-progress-bar value={correo.progreso} size="medium" variant="circular"></lightning-progress-bar></template>
+                                    </div>
+                                </template>
                                 <template if:true={hayErroresCorreo}>
                                     <p class="texto-error slds-m-top_small">No se pudo enviar a todos:</p>
                                     <ul class="slds-list_dotted">
