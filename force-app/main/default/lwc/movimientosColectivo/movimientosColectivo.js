@@ -1312,10 +1312,13 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 const n = cola.shift();
                 this.actualizarFila(n.key, { estado: 'subiendo' });
                 try {
-                    // Se valida también por lo que dice el PDF (su nombre puede no tener nada que ver).
-                    this.ponerContenido(n.key, await this.contenidoDe(porKey.get(n.key)));
-                    const base64 = await this.leerBase64(porKey.get(n.key));
-                    const documentId = await subirArchivo({ recordId: this._recordId, nombre: n.nombre, base64 });
+                    // Se valida también por lo que dice el PDF (su nombre puede no tener nada que ver); se lee mientras sube.
+                    const archivo = porKey.get(n.key);
+                    const [contenido, documentId] = await Promise.all([
+                        this.contenidoDe(archivo),
+                        this.leerBase64(archivo).then((base64) => subirArchivo({ recordId: this._recordId, nombre: n.nombre, base64 }))
+                    ]);
+                    this.ponerContenido(n.key, contenido);
                     this.actualizarFila(n.key, { estado: 'listo', documentId });
                 } catch (err) {
                     this.actualizarFila(n.key, { estado: 'error',
@@ -1362,16 +1365,23 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Persona (titular o dependiente) que nombra el documento: por RFC, por su nombre completo en un renglón o por su certificado.
     personaPorContenido(texto) {
         const lineas = this.fold(texto).split('\n').map((l) => l.split(/[^a-z0-9]+/).filter((t) => t).slice(0, 80)).filter((l) => l.length);
-        const pegado = lineas.map((l) => l.join('')).join(' ');
         const { certificado } = datosDocumento(texto);
         const cert = this.fold(certificado);
+        // Con el índice, cada documento se revisa una sola vez (no una vez por cada persona de la póliza).
+        const indice = this.indicePersonas;
+        const rfcs = new Set();
+        const conNombre = new Set();
+        lineas.forEach((l) => {
+            this.trozos(l.join(''), rfcs);
+            this.pegadosEn(l, indice, conNombre);
+        });
         const hallados = [];
-        this.personasArchivo.forEach((m) => {
+        indice.personas.forEach((p) => {
+            const m = p.m;
             let puntos = 0;
-            const rfc = this.fold(m.rfc).replace(/[^a-z0-9]/g, '');
-            if (rfc.length >= 10 && pegado.includes(rfc.substring(0, 10))) { puntos = 100; }
-            else if (lineas.some((l) => this.nombrePegado(m.nombre, l))) { puntos = 90; }
-            if (cert && cert === this.fold(m.certificado).replace(/[^a-z0-9]/g, '')) { puntos += puntos ? 5 : 70; }
+            if (p.rfc && rfcs.has(p.rfc)) { puntos = 100; }
+            else if (conNombre.has(p)) { puntos = 90; }
+            if (cert && cert === p.cert) { puntos += puntos ? 5 : 70; }
             if (puntos && m.activo) { puntos += 0.5; }
             if (puntos) { hallados.push({ m, puntos }); }
         });
@@ -1537,34 +1547,73 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             this.mostrarError(err);
         }
     }
-    // El nombre completo pegado, como lo mandan algunas aseguradoras (ALBERTOGOMEZRODRIGUEZ, o con los apellidos primero):
-    // el nombre sin espacios es una o varias palabras seguidas del archivo.
-    nombrePegado(nombre, tokens) {
-        const partes = this.fold(nombre).split(/[^a-z0-9]+/).filter((t) => t);
-        if (partes.length < 2) { return false; }
-        const buscados = new Set(partes.map((x, i) => [...partes.slice(i), ...partes.slice(0, i)].join('')));
-        return tokens.some((x, i) => tokens.slice(i).some((y, j) => buscados.has(tokens.slice(i, i + j + 1).join(''))));
-    }
     // Busca en el nombre del archivo el RFC, el nombre completo o el certificado de un asegurado.
+    // Datos de cada persona ya normalizados, y sus nombres pegados (en todas sus rotaciones) para buscarlos de un golpe.
+    get indicePersonas() {
+        return this.memo('indicePersonas', [this.datos], () => {
+            const ignorar = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+            const pegados = new Map();
+            let largo = 0;
+            const personas = this.personasArchivo.map((m) => {
+                const rfc = this.fold(m.rfc).replace(/[^a-z0-9]/g, '');
+                const todas = this.fold(m.nombre).split(/[^a-z0-9]+/).filter((t) => t);
+                const p = {
+                    m,
+                    rfc: rfc.length >= 10 ? rfc.substring(0, 10) : '',
+                    partes: todas.filter((t) => t.length >= 3 && !ignorar.has(t)),
+                    cert: this.fold(m.certificado).replace(/[^a-z0-9]/g, '')
+                };
+                if (todas.length >= 2) {
+                    todas.forEach((x, i) => {
+                        const k = [...todas.slice(i), ...todas.slice(0, i)].join('');
+                        if (!pegados.has(k)) { pegados.set(k, []); }
+                        pegados.get(k).push(p);
+                        largo = Math.max(largo, k.length);
+                    });
+                }
+                return p;
+            });
+            return { personas, pegados, largo };
+        });
+    }
+    // Todos los pedazos de 10 caracteres (el largo con que se compara el RFC).
+    trozos(texto, destino) {
+        for (let i = 0; i + 10 <= texto.length; i++) { destino.add(texto.substring(i, i + 10)); }
+        return destino;
+    }
+    // El nombre completo pegado, como lo mandan algunas aseguradoras (ALBERTOGOMEZRODRIGUEZ, o con los apellidos primero):
+    // personas cuyo nombre sin espacios es una o varias palabras seguidas de tokens.
+    pegadosEn(tokens, indice, destino) {
+        for (let i = 0; i < tokens.length; i++) {
+            let acc = '';
+            for (let j = i; j < tokens.length; j++) {
+                acc += tokens[j];
+                if (acc.length > indice.largo) { break; }
+                const ps = indice.pegados.get(acc);
+                if (ps) { ps.forEach((p) => destino.add(p)); }
+            }
+        }
+        return destino;
+    }
     detectarPersona(nombreArchivo) {
         const base = this.fold(String(nombreArchivo || '').replace(/\.[^.]+$/, ''));
         const tokens = base.split(/[^a-z0-9]+/).filter((t) => t);
-        const pegado = tokens.join('');
         const set = new Set(tokens);
-        const ignorar = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+        const indice = this.indicePersonas;
+        const rfcs = this.trozos(tokens.join(''), new Set());
+        const conNombre = this.pegadosEn(tokens, indice, new Set());
         const hallados = [];
-        this.personasArchivo.forEach((m) => {
+        indice.personas.forEach((p) => {
+            const m = p.m;
             let puntos = 0;
             let como = '';
-            const rfc = this.fold(m.rfc).replace(/[^a-z0-9]/g, '');
-            if (rfc.length >= 10 && pegado.includes(rfc.substring(0, 10))) {
+            if (p.rfc && rfcs.has(p.rfc)) {
                 puntos = 100; como = 'Por RFC';
             } else {
-                const partes = this.fold(m.nombre).split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !ignorar.has(t));
-                const iguales = partes.filter((t) => set.has(t)).length;
-                if ((partes.length >= 2 && iguales === partes.length) || this.nombrePegado(m.nombre, tokens)) { puntos = 90; como = 'Por nombre'; }
+                const iguales = p.partes.filter((t) => set.has(t)).length;
+                if ((p.partes.length >= 2 && iguales === p.partes.length) || conNombre.has(p)) { puntos = 90; como = 'Por nombre'; }
                 else if (iguales >= 2) { puntos = 60 + iguales; como = 'Por nombre (parcial)'; }
-                const c = this.fold(m.certificado).replace(/[^a-z0-9]/g, '');
+                const c = p.cert;
                 if (c.length >= 3 && set.has(c)) {
                     if (puntos) { puntos += 5; } else { puntos = 70; como = 'Por certificado'; }
                 }
