@@ -911,7 +911,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const ramo = ((this.datos && this.datos.ramo) || '').trim();
         if (!ramo || !PREFIJO_PLANTILLA[tipo]) { return null; }
         const clave = `${PREFIJO_PLANTILLA[tipo]}_${ramo}`.toLowerCase();
-        return this.plantillas.find((p) => (p.clave || '').toLowerCase() === clave) || null;
+        const buscar = (c) => this.plantillas.find((p) => (p.clave || '').toLowerCase() === c);
+        // La del cliente (p. ej. Bienvenida_GMM_Foxconn) va antes que la general del ramo.
+        const cliente = ((this.datos && this.datos.clientePlantilla) || '').toLowerCase();
+        return (cliente && buscar(`${clave}_${cliente}`)) || buscar(clave) || null;
     }
     // Qué plantilla le toca a cada tipo de movimiento de los destinatarios y quiénes no tienen.
     get resumenAutomatico() {

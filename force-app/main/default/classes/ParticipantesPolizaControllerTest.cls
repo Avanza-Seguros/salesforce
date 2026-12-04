@@ -422,4 +422,36 @@ private class ParticipantesPolizaControllerTest {
 	static Map<String, Object> archivo(String titulo, String descripcion, Datetime creado) {
 		return new Map<String, Object>{ 'titulo' => titulo, 'descripcion' => descripcion, 'creado' => creado };
 	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: La plantilla de un cliente (Bienvenida_<ramo>_<cliente>) se usa en las pólizas de ese cliente (de su
+	 *               cuenta o de sus filiales) en lugar de la general; los demás clientes no la reciben.
+	 * @return void
+	 */
+	@isTest
+	static void plantillaPorCliente() {
+		Account grupo = new Account(Name = 'Grupo Ñandú S.A.');
+		insert grupo;
+		Account filial = new Account(Name = 'Filial Uno', ParentId = grupo.Id);
+		Account otra = new Account(Name = 'Otra Empresa');
+		insert new List<Account>{ filial, otra };
+		Assert.areEqual('Grupo_Nandu_S_A', ParticipantesPolizaController.claveCliente(filial.Id), 'La filial usa la clave de su cuenta padre');
+		Assert.areEqual('Otra_Empresa', ParticipantesPolizaController.claveCliente(otra.Id));
+		Assert.isNull(ParticipantesPolizaController.claveCliente(null));
+		EmailTemplate general = new EmailTemplate(Name = 'Bienvenida Mascotas General', DeveloperName = 'Bienvenida_Mascotas',
+			TemplateType = 'text', FolderId = UserInfo.getUserId(), IsActive = true, Subject = 'Hola', Body = 'Hola');
+		EmailTemplate delCliente = new EmailTemplate(Name = 'Bienvenida Mascotas Grupo', DeveloperName = 'Bienvenida_Mascotas_Grupo_Nandu_S_A',
+			TemplateType = 'text', FolderId = UserInfo.getUserId(), IsActive = true, Subject = 'Hola', Body = 'Hola');
+		System.runAs(new User(Id = UserInfo.getUserId())) { insert new List<EmailTemplate>{ general, delCliente }; }
+		Test.startTest();
+		Map<String, EmailTemplate> deGrupo = ParticipantesPolizaController.plantillasAutomaticas('Mascotas',
+			ParticipantesPolizaController.claveCliente(filial.Id));
+		Map<String, EmailTemplate> deOtra = ParticipantesPolizaController.plantillasAutomaticas('Mascotas',
+			ParticipantesPolizaController.claveCliente(otra.Id));
+		Test.stopTest();
+		Assert.areEqual(delCliente.Id, deGrupo.get('Alta').Id, 'El cliente recibe su plantilla');
+		Assert.areEqual(general.Id, deOtra.get('Alta').Id, 'Otro cliente recibe la general, no la del grupo');
+	}
 }

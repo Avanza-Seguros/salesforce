@@ -206,7 +206,7 @@ public inherited sharing class ParticipantesPolizaController {
 			FROM InsurancePolicyParticipant WHERE Id IN :participanteIds AND InsurancePolicyId = :policyId
 		];
 		// Datos de la póliza para las plantillas con marcadores {{...}}.
-		InsurancePolicy pol = [SELECT Id, Name, Ramo__c, EffectiveDate, ExpirationDate, NameInsured.Name, SourceQuoteId FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
+		InsurancePolicy pol = [SELECT Id, Name, Ramo__c, EffectiveDate, ExpirationDate, NameInsuredId, NameInsured.Name, SourceQuoteId FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
 		String vigencia = pol.EffectiveDate == null ? '' : pol.EffectiveDate.format('dd/MM/yyyy')
 			+ (pol.ExpirationDate == null ? '' : ' al ' + pol.ExpirationDate.format('dd/MM/yyyy'));
 		String aseguradora = aseguradoraDe(policyId);
@@ -235,7 +235,7 @@ public inherited sharing class ParticipantesPolizaController {
 		Map<Id, Movimiento_Poliza__c> ultimoMov = new Map<Id, Movimiento_Poliza__c>();
 		Map<Id, Movimiento_Poliza__c> ultimoCambio = new Map<Id, Movimiento_Poliza__c>();
 		ultimosMovimientos(new Map<Id, InsurancePolicyParticipant>(ps).keySet(), ultimoMov, ultimoCambio);
-		Map<String, EmailTemplate> automaticas = elegida == null ? plantillasAutomaticas(pol.Ramo__c) : new Map<String, EmailTemplate>();
+		Map<String, EmailTemplate> automaticas = elegida == null ? plantillasAutomaticas(pol.Ramo__c, claveCliente(pol.NameInsuredId)) : new Map<String, EmailTemplate>();
 		Map<String, String> planes = planesDe(pol.SourceQuoteId);
 		// Nombre de pila para el saludo: el del contacto del asegurado o, si no tiene, el de su nombre completo.
 		Set<Id> propios = new Set<Id>();
@@ -717,17 +717,63 @@ public inherited sharing class ParticipantesPolizaController {
 	 */
 	@TestVisible
 	private static Map<String, EmailTemplate> plantillasAutomaticas(String ramo) {
+		return plantillasAutomaticas(ramo, null);
+	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Plantillas automáticas activas del ramo para un cliente: la del cliente («<prefijo>_<ramo>_<cliente>»,
+	 *               por ejemplo Bienvenida_GMM_Foxconn) tiene prioridad sobre la general del ramo («<prefijo>_<ramo>»).
+	 *               La plantilla de un cliente solo se usa en sus pólizas.
+	 * @param ramo: valor de InsurancePolicy.Ramo__c.
+	 * @param cliente: clave del cliente (ver claveCliente) o null.
+	 * @return { tipo de movimiento: plantilla }; sin las que no existen.
+	 */
+	@TestVisible
+	private static Map<String, EmailTemplate> plantillasAutomaticas(String ramo, String cliente) {
 		Map<String, String> tipoPorClave = new Map<String, String>();
+		Map<String, String> tipoPorClaveCliente = new Map<String, String>();
 		for (String tipo : PREFIJO_PLANTILLA.keySet()) {
 			String clave = clavePlantilla(tipo, ramo);
-			if (clave != null) { tipoPorClave.put(clave.toLowerCase(), tipo); }
+			if (clave == null) { continue; }
+			tipoPorClave.put(clave.toLowerCase(), tipo);
+			if (String.isNotBlank(cliente)) { tipoPorClaveCliente.put((clave + '_' + cliente).toLowerCase(), tipo); }
 		}
 		Map<String, EmailTemplate> r = new Map<String, EmailTemplate>();
 		if (tipoPorClave.isEmpty()) { return r; }
-		for (EmailTemplate t : [SELECT Id, Name, DeveloperName FROM EmailTemplate WHERE DeveloperName IN :tipoPorClave.keySet() AND IsActive = true]) {
-			r.put(tipoPorClave.get(t.DeveloperName.toLowerCase()), t);
+		Set<String> claves = new Set<String>(tipoPorClave.keySet());
+		claves.addAll(tipoPorClaveCliente.keySet());
+		Map<String, EmailTemplate> delCliente = new Map<String, EmailTemplate>();
+		for (EmailTemplate t : [SELECT Id, Name, DeveloperName FROM EmailTemplate WHERE DeveloperName IN :claves AND IsActive = true]) {
+			String k = t.DeveloperName.toLowerCase();
+			if (tipoPorClaveCliente.containsKey(k)) { delCliente.put(tipoPorClaveCliente.get(k), t); }
+			else if (tipoPorClave.containsKey(k)) { r.put(tipoPorClave.get(k), t); }
 		}
+		r.putAll(delCliente);
 		return r;
+	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Clave del cliente para sus plantillas: el nombre de la cuenta principal (la cuenta padre del contratante
+	 *               o, sin padre, el contratante), sin acentos y con «_» en lugar de espacios y símbolos (Foxconn -> Foxconn).
+	 * @param accountId: contratante de la póliza.
+	 * @return la clave, o null sin cuenta.
+	 */
+	public static String claveCliente(Id accountId) {
+		if (accountId == null) { return null; }
+		List<Account> l = [SELECT Name, Parent.Name FROM Account WHERE Id = :accountId LIMIT 1];
+		if (l.isEmpty()) { return null; }
+		String nombre = l[0].Parent != null && String.isNotBlank(l[0].Parent.Name) ? l[0].Parent.Name : l[0].Name;
+		if (String.isBlank(nombre)) { return null; }
+		String n = nombre;
+		Map<String, String> acentos = new Map<String, String>{ 'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
+			'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N' };
+		for (String a : acentos.keySet()) { n = n.replace(a, acentos.get(a)); }
+		n = n.replaceAll('[^A-Za-z0-9]+', '_').replaceAll('^_+|_+$', '');
+		return String.isBlank(n) ? null : n;
 	}
 
 	// Constancia de baja en PDF armada con los datos del participante y de su movimiento de baja.
