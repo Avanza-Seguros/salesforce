@@ -283,6 +283,10 @@ Lo que trajeron:
 - **Desplegado el 04/12/2026 después de igualar la rama** (`0AfUn000001SMTFKA4`, 3 componentes, 14 de 14 pruebas):
   - El envío de correos a asegurados ya no omite a nadie por el peso de sus adjuntos. Antes, cuando la suma de los archivos de una llamada pasaba de 4 MB, al resto se le avisaba «sus archivos pesan más de 4 MB». Ahora se cargan en memoria hasta 3 MB por llamada y los demás se adjuntan por referencia al archivo (`setEntityAttachments`), en `ParticipantesPolizaController`.
   - Al enviar correos, la ventana muestra una barra de avance; en los envíos en segundo plano, el aviso también la trae (`movimientosColectivo`).
+- **Desplegado el 04/12/2026** (`0AfUn000001SMY5KAO`, solo `movimientosColectivo`): la ventana de Enviar correo ya no se traba al escribir.
+  - La tabla de atrás ya no se vuelve a armar en cada tecla.
+  - A quién se envía, la plantilla de cada uno y las bajas se calculan una vez.
+  - Lo que se escribe en las copias y en los correos de las bajas se aplica al dejar de escribir.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 

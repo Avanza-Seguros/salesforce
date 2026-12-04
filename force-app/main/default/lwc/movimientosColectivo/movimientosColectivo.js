@@ -79,6 +79,8 @@ const respiro = () => new Promise((resolve) => {
 const MAX_PAGINAS_PDF = 40;
 
 const POR_PAGINA = 50;
+// Espera tras la última tecla antes de aplicar lo escrito en la ventana de correo (ms).
+const ESPERA_ESCRITURA = 400;
 // Orden de textos (nombres, certificados): una sola instancia; localeCompare con opciones es lento con miles de registros.
 const COLLATOR = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 // Registro que aún no tiene número de certificado (lo pone la aseguradora).
@@ -224,7 +226,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         if (!this.enPoliza) { return false; }
         const t = this.datos.tipoContratacion;
         if (t) { return t !== 'Colectiva'; }
-        return (this.datos.miembros || []).filter((m) => m.esTitular).length <= 1;
+        return this.memo('individual', [this.datos], () => (this.datos.miembros || []).filter((m) => m.esTitular).length <= 1);
     }
     get conFechasMovimiento() { return !this.esIndividual; }
     get conFechaCierre() { return this.enPoliza && !this.esIndividual; }
@@ -650,7 +652,13 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
     // Página actual en bloques: encabezado de la solicitud y sus asegurados (una solicitud colapsada solo muestra el
     // encabezado). Sin agrupar, un solo bloque sin encabezado.
+    // Filas de la página: solo se vuelven a armar si cambia lo que se ve (datos, filtro, búsqueda, orden, página, agrupación,
+    // solicitudes ocultas o selección). Así, escribir en una ventana no vuelve a dibujar la tabla de atrás.
     get bloques() {
+        return this.memo('bloques', [this.datos, this.filtro, this.busqueda, this.orden, this.pagina, this.agrupado, this.volteadas,
+            this.seleccion, this.readOnly, this.portal], () => this.calcularBloques());
+    }
+    calcularBloques() {
         const ini = (this.pagina - 1) * POR_PAGINA;
         const fin = ini + POR_PAGINA;
         if (!this.agrupado) {
@@ -741,8 +749,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
 
     get filas() {
-        const ini = (this.pagina - 1) * POR_PAGINA;
-        return this.filtrados.slice(ini, ini + POR_PAGINA).map((m) => this.decorar(m));
+        return this.memo('filas', [this.datos, this.filtro, this.busqueda, this.orden, this.pagina, this.seleccion, this.readOnly, this.portal], () => {
+            const ini = (this.pagina - 1) * POR_PAGINA;
+            return this.filtrados.slice(ini, ini + POR_PAGINA).map((m) => this.decorar(m));
+        });
     }
     // Prima del registro: lo que cobra la aseguradora por su movimiento; en una solicitud sin ese dato, la de la póliza.
     primaDe(x, grupo) {
@@ -907,6 +917,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
     }
     async abrirCorreo(ids, reenvio) {
+        clearTimeout(this._escritoTimer);
+        this._escritoCorreo = null;
         // Cada vez que se abre empieza en la automática.
         this.correo = { ...this.correo, ids, reenvio, plantilla: '', enviando: false, avance: '', errores: [], cambiados: {} };
         this.modal = 'correo';
@@ -935,6 +947,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
     // Qué plantilla le toca a cada tipo de movimiento de los destinatarios y quiénes no tienen.
     get resumenAutomatico() {
+        return this.memo('resumenAutomatico', [this.destinatarios, this.plantillas, this.datos], () => this.calcularResumenAutomatico());
+    }
+    calcularResumenAutomatico() {
         const grupos = new Map();
         this.destinatarios.forEach((m) => {
             const tipo = PREFIJO_PLANTILLA[m.tipoMovimiento] ? m.tipoMovimiento : 'Alta';
@@ -957,6 +972,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     get hayFaltanAutomatica() { return this.esAutomatica && this.resumenAutomatico.faltan.length > 0; }
     // Bajas: el correo al que se envía se puede cambiar (el de un dependiente es, por omisión, el de su titular).
     get bajasCorreo() {
+        return this.memo('bajasCorreo', [this.datos, this.correo.ids, this.correo.cambiados], () => this.calcularBajasCorreo());
+    }
+    calcularBajasCorreo() {
         const ids = new Set(this.correo.ids);
         const cambiados = this.correo.cambiados || {};
         return this.miembros.filter((m) => ids.has(m.id) && !m.activo).map((m) => ({
@@ -967,8 +985,25 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }));
     }
     get hayBajasCorreo() { return this.bajasCorreo.length > 0; }
-    cambiarCorreoBaja(e) {
-        this.correo = { ...this.correo, cambiados: { ...(this.correo.cambiados || {}), [e.target.dataset.id]: (e.detail.value || '').trim() } };
+    // Lo que se escribe en la ventana (correo de una baja, copias) se aplica al dejar de escribir, no en cada tecla: cada
+    // cambio vuelve a calcular a quién se envía.
+    cambiarCorreoBaja(e) { this.escribirCorreo({ cambiados: { [e.target.dataset.id]: (e.detail.value || '').trim() } }); }
+    escribirCorreo(cambio) {
+        const p = this._escritoCorreo || {};
+        this._escritoCorreo = { ...p, ...cambio, cambiados: { ...(p.cambiados || {}), ...(cambio.cambiados || {}) } };
+        clearTimeout(this._escritoTimer);
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._escritoTimer = setTimeout(() => this.aplicarEscritoCorreo(), ESPERA_ESCRITURA);
+    }
+    aplicarEscritoCorreo() {
+        clearTimeout(this._escritoTimer);
+        const p = this._escritoCorreo;
+        this._escritoCorreo = null;
+        if (!p) { return; }
+        const cambiados = Object.keys(p.cambiados).length ? { ...(this.correo.cambiados || {}), ...p.cambiados } : this.correo.cambiados;
+        const resto = { ...p };
+        delete resto.cambiados;
+        this.correo = { ...this.correo, ...resto, cambiados };
     }
     // Correo final de cada destinatario ('' = no se le envía).
     correoFinal(m) {
@@ -976,8 +1011,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return (!m.activo && c !== undefined ? c : this.correoDe(m)) || '';
     }
     get destinatarios() {
-        const ids = new Set(this.correo.ids);
-        return this.miembros.filter((m) => ids.has(m.id) && this.correoFinal(m));
+        return this.memo('destinatarios', [this.datos, this.correo.ids, this.correo.cambiados], () => {
+            const ids = new Set(this.correo.ids);
+            return this.miembros.filter((m) => ids.has(m.id) && this.correoFinal(m));
+        });
     }
     cambiarPlantilla(e) { this.correo = { ...this.correo, plantilla: e.detail.value }; }
     cambiarAdjuntar(e) { this.correo = { ...this.correo, adjuntar: e.target.checked }; }
@@ -987,7 +1024,11 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return !!t && t.clave === PLANTILLA_RENOVACION_GMM;
     }
     get noEsRenovacionGmm() { return !this.esRenovacionGmm; }
-    cambiarRenovacion(e) { this.correo = { ...this.correo, [e.target.dataset.campo]: e.detail.value }; }
+    cambiarRenovacion(e) {
+        const campo = e.target.dataset.campo;
+        if (campo === 'copias') { this.escribirCorreo({ copias: e.detail.value }); return; }
+        this.correo = { ...this.correo, [campo]: e.detail.value };
+    }
     get textoDestinatarios() {
         const d = this.destinatarios;
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
@@ -1018,6 +1059,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return this.correo.enviando && this.conProgresoCorreo ? `${t} No cierres esta ventana.` : t;
     }
     async enviarCorreos() {
+        this.aplicarEscritoCorreo();
         const validos = [...this.template.querySelectorAll('.correo-baja')].reduce((ok, c) => c.reportValidity() && ok, true);
         if (!validos) { return; }
         const { plantilla, adjuntar } = this.correo;
