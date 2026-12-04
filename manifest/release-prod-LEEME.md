@@ -308,6 +308,14 @@ Lo que trajeron:
   - **A quién:** solo a las pólizas de GMM vigentes de PCE PARAGON SOLUTIONS (MEXICO) SA DE CV (`001Un00000u713yIAA`: GMG-27887, GMG-27888 y GMG-27889), unos 1,360 titulares. El cliente va como Id de la cuenta, para no depender de cómo se escriba el nombre. Por eso en DEV y UAT no encuentra a nadie.
   - **Al terminar:** deja la tarea en la cuenta de PCE Paragon y manda el resumen a abraham.gonzalez@avanzaseguro.com, con copia a sergio.uribe@volestra.com. El resumen lleva adjunto «Resumen envío Carta_Remanente_GMM_Foxconn.csv», con la póliza, el certificado, el titular, el correo y el resultado de cada uno (enviado, no enviado u omitido, y por qué).
   - **Después:** la versión del batch con las respuestas a los botones (sección «Respuestas a los botones de los correos») conserva todo esto.
+  - **Activado el 04/12/2026** a mano en Flow Builder, para correr ese mismo día a las 17:30 (hora de la Ciudad de México). En la rama quedó igual: activo, 04/12/2026 17:30.
+- **Desplegado el 04/12/2026** (`0AfUn000001SNFdKAO`, 1 componente, 6 de 6 pruebas de `EnvioPlantillaClienteTest`): flujo «Envío carta remanente Foxconn - INGRASYS y FII AMC» (`Envio_Carta_Remanente_Foxconn_Ingrasys_FII`), el mismo proceso que el de PCE Paragon.
+  - **Activo**, de una sola vez, el 05/12/2026 a las 02:00 (hora de la Ciudad de México; el trabajo programado dice 08:00 GMT). PROD lo dejó en borrador al desplegarlo y se activó con la API de Tooling (`FlowDefinition` `300Un00000y1BwXIAU`, versión 1).
+  - **A quién:** lanza dos envíos, uno por cuenta: INGRASYS TECHNOLOGY MEXICO SA DE CV (`001Un00000u77apIAA`, GMG-27890, unos 1,503 titulares con correo) y FII AMC MEXICO S DE RL DE CV (`001Un00000u9Y5TIAU`, GMG-27891, 3).
+  - **Al terminar:** cada envío deja su tarea en su cuenta y manda su resumen con CSV a abraham.gonzalez@avanzaseguro.com, con copia a sergio.uribe@volestra.com.
+  - **Cupo de correos:** el límite diario de 5,000 se cuenta por día GMT, así que a las 02:00 ya empezó un día nuevo.
+  - **En DEV y UAT** está en borrador: ahí esas cuentas no existen.
+  - **Manifiestos:** se agregó el flujo. `release-prod.xml` tiene 705 componentes y `validar-uat.xml` 699.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 
