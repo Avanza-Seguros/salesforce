@@ -1931,12 +1931,12 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 endoso: b.numeroEndoso || c.endoso, comentario: c.comentario, prima: b.primaMovimiento ?? null });
         });
         this.revision.cambios.filter((x) => x.sel).forEach((x) => {
-            // Archivo de correos: si lo único que cambia es el correo, en Salesforce solo se actualiza el dato (sin registrar
-            // un movimiento). En el sitio sí queda la solicitud del cliente.
-            const soloCorreo = this.enPoliza && this.interno && (x.diferencias || []).length > 0
-                && x.diferencias.every((d) => d.campo === 'Correo');
+            // Archivo de datos (correos, antigüedad, RFC...): en Salesforce solo se actualizan los datos, sin registrar un
+            // movimiento. El renglón con número de endoso de la aseguradora sí es un movimiento (va a su endoso). En el
+            // sitio sí queda la solicitud del cliente.
+            const soloDatos = this.enPoliza && this.interno && !(x.numeroEndoso || c.endoso);
             movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, fecha: x.fechaMovimiento || c.fecha, endoso: x.numeroEndoso || c.endoso, comentario: c.comentario,
-                sinMovimiento: soloCorreo, movimientoId: null });
+                sinMovimiento: soloDatos, movimientoId: null });
         });
         // Altas: titulares primero; el dependiente apunta a la posición del alta de su titular.
         const altas = this.revision.altas.filter((a) => a.sel);

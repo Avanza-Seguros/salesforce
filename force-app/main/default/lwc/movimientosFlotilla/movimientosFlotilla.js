@@ -699,7 +699,7 @@ export default class MovimientosFlotilla extends LightningElement {
             if (r.altas) { partes.push(`${r.altas} altas`); }
             if (r.bajas) { partes.push(`${r.bajas} bajas`); }
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
-            this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
+            this.toast('Movimientos', movs.every((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : '')
                 + (r.solicitud ? ` Solicitud ${r.solicitud}.` : ''), 'success');
             this.cerrarModal();
@@ -890,7 +890,11 @@ export default class MovimientosFlotilla extends LightningElement {
             movs.push({ tipo: 'baja', id: b.id, motivo: b.motivo || c.motivo || null, ...this.datosDeEndoso(b.endoso) });
         });
         this.revision.cambios.filter((x) => x.sel).forEach((x) => {
-            movs.push({ tipo: 'cambio', id: x.registroId || x.id, datos: x.datos, ...this.datosDeEndoso(x.endoso) });
+            // Archivo de datos: en Salesforce solo se actualizan los datos, sin registrar un movimiento. El renglón de un
+            // endoso de la aseguradora (con su número) sí es un movimiento. En el sitio sí queda la solicitud del cliente.
+            const e = this.datosDeEndoso(x.endoso);
+            const soloDatos = this.enPoliza && this.interno && !e.endoso;
+            movs.push({ tipo: 'cambio', id: x.registroId || x.id, datos: x.datos, ...e, sinMovimiento: soloDatos, movimientoId: null });
         });
         this.revision.altas.filter((a) => a.sel).forEach((a) => {
             movs.push({ tipo: 'alta', datos: a.datos, ...this.datosDeEndoso(a.endoso) });

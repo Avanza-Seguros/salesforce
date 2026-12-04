@@ -854,7 +854,11 @@ export default class MovimientosUbicaciones extends LightningElement {
         const comun = { fecha: c.fecha, endoso: c.endoso, comentario: c.comentario };
         const movs = [];
         this.revision.bajas.filter((b) => b.sel).forEach((b) => movs.push({ tipo: 'baja', id: b.id, motivo: b.motivo || c.motivo || null, ...comun }));
-        this.revision.cambios.filter((x) => x.sel).forEach((x) => movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, ...comun }));
+        // Archivo de datos: en Salesforce solo se actualizan los datos, sin registrar un movimiento. Con número de endoso de
+        // la aseguradora sí es un movimiento. En el sitio sí queda la solicitud del cliente.
+        const soloDatos = this.enPoliza && this.interno && !comun.endoso;
+        this.revision.cambios.filter((x) => x.sel).forEach((x) => movs.push({ tipo: 'cambio', id: x.id, datos: x.datos, ...comun,
+            sinMovimiento: soloDatos, movimientoId: null }));
         this.revision.altas.filter((a) => a.sel).forEach((a) => movs.push({ tipo: 'alta', datos: a.datos, ...comun }));
         if (!movs.length) {
             this.toast('Movimientos', 'No seleccionaste ningún movimiento.', 'info');
@@ -989,7 +993,7 @@ export default class MovimientosUbicaciones extends LightningElement {
             if (r.altas) { partes.push(`${r.altas} altas`); }
             if (r.bajas) { partes.push(`${r.bajas} bajas`); }
             if (r.cambios) { partes.push(`${r.cambios} cambios`); }
-            this.toast('Movimientos', movs.some((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
+            this.toast('Movimientos', movs.every((x) => x.sinMovimiento) ? 'Datos corregidos, sin registrar un movimiento nuevo.' : (partes.length ? `Aplicados: ${partes.join(', ')}.` : 'No hubo cambios que aplicar.')
                 + (r.transaccionId ? ' Quedaron en el endoso de la póliza.' : '')
                 + (r.solicitud ? ` Solicitud ${r.solicitud}.` : ''), 'success');
             this.cerrarModal();
