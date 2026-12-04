@@ -315,7 +315,7 @@ public with sharing class RenovacionGmmContributoria {
 	// («JUAN CARLOS MEDINA HERRERA» -> «Juan Carlos»). Si no se reconoce ninguno, como el censo trae «PATERNO MATERNO
 	// NOMBRES», lo que sigue de los dos apellidos; con dos palabras o menos, el nombre completo.
 	@TestVisible
-	private static String primerNombre(String completo) {
+	public static String primerNombre(String completo) {
 		List<String> t = CensoColectivoController.llave(completo).toUpperCase().split(' ');
 		if (t.isEmpty() || String.isBlank(t[0])) { return ''; }
 		Integer desde = t.size();
@@ -345,7 +345,7 @@ public with sharing class RenovacionGmmContributoria {
 
 	// «VICTOR MANUEL DE ANDA REYNA» -> «Victor Manuel de Anda Reyna».
 	@TestVisible
-	private static String nombreVisible(String nombre) {
+	public static String nombreVisible(String nombre) {
 		if (String.isBlank(nombre)) { return ''; }
 		Set<String> menores = new Set<String>{ 'de', 'del', 'la', 'las', 'los', 'y', 'e' };
 		List<String> r = new List<String>();
@@ -359,7 +359,8 @@ public with sharing class RenovacionGmmContributoria {
 
 	// Correos de copia validados: «a@b.com, c@d.com» -> lista (sin repetidos).
 	@TestVisible
-	private static List<String> correos(String texto) {
+	// Correos de copia (también los usa el envío de cualquier plantilla a los asegurados).
+	public static List<String> correos(String texto) {
 		List<String> r = new List<String>();
 		if (String.isBlank(texto)) { return r; }
 		for (String c : texto.split('[,;\\s]+')) {

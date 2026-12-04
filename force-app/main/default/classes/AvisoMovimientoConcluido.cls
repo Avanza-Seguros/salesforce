@@ -12,6 +12,8 @@
 public without sharing class AvisoMovimientoConcluido implements Queueable {
 
 	public static final String ASUNTO_TAREA = 'Resumen de movimiento concluido enviado';
+	// Plantilla del resumen (carpeta Empresas); sin ella se envía el resumen sencillo.
+	public static final String PLANTILLA = 'Movimiento_Concluido_Cliente';
 	static final Integer MAX_FILAS = 300;
 	// Solicitudes ya programadas en esta transacción.
 	@TestVisible static Set<String> programadas = new Set<String>();
@@ -96,8 +98,15 @@ public without sharing class AvisoMovimientoConcluido implements Queueable {
 		Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
 		m.setToAddresses(para);
 		m.setCcAddresses(copia);
-		m.setSubject((produccion ? '' : '[PRUEBA] ') + 'Tu solicitud ' + numero(folio) + ' de la póliza ' + p.Name + ' quedó concluida');
-		m.setHtmlBody(cuerpo(p, folio, produccion ? '' : AvisoRenovacionPoliza.filaPrueba(correo)));
+		String filaPrueba = produccion ? '' : AvisoRenovacionPoliza.filaPrueba(correo);
+		List<String> deLaPlantilla = dePlantilla(p, folio, filaPrueba);
+		if (deLaPlantilla != null) {
+			m.setSubject((produccion ? '' : '[PRUEBA] ') + deLaPlantilla[0]);
+			m.setHtmlBody(deLaPlantilla[1]);
+		} else {
+			m.setSubject((produccion ? '' : '[PRUEBA] ') + 'Tu solicitud ' + numero(folio) + ' de la póliza ' + p.Name + ' quedó concluida');
+			m.setHtmlBody(cuerpo(p, folio, filaPrueba));
+		}
 		m.setSaveAsActivity(false);
 		List<OrgWideEmailAddress> owe = [SELECT Id FROM OrgWideEmailAddress WHERE Address = :AvisoRenovacionPoliza.CORREO_SERVICIO LIMIT 1];
 		if (!owe.isEmpty()) { m.setOrgWideEmailAddressId(owe[0].Id); } else { m.setReplyTo(AvisoRenovacionPoliza.CORREO_SERVICIO); }
@@ -178,6 +187,78 @@ public without sharing class AvisoMovimientoConcluido implements Queueable {
 			+ dato('Prima del movimiento', conPrima ? dinero(prima) : null) + '</table>' + tabla
 			+ '<p style="margin-top:18px;">Si tienes alguna duda, responde este correo o contacta a tu asesor.</p>'
 			+ '<p>Avanza Seguro Consultores<br/>' + AvisoRenovacionPoliza.CORREO_SERVICIO + '</p></td></tr></table>';
+	}
+
+	/**
+	 * @creation date: 30/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Asunto y cuerpo con la plantilla «Movimiento Concluido Cliente» (ver PlantillaCorreo): los datos de la
+	 *               solicitud y una fila por registro (bloque REPETIR:MOVIMIENTO). Sin la plantilla se usa el resumen sencillo.
+	 * @param p: póliza (Id, Name, NameInsured.Name).
+	 * @param folio: solicitud.
+	 * @param filaPrueba: franja de correo de prueba (vacía en producción).
+	 * @return [asunto, html], o null si no existe la plantilla.
+	 */
+	@TestVisible
+	static List<String> dePlantilla(InsurancePolicy p, String folio, String filaPrueba) {
+		List<EmailTemplate> tpls = [SELECT Subject, HtmlValue FROM EmailTemplate WHERE DeveloperName = :PLANTILLA AND IsActive = true LIMIT 1];
+		if (tpls.isEmpty() || String.isBlank(tpls[0].HtmlValue)) { return null; }
+		List<Movimiento_Poliza__c> movs = [
+			SELECT Tipo__c, Asegurado__c, Certificado__c, Detalle__c, Fecha_Movimiento__c, Fecha_Cierre__c, Seguimiento__c, Motivo_Rechazo__c,
+				Numero_Endoso__c, Prima__c, Participante__c, Inciso__c, Inciso__r.Numero_Inciso__c, Inciso__r.Descripcion__c
+			FROM Movimiento_Poliza__c WHERE Poliza__c = :p.Id AND Solicitud__c = :folio ORDER BY CreatedDate, Id LIMIT 5000
+		];
+		Decimal prima;
+		Datetime cierre;
+		Set<String> endosos = new Set<String>();
+		Boolean personas = false;
+		List<Map<String, String>> filas = new List<Map<String, String>>();
+		for (Movimiento_Poliza__c m : movs) {
+			if (m.Prima__c != null) { prima = (prima == null ? 0 : prima) + m.Prima__c; }
+			if (m.Fecha_Cierre__c != null && (cierre == null || cierre < m.Fecha_Cierre__c)) { cierre = m.Fecha_Cierre__c; }
+			if (String.isNotBlank(m.Numero_Endoso__c)) { endosos.add(m.Numero_Endoso__c.trim()); }
+			if (m.Participante__c != null) { personas = true; }
+		}
+		for (Movimiento_Poliza__c m : movs) {
+			if (filas.size() >= MAX_FILAS) { break; }
+			Boolean rechazado = m.Seguimiento__c == 'Rechazado';
+			String clave = m.Inciso__c != null && m.Inciso__r.Numero_Inciso__c != null ? String.valueOf(m.Inciso__r.Numero_Inciso__c.intValue())
+				: CensoColectivoController.certificadoLimpio(m.Certificado__c);
+			if (clave == null) { clave = personas ? 'POR ASIGNAR' : ''; }
+			filas.add(new Map<String, String>{
+				'NOMBRE_REGISTRO' => String.isNotBlank(m.Asegurado__c) ? m.Asegurado__c : (m.Inciso__c == null ? '' : m.Inciso__r.Descripcion__c),
+				'CLAVE' => clave,
+				'TIPO_MOVIMIENTO' => m.Tipo__c,
+				'DETALLE' => m.Tipo__c == 'Cambio' && String.isNotBlank(m.Detalle__c) ? m.Detalle__c.trim() : '',
+				'FECHA' => fecha(m.Fecha_Movimiento__c),
+				'ESTADO' => rechazado ? '✕ Rechazado' + (String.isBlank(m.Motivo_Rechazo__c) ? '' : ': ' + m.Motivo_Rechazo__c) : '✓ Concluido'
+			});
+		}
+		String ramo;
+		for (InsurancePolicy x : [SELECT toLabel(Ramo__c) FROM InsurancePolicy WHERE Id = :p.Id LIMIT 1]) { ramo = x.Ramo__c; }
+		Map<String, String> v = new Map<String, String>{
+			'CONTRATANTE' => p.NameInsured == null ? '' : p.NameInsured.Name,
+			'NUMERO_MOVIMIENTO' => numero(folio),
+			'POLIZA' => p.Name,
+			'ASEGURADORA' => ParticipantesPolizaController.aseguradoraDe(p.Id),
+			'RAMO' => String.isBlank(ramo) ? 'tu seguro' : ramo,
+			'FECHA_CIERRE' => fecha(cierre == null ? Date.today() : cierre.date()),
+			'TOTAL_MOVIMIENTOS' => String.valueOf(movs.size()),
+			'ENDOSO' => String.join(new List<String>(endosos), ', '),
+			'PRIMA' => prima == null ? '' : dinero(prima),
+			'TIPO_REGISTRO' => personas ? 'asegurado' : 'registro',
+			'ETIQUETA_CLAVE' => personas ? 'Cert.' : 'Inciso',
+			'MAS_REGISTROS' => movs.size() > MAX_FILAS ? 'Y ' + (movs.size() - MAX_FILAS) + ' registros más; los ves completos en el sitio de empresas.' : '',
+			'CORREO_SERVICIO' => AvisoRenovacionPoliza.CORREO_SERVICIO
+		};
+		String html = PlantillaCorreo.llenar(tpls[0].HtmlValue, v, new Map<String, List<Map<String, String>>>{ 'MOVIMIENTO' => filas }, true);
+		if (String.isNotBlank(filaPrueba)) {
+			// La franja de prueba va arriba de todo el correo.
+			Integer cuerpoIni = html.indexOf('<body');
+			Integer pos = cuerpoIni < 0 ? 0 : html.indexOf('>', cuerpoIni) + 1;
+			html = html.left(pos) + '<table width="100%" cellpadding="0" cellspacing="0" role="presentation">' + filaPrueba + '</table>' + html.substring(pos);
+		}
+		return new List<String>{ PlantillaCorreo.llenar(tpls[0].Subject, v, null, false), html };
 	}
 
 	// Número del movimiento como lo ve el cliente (SOL-0005 → 0005).

@@ -1,0 +1,66 @@
+.documentos {
+    position: relative;
+}
+.sub {
+    color: var(--slds-g-color-neutral-base-50, #747474);
+    font-size: 0.8125rem;
+}
+.tabla td {
+    vertical-align: middle;
+}
+.nombre {
+    font-weight: 600;
+    word-break: break-all;
+}
+.col-tipo {
+    width: 16rem;
+}
+.col-quitar {
+    width: 2.5rem;
+}
+.estado {
+    font-size: 0.8125rem;
+}
+.estado.ok {
+    color: #2e844a;
+}
+.estado.error {
+    color: #ba0517;
+    font-weight: 600;
+}
+.estado.aviso {
+    color: #a96404;
+}
+.acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.aviso-error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: #fef1ee;
+    color: #ba0517;
+}
+.zona {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 8rem;
+    margin-top: 0.5rem;
+    padding: 1rem;
+    border: 2px dashed var(--slds-g-color-border-base-4, #c9c9c9);
+    border-radius: 0.5rem;
+    background: var(--slds-g-color-neutral-base-100, #fff);
+    text-align: center;
+    transition: background 0.15s, border-color 0.15s;
+}
+.zona.activa {
+    border-color: #0176d3;
+    background: #eef4ff;
+}
+.zona-titulo {
+    font-weight: 600;
+}

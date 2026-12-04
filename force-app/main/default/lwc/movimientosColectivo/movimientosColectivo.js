@@ -22,6 +22,7 @@ import compararArchivo from '@salesforce/apex/MovimientosColectivoController.com
 import traerDePoliza from '@salesforce/apex/MovimientosColectivoController.traerDePoliza';
 import archivosAsegurado from '@salesforce/apex/MovimientosColectivoController.archivosAsegurado';
 import asignarArchivos from '@salesforce/apex/MovimientosColectivoController.asignarArchivos';
+import eliminarArchivo from '@salesforce/apex/MovimientosColectivoController.eliminarArchivo';
 import completarCertificados from '@salesforce/apex/MovimientosColectivoController.completarCertificados';
 import guardarPrimas from '@salesforce/apex/MovimientosColectivoController.guardarPrimas';
 import contenidoPdf from '@salesforce/apex/MovimientosColectivoController.contenidoPdf';
@@ -32,6 +33,7 @@ import cambiarSeguimiento from '@salesforce/apex/MovimientosColectivoController.
 import enviarCorreo from '@salesforce/apex/ParticipantesPolizaController.enviarCorreo';
 import enviarRenovacionGmm from '@salesforce/apex/RenovacionGmmContributoria.enviar';
 import { llamar, fijarPortal, descargarDocumento } from 'c/portalContexto';
+import { abrirNuevoSiniestro } from 'c/siniestroModal';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
 const aplicarSitio = (p) => llamar('MovimientosColectivo.aplicar', p, aplicar);
 const compararArchivoSitio = (p) => llamar('MovimientosColectivo.compararArchivo', p, compararArchivo);
@@ -41,6 +43,8 @@ const enviarCorreoSitio = (p) => llamar('Participantes.enviarCorreo', p, enviarC
 const enviarRenovacionGmmSitio = (p) => llamar('RenovacionGmm.enviar', p, enviarRenovacionGmm);
 // Plantilla de renovación de GMM contributorio: un correo por titular con su familia; pide fecha límite y derecho de póliza.
 const PLANTILLA_RENOVACION_GMM = 'Renovacion_GMM_Contributoria';
+// Plantilla de cambio de datos (se elige sola al enviar a quienes tienen un cambio; la versión más reciente).
+const PREFIJO_PLANTILLA_CAMBIO = 'Cambio_GMM';
 // Asegurados por llamada al enviar correo: menos si van con adjuntos (límite de memoria de Apex).
 const LOTE_CORREO = 25;
 const LOTE_CORREO_ADJUNTOS = 5;
@@ -159,6 +163,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Estado general
     // ============================================================
     get enPoliza() { return !!this.datos && this.datos.contexto === 'poliza'; }
+    // Nuevo siniestro desde el renglón del asegurado: solo en Salesforce y en la póliza.
+    get conSiniestro() { return this.interno && this.enPoliza; }
+    nuevoSiniestro(e) { abrirNuevoSiniestro(this, { policyId: this.recordId, participanteId: e.currentTarget.dataset.id }); }
     // Petición desde archivo en Salesforce (póliza): no se pide fecha, número de endoso ni comentario; cada movimiento
     // lleva la fecha y el endoso que trae el archivo (sin fecha, la de hoy).
     get pideDatosArchivo() { return !(this.interno && this.enPoliza); }
@@ -450,7 +457,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return this.concluyeFolio ? `Concluir el movimiento ${this.concluyeFolio.replace(/^SOL-/i, '')}` : 'Enviar correo';
     }
     get textoConcluir() {
-        if (this.concluyeRegistro) { return 'Al enviar, el registro queda Concluido. El estatus del movimiento no cambia.'; }
+        if (this.concluyeRegistro) { return 'Al enviar, el registro queda Concluido. Si era el último abierto de su movimiento, el movimiento también queda Concluido y se manda el resumen al cliente.'; }
         return 'Al enviar, el movimiento y sus registros quedan Concluidos y se manda el resumen al cliente. Los registros sin correo, o que ya lo recibieron, solo se concluyen.';
     }
     concluirSinCorreo() { return this.concluirSolicitud(); }
@@ -765,7 +772,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.incluirEnviados = e.target.checked;
         this.agruparCorreo(elegida ? elegida.key : '');
         const nueva = this.solicitudesCorreo.find((s) => s.sel);
-        this.correo = { ...this.correo, ids: nueva ? nueva.ids : [], errores: [] };
+        const ids = nueva ? nueva.ids : [];
+        this.correo = { ...this.correo, ids, errores: [], plantilla: this.plantillaPara(ids, this.correo.plantilla) };
     }
     // Agrupa por solicitud a quienes se les envía; conserva la solicitud elegida si sigue en la lista.
     agruparCorreo(llave) {
@@ -793,7 +801,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const key = e.target.dataset.key;
         this.solicitudesCorreo = this.solicitudesCorreo.map((s) => ({ ...s, sel: s.key === key }));
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
-        this.correo = { ...this.correo, ids: elegida ? elegida.ids : [], errores: [] };
+        const ids = elegida ? elegida.ids : [];
+        this.correo = { ...this.correo, ids, errores: [], plantilla: this.plantillaPara(ids, this.correo.plantilla) };
     }
     get correoPorSolicitud() { return this.solicitudesCorreo.length > 0; }
     abrirCorreoAsegurado(e) {
@@ -810,9 +819,21 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.modal = 'correo';
         try {
             await this.cargarPlantillas();
+            this.correo = { ...this.correo, plantilla: this.plantillaPara(this.correo.ids, this.correo.plantilla) };
         } catch (err) {
             this.correo = { ...this.correo, errores: [this.textoError(err)] };
         }
+    }
+    // Si todos a quienes se envía tienen un cambio, se elige sola la plantilla de cambio. Si estaba elegida y ya no son
+    // cambios, se quita (para no enviarla a un alta o una baja); si no, se deja la que estaba.
+    plantillaPara(ids, actual) {
+        const cambio = this.plantillas.filter((p) => (p.clave || '').startsWith(PREFIJO_PLANTILLA_CAMBIO))
+            .sort((a, b) => b.clave.localeCompare(a.clave, 'es', { numeric: true }))[0];
+        if (!cambio) { return actual; }
+        const elegidos = new Set(ids || []);
+        const lista = this.miembros.filter((m) => elegidos.has(m.id));
+        if (lista.length && lista.every((m) => m.tipoMovimiento === 'Cambio')) { return cambio.value; }
+        return actual === cambio.value ? '' : actual;
     }
     // Bajas: el correo al que se envía se puede cambiar (el de un dependiente es, por omisión, el de su titular).
     get bajasCorreo() {
@@ -879,6 +900,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const lote = adjuntar ? LOTE_CORREO_ADJUNTOS : LOTE_CORREO;
         let enviados = 0;
         const errores = [];
+        // Movimientos que quedaron Concluidos al enviar (ya no tienen registros abiertos) y el aviso del resumen al cliente.
+        const concluidos = [];
+        const avisos = [];
         this.correo = { ...this.correo, enviando: true, errores: [] };
         for (let i = 0; i < ids.length; i += lote) {
             this.correo = { ...this.correo, avance: `Enviando ${Math.min(i + lote, ids.length)} de ${ids.length}…` };
@@ -887,9 +911,11 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                     ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote),
                         fechaLimite: this.correo.fechaLimite, derecho: this.correo.derecho, copias: this.correo.copias })
                     : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: ids.slice(i, i + lote), plantillaId: plantilla, adjuntarArchivos: adjuntar,
-                        correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null });
+                        correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
                 enviados += r.enviados || 0;
                 errores.push(...(r.errores || []));
+                concluidos.push(...(r.concluidos || []));
+                if (r.aviso) { avisos.push(r.aviso); }
             } catch (err) {
                 errores.push(this.textoError(err));
                 break;
@@ -897,8 +923,15 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
         this.correo = { ...this.correo, enviando: false, avance: '', errores };
         if (enviados) {
-            this.toast('Correo enviado', `Se envió a ${enviados} asegurado${enviados === 1 ? '' : 's'}`
-                + (errores.length ? `; ${errores.length} no se pudieron enviar.` : '.'), errores.length ? 'warning' : 'success');
+            // Al enviarse, el registro de cada uno queda Concluido y el movimiento que ya no tiene registros abiertos también (lo
+            // hace el servidor).
+            const n = `${enviados} asegurado${enviados === 1 ? '' : 's'}`;
+            const movs = concluidos.map((f) => f.replace(/^SOL-/i, ''));
+            const textoMovs = movs.length ? ` ${movs.length === 1 ? 'El movimiento' : 'Los movimientos'} ${movs.join(', ')}`
+                + ` quedó${movs.length === 1 ? '' : 'aron'} Concluido${movs.length === 1 ? '' : 's'}.` : '';
+            this.toast('Correo enviado', `Se envió a ${n} y su registro quedó Concluido`
+                + (errores.length ? `; ${errores.length} no se pudieron enviar.` : '.') + textoMovs + (avisos.length ? ' ' + avisos.join(' ') : ''),
+                errores.length ? 'warning' : 'success');
             await this.cargar();
         }
         if (errores.length && !this.correo.reenvio) {
@@ -907,7 +940,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             this.correo = { ...this.correo, ids: ids.filter((x) => pendientes.has(x)) };
         }
         if (errores.length) { return; }
-        if (this.concluye) { await this.concluirSolicitud(); return; }
+        // Si el movimiento ya quedó Concluido al enviar, no se vuelve a concluir (ni se repite el resumen al cliente).
+        if (this.concluye && !(this.concluyeFolio && concluidos.includes(this.concluyeFolio))) { await this.concluirSolicitud(); return; }
+        this.concluyeFolio = '';
+        this.concluyeRegistro = null;
         this.modal = null;
     }
     textoError(e) { return (e && e.body && e.body.message) || (e && e.message) || 'Ocurrió un error inesperado.'; }
@@ -1039,11 +1075,30 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             ...a,
             titulo: a.titulo + (a.tipo ? '.' + a.tipo : ''),
             icono: this.iconoArchivo(a.tipo),
+            textoEliminar: `Eliminar ${a.titulo + (a.tipo ? '.' + a.tipo : '')}`,
             detalle: [a.tipo ? a.tipo.toUpperCase() : '', this.tamanoTxt(a.tamano), a.fecha ? fechaVisible(a.fecha) : ''].filter((x) => x).join(' · ')
         }));
     }
     get hayArchivos() { return this.archivos.lista.length > 0; }
     get textoArchivos() { return `Archivos adjuntos (${this.archivos.lista.length})`; }
+    // Elimina un archivo de la ventana del asegurado (solo en Salesforce), con confirmación.
+    async eliminarArchivoAdjunto(e) {
+        const { id, titulo } = e.currentTarget.dataset;
+        if (!id || this.portal) { return; }
+        const ok = await LightningConfirm.open({
+            message: `Se eliminará «${titulo}» de Salesforce y ya no se podrá recuperar. ¿Continuar?`,
+            variant: 'header', label: 'Eliminar archivo', theme: 'warning'
+        });
+        if (!ok) { return; }
+        this.archivos = { ...this.archivos, cargando: true };
+        try {
+            await eliminarArchivo({ registroId: this.archivos.id, documentoId: id });
+            this.toast('Archivos', `Se eliminó «${titulo}».`, 'success');
+        } catch (err) {
+            this.mostrarError(err);
+        }
+        await this.cargarArchivos();
+    }
     // Vista previa de un archivo adjunto (no confundir con verArchivo, que abre la carga del censo).
     async previsualizarArchivo(e) {
         e.preventDefault();

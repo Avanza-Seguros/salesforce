@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <description>Documentos de Nuevo siniestro: se suben, la IA los lee para llenar la captura y se adjuntan al registrar.</description>
+</LightningComponentBundle>

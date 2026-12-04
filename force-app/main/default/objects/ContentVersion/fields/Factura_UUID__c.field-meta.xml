@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Factura_UUID__c</fullName>
+    <description>Folio fiscal (UUID del CFDI) de la factura de un siniestro, tomado del XML o del PDF al subirla en Nuevo siniestro. Sirve para reconocer una factura que ya se había registrado en otro siniestro o trámite.</description>
+    <externalId>true</externalId>
+    <label>Folio fiscal de la factura</label>
+    <length>36</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

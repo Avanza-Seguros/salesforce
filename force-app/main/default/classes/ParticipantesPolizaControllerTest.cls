@@ -152,7 +152,7 @@ private class ParticipantesPolizaControllerTest {
 		Test.startTest();
 		Map<String, Object> r;
 		try {
-			r = ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ titular.Id, dep.Id }, tpl.Id, true, null);
+			r = ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ titular.Id, dep.Id }, tpl.Id, true, null, 'copia@prueba.test; otra@prueba.test');
 		} catch (AuraHandledException e) {
 			// Org sin entrega de correo habilitada: se informa el motivo.
 			Assert.isNotNull(e.getMessage());
@@ -177,10 +177,10 @@ private class ParticipantesPolizaControllerTest {
 		// Baja del dependiente sin correo propio: le llega a su titular; si se cambia al enviar, queda como su correo personal.
 		update new InsurancePolicyParticipant(Id = dep.Id, IsActiveParticipant = false, EffectiveToDate = Date.today(), Correo_Enviado__c = false);
 		try {
-			Map<String, Object> rb = ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ dep.Id }, tpl.Id, false, null);
+			Map<String, Object> rb = ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ dep.Id }, tpl.Id, false, null, null);
 			Assert.isFalse(String.join((List<String>) rb.get('errores'), ' ').contains('no tiene correo'), 'El de su titular');
 			rb = ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ dep.Id }, tpl.Id, false,
-				JSON.serialize(new Map<String, String>{ (String) dep.Id => 'otro@prueba.test' }));
+				JSON.serialize(new Map<String, String>{ (String) dep.Id => 'otro@prueba.test' }), null);
 			if ((Integer) rb.get('enviados') == 1) {
 				Assert.areEqual('otro@prueba.test', [SELECT Correo_Personal__c FROM InsurancePolicyParticipant WHERE Id = :dep.Id].Correo_Personal__c);
 			}
@@ -188,7 +188,14 @@ private class ParticipantesPolizaControllerTest {
 			Assert.isNotNull(e.getMessage());
 		}
 		try {
-			ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ dep.Id }, tpl.Id, false, JSON.serialize(new Map<String, String>{ (String) dep.Id => 'sin arroba' }));
+			ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ dep.Id }, tpl.Id, false, JSON.serialize(new Map<String, String>{ (String) dep.Id => 'sin arroba' }), null);
+			Assert.fail('Debió fallar');
+		} catch (AuraHandledException e) {
+			Assert.isTrue(e.getMessage().contains('no es válido'), e.getMessage());
+		}
+		// Copia con un correo mal escrito: no se envía nada.
+		try {
+			ParticipantesPolizaController.enviarCorreo(pol.Id, new List<Id>{ titular.Id }, tpl.Id, false, null, 'copia sin arroba');
 			Assert.fail('Debió fallar');
 		} catch (AuraHandledException e) {
 			Assert.isTrue(e.getMessage().contains('no es válido'), e.getMessage());
@@ -196,7 +203,7 @@ private class ParticipantesPolizaControllerTest {
 
 		for (List<Object> caso : new List<List<Object>>{ new List<Object>{ new List<Id>(), tpl.Id }, new List<Object>{ new List<Id>{ titular.Id }, null } }) {
 			try {
-				ParticipantesPolizaController.enviarCorreo(pol.Id, (List<Id>) caso[0], (Id) caso[1], false, null);
+				ParticipantesPolizaController.enviarCorreo(pol.Id, (List<Id>) caso[0], (Id) caso[1], false, null, null);
 				Assert.fail('Debió fallar');
 			} catch (AuraHandledException e) {
 				Assert.isNotNull(e.getMessage());
@@ -241,6 +248,49 @@ private class ParticipantesPolizaControllerTest {
 		Assert.areEqual('Hola José &lt;Pérez&gt; POL-1 <a href="#">x</a>', html);
 		Assert.areEqual('Hola José <Pérez>', ParticipantesPolizaController.llenar('Hola {{NOMBRE_ASEGURADO}}', v, false));
 		Assert.areEqual('Sin marcadores', ParticipantesPolizaController.llenar('Sin marcadores', v, true));
+		// El detalle del cambio: un renglón por dato.
+		Map<String, String> d = new Map<String, String>{ 'DETALLE_CAMBIO' => 'Nombre: Ana → Ana María\nSuma asegurada: 1 → 2' };
+		Assert.areEqual('Nombre: Ana → Ana María<br>Suma asegurada: 1 → 2', ParticipantesPolizaController.llenar('{{DETALLE_CAMBIO}}', d, true));
+	}
+
+	// Detalle del último cambio de cada asegurado, para la plantilla de cambio.
+	@isTest
+	static void testDetallesDeCambio() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-PART-1' LIMIT 1];
+		InsurancePolicyParticipant p = [SELECT Id FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :pol.Id LIMIT 1];
+		Movimiento_Poliza__c viejo = new Movimiento_Poliza__c(Poliza__c = pol.Id, Participante__c = p.Id, Tipo__c = 'Cambio', Detalle__c = 'Nombre: A → B');
+		insert viejo;
+		Test.setCreatedDate(viejo.Id, Datetime.now().addDays(-2));
+		insert new Movimiento_Poliza__c(Poliza__c = pol.Id, Participante__c = p.Id, Tipo__c = 'Cambio', Detalle__c = 'Sexo: F → M');
+		Test.startTest();
+		Map<Id, String> r = ParticipantesPolizaController.detallesDeCambio(new Set<Id>{ p.Id });
+		Test.stopTest();
+		Assert.areEqual('Sexo: F → M', r.get(p.Id), 'El del último cambio');
+		Assert.isTrue(ParticipantesPolizaController.detallesDeCambio(new Set<Id>()).isEmpty());
+	}
+
+	// Plantilla de cambio: número del último movimiento y una fila por dato del último cambio.
+	@isTest
+	static void testFilasDelCambio() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-PART-1' LIMIT 1];
+		InsurancePolicyParticipant p = [SELECT Id FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :pol.Id LIMIT 1];
+		Movimiento_Poliza__c cambio = new Movimiento_Poliza__c(Poliza__c = pol.Id, Participante__c = p.Id, Tipo__c = 'Cambio', Solicitud__c = 'SOL-0007',
+			Fecha_Movimiento__c = Date.newInstance(2026, 11, 30), Detalle__c = 'Nombre: ANA → ANA MARÍA\n\nCorreo:  → ana@prueba.test');
+		insert cambio;
+		Test.startTest();
+		Map<Id, Movimiento_Poliza__c> ultimo = new Map<Id, Movimiento_Poliza__c>();
+		Map<Id, Movimiento_Poliza__c> ultimoCambio = new Map<Id, Movimiento_Poliza__c>();
+		ParticipantesPolizaController.ultimosMovimientos(new Set<Id>{ p.Id }, ultimo, ultimoCambio);
+		List<Map<String, String>> filas = ParticipantesPolizaController.filasCambio(ultimoCambio.get(p.Id));
+		Test.stopTest();
+		Assert.areEqual('SOL-0007', ultimo.get(p.Id).Solicitud__c);
+		Assert.areEqual(2, filas.size(), 'Un renglón por dato, sin los vacíos');
+		Assert.areEqual('Nombre', filas[0].get('DATO'));
+		Assert.areEqual('ANA', filas[0].get('ANTES'));
+		Assert.areEqual('ANA MARÍA', filas[0].get('AHORA'));
+		Assert.areEqual('', filas[1].get('ANTES'));
+		Assert.areEqual('30/11/2026', filas[1].get('FECHA_CAMBIO'));
+		Assert.isTrue(ParticipantesPolizaController.filasCambio(null).isEmpty());
 	}
 
 	/**
@@ -288,6 +338,30 @@ private class ParticipantesPolizaControllerTest {
 		Assert.areEqual(new List<Object>{ suelto }, ParticipantesPolizaController.soloDelCambio(new List<Object>{ altaCert, suelto, altaTarde }, registrado));
 		Assert.areEqual(0, ParticipantesPolizaController.soloDelCambio(new List<Object>{ altaCert, altaTarde }, registrado).size());
 		Assert.areEqual('Baja', ParticipantesPolizaController.movimientoDeArchivo('0000000371_BAJA_CARTA-ANTIGUEDAD_X', null));
+	}
+
+	/**
+	 * @creation date: 27/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: En el correo de un alta solo van el certificado y la credencial; la carta de antigüedad nunca.
+	 * @return void
+	 */
+	@isTest
+	static void archivosDelAlta() {
+		Datetime ahora = Datetime.now();
+		Map<String, Object> cert = archivo('0000000373_ALTA_CERT_PATRICIAHUERTA_GMG-24857_V1', null, ahora);
+		Map<String, Object> tarjeta = archivo('0000092423_TARJ_ALBERTOGOMEZ_GMG-24857_V1', null, ahora);
+		Map<String, Object> credencial = archivo('Credencial Juan', null, ahora);
+		Map<String, Object> carta = archivo('0000000373_ALTA_CARTA-ANTIGUEDAD_PATRICIAHUERTA_V1', null, ahora);
+		Map<String, Object> cartaAcento = archivo('Carta de antigüedad Juan', null, ahora);
+		Map<String, Object> suelto = archivo('00000760127019', null, ahora);
+		Assert.areEqual(new List<Object>{ cert, tarjeta, credencial }, ParticipantesPolizaController.soloDelAlta(
+			new List<Object>{ cert, carta, tarjeta, cartaAcento, credencial, suelto }));
+		// Sin certificado ni credencial reconocibles por su nombre: los demás, nunca la carta de antigüedad.
+		Assert.areEqual(new List<Object>{ suelto }, ParticipantesPolizaController.soloDelAlta(new List<Object>{ carta, suelto, cartaAcento }));
+		Assert.areEqual(0, ParticipantesPolizaController.soloDelAlta(new List<Object>{ carta }).size());
+		Assert.areEqual('Antigüedad', ParticipantesPolizaController.documentoDeArchivo('CERTIFICADO DE ANTIGÜEDAD'));
+		Assert.isNull(ParticipantesPolizaController.documentoDeArchivo(null));
 	}
 
 	static Map<String, Object> archivo(String titulo, String descripcion, Datetime creado) {

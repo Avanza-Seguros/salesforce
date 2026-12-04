@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Solicitud_de_Pago__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Solicitud de pago del siniestro (folio inicial o complementario) con la que se entregó el documento. El documento cuelga del siniestro (ParentRecordId), porque la lista de documentos de FSC no acepta solicitudes de pago.</description>
+    <externalId>false</externalId>
+    <label>Solicitud de pago</label>
+    <referenceTo>PaymentRequest</referenceTo>
+    <relationshipLabel>Documentación ingresada</relationshipLabel>
+    <relationshipName>Documentos</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>
