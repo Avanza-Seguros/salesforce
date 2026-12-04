@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <actionCalls>
-        <description>Envía en segundo plano la plantilla Carta remanente GMM FOXCONN a los titulares vigentes (con correo) de las pólizas de GMM vigentes de Foxconn y sus filiales, un correo por dirección. Al terminar deja una tarea en la cuenta Foxconn con cuántos se enviaron y los que no.</description>
+        <description>Envía en segundo plano la plantilla Carta remanente GMM FOXCONN a los titulares vigentes (con correo) de las pólizas de GMM vigentes de PCE PARAGON SOLUTIONS (MEXICO) SA DE CV (cuenta 001Un00000u713yIAA de PROD, filial de Foxconn), un correo por dirección. Al terminar deja una tarea en esa cuenta con cuántos se enviaron y los que no, y manda el resumen (con la lista de cada titular en CSV) a abraham.gonzalez@avanzaseguro.com con copia a sergio.uribe@volestra.com.</description>
         <name>Enviar_carta_remanente</name>
-        <label>Enviar carta remanente a los titulares de Foxconn</label>
+        <label>Enviar carta remanente a los titulares de PCE Paragon</label>
         <locationX>176</locationX>
         <locationY>252</locationY>
         <actionName>EnvioPlantillaCliente</actionName>
@@ -18,7 +18,7 @@
         <inputParameters>
             <name>cliente</name>
             <value>
-                <stringValue>Foxconn</stringValue>
+                <stringValue>001Un00000u713yIAA</stringValue>
             </value>
         </inputParameters>
         <inputParameters>
@@ -33,15 +33,27 @@
                 <stringValue>info@avanzaseguro.com</stringValue>
             </value>
         </inputParameters>
+        <inputParameters>
+            <name>resumenPara</name>
+            <value>
+                <stringValue>abraham.gonzalez@avanzaseguro.com</stringValue>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>resumenCopia</name>
+            <value>
+                <stringValue>sergio.uribe@volestra.com</stringValue>
+            </value>
+        </inputParameters>
         <nameSegment>EnvioPlantillaCliente</nameSegment>
         <offset>0</offset>
     </actionCalls>
     <apiVersion>65.0</apiVersion>
     <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
-    <description>Envío programado (una sola vez) de la carta remanente de GMM a los titulares de Foxconn. Antes de activarlo, revisa la fecha y hora del inicio y que alcance el límite diario de correos (unos 2,830 titulares).</description>
+    <description>Envío programado (una sola vez) de la carta remanente de GMM a los titulares de PCE PARAGON SOLUTIONS (MEXICO) SA DE CV (pólizas GMG-27887, GMG-27888 y GMG-27889). El cliente es el Id de la cuenta en PROD: en DEV y UAT no encuentra a nadie. Antes de activarlo, revisa la fecha y hora del inicio y que alcance el límite diario de correos (unos 1,360 titulares).</description>
     <environments>Default</environments>
-    <interviewLabel>Envío carta remanente Foxconn {!$Flow.CurrentDateTime}</interviewLabel>
-    <label>Envío carta remanente Foxconn</label>
+    <interviewLabel>Envío carta remanente PCE Paragon {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>Envío carta remanente Foxconn - PCE Paragon</label>
     <processMetadataValues>
         <name>BuilderType</name>
         <value>

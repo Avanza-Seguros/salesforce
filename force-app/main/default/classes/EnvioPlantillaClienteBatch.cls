@@ -4,13 +4,15 @@
  *   @creation date: 04/12/2026
  *   @author: Sergio Uribe Toledo - Volestra
  *   @description: Envía una plantilla de correo a los titulares vigentes (con contacto y correo) de las pólizas vigentes
- *                 de un cliente: la cuenta con ese nombre o cuya cuenta padre se llama así. Lo lanza EnvioPlantillaCliente.
+ *                 de un cliente: la cuenta con ese Id o nombre y sus filiales (las cuentas cuya cuenta padre es esa).
+ *                 Lo lanza EnvioPlantillaCliente.
  *                 - Una dirección recibe un solo correo aunque sea titular en varias pólizas.
  *                 - No se envía a correos genéricos (xxx@..., @correo.com).
  *                 - Los marcadores {{...}} de la plantilla se llenan con el titular y su póliza (ver PlantillaCorreo):
  *                   NOMBRE, NOMBRE_ASEGURADO, POLIZA, CONTRATANTE y CERTIFICADO.
  *                 - Al terminar deja una tarea completada en la cuenta del cliente con cuántos se enviaron y los que no.
  *                 Si se acaba el límite diario de correos, los que faltan quedan en la tarea como no enviados.
+ *                 Si se indican correos de aviso, al terminar les manda el resumen con la lista de cada titular (CSV).
  *                 Sin sharing: un flujo programado lo lanza con el usuario de procesos automáticos.
  */
 public without sharing class EnvioPlantillaClienteBatch implements Database.Batchable<SObject>, Database.Stateful {
@@ -28,6 +30,11 @@ public without sharing class EnvioPlantillaClienteBatch implements Database.Batc
 	@TestVisible private List<String> errores = new List<String>();
 	@TestVisible private Integer omitidos = 0;
 	private Set<String> direcciones = new Set<String>();
+	// Resumen: enviados por póliza y un renglón por titular (póliza, certificado, nombre, correo y resultado).
+	private Map<String, Integer> porPoliza = new Map<String, Integer>();
+	@TestVisible private List<String> renglones = new List<String>();
+	private List<String> avisoPara = new List<String>();
+	private List<String> avisoCopia = new List<String>();
 
 	public EnvioPlantillaClienteBatch(String plantilla, String cliente, String ramo, String remitente) {
 		this.plantilla = plantilla;
@@ -36,8 +43,23 @@ public without sharing class EnvioPlantillaClienteBatch implements Database.Batc
 		this.remitente = remitente;
 	}
 
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: A quién se manda el resumen al terminar (correos separados por coma; máximo 5 en cada uno).
+	 * @param para: destinatarios del resumen.
+	 * @param copia: copias del resumen (opcional).
+	 * @return el mismo proceso.
+	 */
+	public EnvioPlantillaClienteBatch conAviso(String para, String copia) {
+		avisoPara = RenovacionGmmContributoria.correos(para);
+		avisoCopia = RenovacionGmmContributoria.correos(copia);
+		return this;
+	}
+
 	public Database.QueryLocator start(Database.BatchableContext bc) {
 		String c = cliente;
+		Id cuentaId = idCuenta(cliente);
 		String r = ramo;
 		Datetime ahora = Datetime.now();
 		return Database.getQueryLocator(
@@ -47,7 +69,8 @@ public without sharing class EnvioPlantillaClienteBatch implements Database.Batc
 			+ ' FROM InsurancePolicyParticipant'
 			+ ' WHERE IsActiveParticipant = true AND RelatedInsPolicyParticipantId = null AND PrimaryParticipantContactId != null'
 			+ ' AND PrimaryParticipantContact.Email != null'
-			+ ' AND (InsurancePolicy.NameInsured.Name = :c OR InsurancePolicy.NameInsured.Parent.Name = :c)'
+			+ (cuentaId != null ? ' AND (InsurancePolicy.NameInsuredId = :cuentaId OR InsurancePolicy.NameInsured.ParentId = :cuentaId)'
+				: ' AND (InsurancePolicy.NameInsured.Name = :c OR InsurancePolicy.NameInsured.Parent.Name = :c)')
 			+ ' AND (InsurancePolicy.ExpirationDate = null OR InsurancePolicy.ExpirationDate >= :ahora)'
 			+ (r == null ? '' : ' AND InsurancePolicy.Ramo__c = :r')
 			+ ' ORDER BY InsurancePolicy.Name, ParticipantCode');
@@ -69,13 +92,19 @@ public without sharing class EnvioPlantillaClienteBatch implements Database.Batc
 		List<InsurancePolicyParticipant> destinos = new List<InsurancePolicyParticipant>();
 		for (InsurancePolicyParticipant p : titulares) {
 			String correo = p.PrimaryParticipantContact.Email.trim();
-			if (GENERICO.matcher(correo).matches() || direcciones.contains(correo.toLowerCase())) { omitidos++; continue; }
+			Boolean generico = GENERICO.matcher(correo).matches();
+			if (generico || direcciones.contains(correo.toLowerCase())) {
+				omitidos++;
+				renglon(p, correo, generico ? 'Omitido: correo genérico' : 'Omitido: dirección repetida');
+				continue;
+			}
 			direcciones.add(correo.toLowerCase());
 			Messaging.SingleEmailMessage m;
 			try {
 				m = mensaje(t, conCampos, p);
 			} catch (Exception e) {
 				errores.add(p.ParticipantName + ': no se pudo armar el correo (' + e.getMessage() + ').');
+				renglon(p, correo, 'No enviado: ' + e.getMessage());
 				continue;
 			}
 			m.setToAddresses(new List<String>{ correo });
@@ -90,28 +119,84 @@ public without sharing class EnvioPlantillaClienteBatch implements Database.Batc
 			res = Messaging.sendEmail(mensajes, false);
 		} catch (Exception e) {
 			errores.add(mensajes.size() + ' titulares de un lote no se enviaron: ' + e.getMessage());
+			for (Integer i = 0; i < destinos.size(); i++) { renglon(destinos[i], mensajes[i].getToAddresses()[0], 'No enviado: ' + e.getMessage()); }
 			return;
 		}
 		for (Integer i = 0; i < res.size(); i++) {
-			if (res[i].isSuccess()) { enviados++; }
-			else { errores.add(destinos[i].ParticipantName + ': ' + res[i].getErrors()[0].getMessage()); }
+			InsurancePolicyParticipant p = destinos[i];
+			if (res[i].isSuccess()) {
+				enviados++;
+				String pol = p.InsurancePolicy.Name;
+				porPoliza.put(pol, (porPoliza.containsKey(pol) ? porPoliza.get(pol) : 0) + 1);
+				renglon(p, mensajes[i].getToAddresses()[0], 'Enviado');
+			} else {
+				errores.add(p.ParticipantName + ': ' + res[i].getErrors()[0].getMessage());
+				renglon(p, mensajes[i].getToAddresses()[0], 'No enviado: ' + res[i].getErrors()[0].getMessage());
+			}
 		}
 	}
 
 	public void finish(Database.BatchableContext bc) {
+		Id cuentaId = idCuenta(cliente);
+		List<Account> cuentas = cuentaId != null ? [SELECT Id, Name FROM Account WHERE Id = :cuentaId LIMIT 1]
+			: [SELECT Id, Name FROM Account WHERE Name = :cliente ORDER BY CreatedDate LIMIT 1];
 		List<String> lineas = new List<String>{
-			'Plantilla: ' + plantilla, 'Cliente: ' + cliente + (ramo == null ? '' : ' · ramo ' + ramo),
+			'Plantilla: ' + plantilla, 'Cliente: ' + (cuentas.isEmpty() ? cliente : cuentas[0].Name) + (ramo == null ? '' : ' · ramo ' + ramo),
 			'Enviados: ' + enviados, 'Omitidos (correo repetido o genérico): ' + omitidos, 'No enviados: ' + errores.size() };
+		if (!porPoliza.isEmpty()) {
+			List<String> pols = new List<String>(porPoliza.keySet());
+			pols.sort();
+			lineas.add('');
+			lineas.add('Enviados por póliza:');
+			for (String pol : pols) { lineas.add('- ' + pol + ': ' + porPoliza.get(pol)); }
+		}
 		if (!errores.isEmpty()) {
 			lineas.add('');
 			lineas.add('Detalle de los que no se enviaron:');
 			lineas.addAll(errores);
 		}
-		List<Account> cuentas = [SELECT Id FROM Account WHERE Name = :cliente ORDER BY CreatedDate LIMIT 1];
 		Database.insert(new Task(WhatId = cuentas.isEmpty() ? null : cuentas[0].Id, Status = 'Completed', ActivityDate = Date.today(),
 			Priority = 'Normal', Subject = ('Envío de correos · ' + plantilla + ': ' + enviados + ' enviados'
 				+ (errores.isEmpty() ? '' : ', ' + errores.size() + ' sin enviar')).left(255),
 			Description = String.join(lineas, '\n').left(32000)), false);
+		avisar(lineas);
+	}
+
+	// Resumen por correo a quien se indicó, con la lista de cada titular en CSV (no falla el proceso si no sale).
+	private void avisar(List<String> lineas) {
+		if (avisoPara.isEmpty()) { return; }
+		try {
+			Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
+			m.setToAddresses(avisoPara);
+			if (!avisoCopia.isEmpty()) { m.setCcAddresses(avisoCopia); }
+			m.setSubject(('Resumen del envío · ' + plantilla + ': ' + enviados + ' enviados'
+				+ (errores.isEmpty() ? '' : ', ' + errores.size() + ' sin enviar')).left(255));
+			m.setPlainTextBody('Terminó el envío de correos.\n\n' + String.join(lineas, '\n').left(30000)
+				+ '\n\nEn el archivo adjunto va cada titular con su resultado.');
+			m.setSaveAsActivity(false);
+			if (String.isNotBlank(remitente)) {
+				for (OrgWideEmailAddress o : [SELECT Id FROM OrgWideEmailAddress WHERE Address = :remitente LIMIT 1]) { m.setOrgWideEmailAddressId(o.Id); }
+			}
+			Messaging.EmailFileAttachment a = new Messaging.EmailFileAttachment();
+			a.setFileName('Resumen envío ' + plantilla + '.csv');
+			a.setContentType('text/csv; charset=UTF-8');
+			// Con BOM para que Excel lea los acentos.
+			a.setBody(Blob.valueOf('\uFEFF' + 'Póliza,Certificado,Titular,Correo,Resultado\n' + String.join(renglones, '\n')));
+			m.setFileAttachments(new List<Messaging.EmailFileAttachment>{ a });
+			Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ m }, false);
+		} catch (Exception e) {
+			System.debug(LoggingLevel.WARN, 'No se envió el resumen del envío: ' + e.getMessage());
+		}
+	}
+
+	private void renglon(InsurancePolicyParticipant p, String correo, String resultado) {
+		renglones.add(String.join(new List<String>{ csv(p.InsurancePolicy.Name), csv(CensoColectivoController.certificadoLimpio(p.ParticipantCode)),
+			csv(p.ParticipantName), csv(correo), csv(resultado) }, ','));
+	}
+
+	private static String csv(String v) {
+		String t = v == null ? '' : v;
+		return t.containsAny(',"\n') ? '"' + t.replace('"', '""') + '"' : t;
 	}
 
 	// Correo de un titular: la plantilla (con sus campos de Salesforce, si los tiene) y los marcadores {{...}} llenos.
@@ -149,4 +234,11 @@ public without sharing class EnvioPlantillaClienteBatch implements Database.Batc
 	}
 
 	private static Boolean contiene(String s, String x) { return s != null && s.contains(x); }
+
+	// El cliente puede venir como Id de la cuenta (001...): así no depende de cómo se escriba el nombre.
+	@TestVisible
+	private static Id idCuenta(String cliente) {
+		if (String.isBlank(cliente) || !Pattern.matches('001[A-Za-z0-9]{12}([A-Za-z0-9]{3})?', cliente.trim())) { return null; }
+		try { return Id.valueOf(cliente.trim()); } catch (Exception e) { return null; }
+	}
 }

@@ -73,6 +73,8 @@ private class EnvioPlantillaClienteTest {
 		s.cliente = 'Cliente Carta Test';
 		s.ramo = 'GMM';
 		s.remitente = 'info@avanzaseguro.com';
+		s.resumenPara = 'resumen@test.com';
+		s.resumenCopia = 'copia@test.com';
 		Test.startTest();
 		List<EnvioPlantillaCliente.Resultado> rs = EnvioPlantillaCliente.enviar(new List<EnvioPlantillaCliente.Solicitud>{ s });
 		Test.stopTest();
@@ -96,6 +98,22 @@ private class EnvioPlantillaClienteTest {
 		Messaging.SingleEmailMessage m = EnvioPlantillaClienteBatch.mensaje(t, false, p);
 		System.assertEquals('Ana, aviso', m.getSubject());
 		System.assertEquals('Hola, Ana López Ruiz (POL-CARTA-1)', m.getPlainTextBody());
+	}
+
+	// Por Id de la cuenta: solo sus pólizas (y las de sus filiales); un texto que no es Id se toma como nombre.
+	@isTest
+	static void porIdDeLaCuenta() {
+		Account filial = [SELECT Id FROM Account WHERE Name = 'Filial Carta Test'];
+		System.assertEquals(filial.Id, EnvioPlantillaClienteBatch.idCuenta(filial.Id));
+		System.assertEquals(null, EnvioPlantillaClienteBatch.idCuenta('Cliente Carta Test'));
+		Test.startTest();
+		EnvioPlantillaClienteBatch b = new EnvioPlantillaClienteBatch(PLANTILLA, filial.Id, 'GMM', null).conAviso('resumen@test.com', null);
+		Database.executeBatch(b, EnvioPlantillaClienteBatch.LOTE);
+		Test.stopTest();
+		Task t = [SELECT Description, WhatId FROM Task WHERE Subject LIKE 'Envío de correos%' LIMIT 1];
+		System.assertEquals(filial.Id, t.WhatId, 'En la cuenta indicada');
+		System.assert(t.Description.contains('Cliente: Filial Carta Test'), t.Description);
+		System.assert(t.Description.contains('Omitidos (correo repetido o genérico): 2'), t.Description);
 	}
 
 	@isTest
