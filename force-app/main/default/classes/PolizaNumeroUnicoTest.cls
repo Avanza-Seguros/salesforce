@@ -44,7 +44,7 @@ private class PolizaNumeroUnicoTest {
 	static InsurancePolicy poliza(Id cuenta, String numero) {
 		// Las reglas de pólizas solo aplican en las pruebas que lo piden.
 		PolizaNumeroUnico.aplicarEnPruebas = true;
-		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = oportunidad(cuenta),
 			EffectiveDate = VIGENCIA);
 		// Datos que exige la validación del org para activar la póliza.

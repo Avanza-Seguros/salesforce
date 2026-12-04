@@ -37,7 +37,7 @@ private class OtrasPolizasControllerTest {
 	}
 
 	static InsurancePolicy poliza(String nombre, Id accountId, String ramo, Datetime inicio) {
-		InsurancePolicy pol = new InsurancePolicy(Name = nombre, NameInsuredId = accountId, Status = 'Inicial', PremiumAmount = 1000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = nombre, NameInsuredId = accountId, Status = 'Inicial', PremiumAmount = 1000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', ramo);
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

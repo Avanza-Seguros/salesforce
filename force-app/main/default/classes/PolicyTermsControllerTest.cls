@@ -68,6 +68,12 @@ private class PolicyTermsControllerTest {
 		Assert.isTrue(byId.get(middle.Id).isCurrent, 'Marca la que se está viendo');
 		Assert.isFalse(byId.get(newest.Id).isCurrent);
 		Assert.areEqual(1, byId.get(middle.Id).documentCount);
+		Assert.areEqual(
+			1,
+			byId.get(middle.Id).documentIds.size(),
+			'Devuelve el id de cada documento'
+		);
+		Assert.isTrue(byId.get(newest.Id).documentIds.isEmpty());
 		Assert.areEqual(0, byId.get(newest.Id).documentCount);
 		Assert.isTrue(
 			byId.get(newest.Id).renumbered,
@@ -140,6 +146,41 @@ private class PolicyTermsControllerTest {
 			'Solo cuenta la cuota viva: ni la reemplazada ni la cancelada'
 		);
 		Assert.areEqual(0, terms[0].paid);
+	}
+
+	@IsTest
+	static void aLongTermPolicyTellsUntilWhenItPays() {
+		InsurancePolicy policy = buildTerm(2026, null);
+		policy.ExpirationDate = Datetime.newInstanceGmt(2086, 1, 15);
+		policy.premiumPaymentEndDate__c = Date.newInstance(2036, 1, 15);
+		insert policy;
+
+		Test.startTest();
+		List<PolicyTermsController.Term> terms = PolicyTermsController.getTermsByPolicy(
+			policy.Id
+		);
+		Test.stopTest();
+
+		Assert.areEqual(
+			1,
+			terms.size(),
+			'Una sola vigencia de la emisión al fin del seguro'
+		);
+		Assert.areEqual(
+			Date.newInstance(2036, 1, 15),
+			terms[0].premiumPaymentEndDate
+		);
+	}
+
+	@IsTest
+	static void eachTermCarriesItsCurrency() {
+		InsurancePolicy policy = buildTerm(2026, null);
+		policy.Moneda__c = 'UDI';
+		insert policy;
+
+		List<PolicyTermsController.Term> terms = PolicyTermsController.getTermsByPolicy(policy.Id);
+
+		Assert.areEqual('UDI', terms[0].currencyCode);
 	}
 
 	@IsTest

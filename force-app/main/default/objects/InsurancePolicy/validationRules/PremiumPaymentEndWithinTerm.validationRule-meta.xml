@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>PremiumPaymentEndWithinTerm</fullName>
+    <active>true</active>
+    <description>El fin del pago de primas de una poliza de largo plazo tiene que caer dentro de su vigencia: no antes del inicio ni despues del fin del seguro.</description>
+    <errorConditionFormula>AND(
+    NOT(ISBLANK(premiumPaymentEndDate__c)),
+    OR(
+        AND(
+            NOT(ISBLANK(EffectiveDate)),
+            premiumPaymentEndDate__c &lt; DATEVALUE(EffectiveDate)
+        ),
+        AND(
+            NOT(ISBLANK(ExpirationDate)),
+            premiumPaymentEndDate__c &gt; DATEVALUE(ExpirationDate)
+        )
+    )
+)</errorConditionFormula>
+    <errorDisplayField>premiumPaymentEndDate__c</errorDisplayField>
+    <errorMessage>El fin del pago de primas tiene que estar dentro de la vigencia de la póliza.</errorMessage>
+</ValidationRule>

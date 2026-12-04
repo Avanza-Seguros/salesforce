@@ -20,7 +20,7 @@ private class AvisoMovimientoConcluidoTest {
 			if (pe.isActive()) { opp.Ramo__c = pe.getValue(); break; }
 		}
 		insert opp;
-		InsurancePolicy p = new InsurancePolicy(Name = 'GMG-CONCLUIDO', NameInsuredId = cliente.Id, Status = 'Inicial', Ramo__c = 'GMM',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = 'GMG-CONCLUIDO', NameInsuredId = cliente.Id, Status = 'Inicial', Ramo__c = 'GMM',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = opp.Id,
 			EffectiveDate = Datetime.now().addDays(-10), ExpirationDate = Datetime.now().addDays(355), Primer_Pago__c = 250);
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

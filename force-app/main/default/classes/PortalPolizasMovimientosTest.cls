@@ -25,7 +25,7 @@ private class PortalPolizasMovimientosTest {
 			if (pe.isActive()) { opp.Ramo__c = pe.getValue(); break; }
 		}
 		insert opp;
-		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial', Ramo__c = 'GMM',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta, Status = 'Inicial', Ramo__c = 'GMM',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = opp.Id,
 			EffectiveDate = Datetime.now().addDays(-10), ExpirationDate = Datetime.now().addDays(355));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

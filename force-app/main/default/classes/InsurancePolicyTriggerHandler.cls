@@ -38,8 +38,8 @@ public with sharing class InsurancePolicyTriggerHandler {
 	/**
 	 * @creation date: 23/04/2026
 	 * @author: Javier Torres - Volestra
-	 * @description: Valida antes del guardado los cambios de frecuencia solicitados
-	 *               sobre InsurancePolicy.
+	 * @description: Antes del guardado: deja la moneda en su codigo y la exige; en una
+	 *               actualizacion, valida los cambios de frecuencia solicitados.
 	 * @param newPolicies: Registros nuevos del trigger.
 	 * @param oldMap: Valores anteriores de las polizas.
 	 * @return:
@@ -50,9 +50,11 @@ public with sharing class InsurancePolicyTriggerHandler {
 		List<InsurancePolicy> newPolicies,
 		Map<Id, InsurancePolicy> oldMap
 	) {
+		// La moneda se normaliza y se exige en todo alta, tambien en la carga masiva.
+		PolicyCurrencyService.apply(newPolicies, oldMap);
 		// La carga masiva trae la poliza tal como esta en la fuente, plan incluido: ni se rehace
-		// su plan ni se le aplican las reglas del cambio de frecuencia.
-		if (BulkLoadBypass.isActive()) {
+		// su plan ni se le aplican las reglas del cambio de frecuencia. Al crear no hay plan que rehacer.
+		if (BulkLoadBypass.isActive() || oldMap == null) {
 			return;
 		}
 		// Primero se separan las polizas sin cobros: esas rehacen su plan y no pasan por las

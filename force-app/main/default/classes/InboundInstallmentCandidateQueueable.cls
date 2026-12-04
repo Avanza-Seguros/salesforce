@@ -117,6 +117,7 @@ public with sharing class InboundInstallmentCandidateQueueable implements Queuea
 				candidatePolicy__c,
 				sourcePolicyNumber__c,
 				sourceInstallmentNumber__c,
+				sourceIncisoNumber__c,
 				sourceDueDate__c,
 				sourceAmount__c,
 				sourceReceiptNumber__c
@@ -124,6 +125,7 @@ public with sharing class InboundInstallmentCandidateQueueable implements Queuea
 			WHERE
 				Id IN :inboundPaymentIds
 				AND inboundStatus__c IN :IDENTIFIABLE_STATUSES
+			ORDER BY CreatedDate ASC, Name ASC
 		];
 
 		if (payments.isEmpty()) {
@@ -186,6 +188,7 @@ public with sharing class InboundInstallmentCandidateQueueable implements Queuea
 		update toUpdate;
 
 		warnOnDuplicateScheduledCharges(payments, toUpdate);
+		adoptCarrierReceipts(payments, toUpdate);
 
 		// Los cobros programados terminan su recorrido aqui: ya sabemos a que cuota apuntan,
 		// que es todo lo que se puede afirmar mientras la aseguradora no los de por cobrados.
@@ -226,6 +229,41 @@ public with sharing class InboundInstallmentCandidateQueueable implements Queuea
 	 * @param payment: Pago inbound a evaluar.
 	 * @return
 	 */
+	/**
+	 * @creation date: 28/11/2026
+	 * @author: Javier Torres - Volestra
+	 * @description: Las cuotas estimadas que acaban de recibir el recibo de la aseguradora toman su
+	 *               numero, su importe y su vencimiento (EstimatedInstallmentAdoptionService), antes
+	 *               de pasar a las reglas, para que estas comparen ya con el dato real. Un fallo aqui
+	 *               no detiene el pago: la cuota sigue con su estimacion y el pago sigue su camino.
+	 * @param payments: Pagos evaluados en este lote, en el orden en que llegaron.
+	 * @param updates: Registros ya actualizados con su cuota candidata.
+	 * @return
+	 */
+	private static void adoptCarrierReceipts(
+		List<InboundInsurancePayment__c> payments,
+		List<InboundInsurancePayment__c> updates
+	) {
+		Map<Id, Id> candidateByPayment = new Map<Id, Id>();
+		for (InboundInsurancePayment__c rec : updates) {
+			if (rec.candidateInstallment__c != null) {
+				candidateByPayment.put(rec.Id, rec.candidateInstallment__c);
+			}
+		}
+		try {
+			EstimatedInstallmentAdoptionService.adoptCarrierReceipts(
+				payments,
+				candidateByPayment
+			);
+		} catch (Exception e) {
+			CobranzaLog.error(
+				CobranzaLog.STAGE_CUOTA_CANDIDATA,
+				CobranzaLog.EVENT_ESTIMATED_INSTALLMENT_ADOPTION_FAILED,
+				e
+			);
+		}
+	}
+
 	/**
 	 * @creation date: 01/09/2026
 	 * @author: Javier Torres - Volestra
@@ -365,9 +403,10 @@ public with sharing class InboundInstallmentCandidateQueueable implements Queuea
 			}
 		}
 		// En una flotilla cada inciso tiene sus propios recibos, con la misma fecha y a menudo el
-		// mismo importe: el pago de un certificado solo compite por los de su inciso.
+		// mismo importe: el pago de un inciso solo compite por los de ese inciso.
 		return FleetIncisoService.onlyItsInciso(
 			payment.sourcePolicyNumber__c,
+			payment.sourceIncisoNumber__c,
 			eligible
 		);
 	}

@@ -34,6 +34,7 @@ export function buildRows(terms) {
 		const period = term.period || "Sin fechas";
 		return {
 			...term,
+			currencyCode: term.currencyCode || "MXN",
 			policyUrl: `/${term.policyId}`,
 			periodLabel: period,
 			numberLabel: term.isCurrent

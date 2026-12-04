@@ -96,6 +96,47 @@ private class PolicyCollectionSummaryServiceTest {
 	}
 
 	@IsTest
+	static void aLongTermPolicyWithYearsToPayIsUpToDateNotCompleted() {
+		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
+		InsurancePolicy policy = createPolicy('POL-CS-LP1', accountId);
+		policy.premiumPaymentEndDate__c = Date.today().addYears(5);
+		update policy;
+		PaymentPlan__c plan = prepPlan(policy.Id, 'Activo');
+		addInstallment(plan.Id, 1, Date.today().addDays(-30), 'Conciliado');
+
+		PolicyCollectionSummaryService.recalculate(new Set<Id>{ policy.Id });
+
+		Assert.areEqual(
+			'Completado',
+			[SELECT planStatus__c FROM PaymentPlan__c WHERE Id = :plan.Id]
+			.planStatus__c,
+			'El plan cobró todo lo que tiene'
+		);
+		Assert.areEqual(
+			'Al dia',
+			queryPolicy(policy.Id).collectionPaymentStatus__c,
+			'Le quedan años de pago: está al día, no completada'
+		);
+	}
+
+	@IsTest
+	static void aLongTermPolicyWhosePaymentsEndedIsCompleted() {
+		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
+		InsurancePolicy policy = createPolicy('POL-CS-LP2', accountId);
+		policy.premiumPaymentEndDate__c = Date.today().addDays(-1);
+		update policy;
+		PaymentPlan__c plan = prepPlan(policy.Id, 'Activo');
+		addInstallment(plan.Id, 1, Date.today().addDays(-30), 'Conciliado');
+
+		PolicyCollectionSummaryService.recalculate(new Set<Id>{ policy.Id });
+
+		Assert.areEqual(
+			'Completado',
+			queryPolicy(policy.Id).collectionPaymentStatus__c
+		);
+	}
+
+	@IsTest
 	static void completedPlanSetsCompletado() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = createPolicy('POL-CS-005', accountId);
@@ -300,6 +341,7 @@ private class PolicyCollectionSummaryServiceTest {
 
 	private static InsurancePolicy createPolicy(String name, Id accountId) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = name,
 			NameInsuredId = accountId,

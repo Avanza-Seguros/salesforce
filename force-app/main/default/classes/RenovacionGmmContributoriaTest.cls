@@ -17,7 +17,7 @@ private class RenovacionGmmContributoriaTest {
 		Contact claudia = new Contact(AccountId = a.Id, LastName = 'GARCIA NUNEZ CLAUDIA CECILIA');
 		Contact ana = new Contact(AccountId = a.Id, LastName = 'SIN CORREO ANA');
 		insert new List<Contact>{ victor, claudia, ana };
-		InsurancePolicy pol = new InsurancePolicy(Name = 'GMG-PRUEBA-REN', NameInsuredId = a.Id, Status = 'Inicial', PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30),
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'GMG-PRUEBA-REN', NameInsuredId = a.Id, Status = 'Inicial', PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30),
 			EffectiveDate = Datetime.newInstance(2026, 12, 1, 12, 0, 0), ExpirationDate = Datetime.newInstance(2027, 12, 1, 12, 0, 0));
 		pol.put('Ramo__c', 'GMM');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

@@ -9,7 +9,7 @@
 private class AvisoRenovacionPolizaTest {
 
 	static InsurancePolicy poliza(Id cuenta, String numero, Integer diasParaVencer) {
-		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Vigente',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta, Status = 'Vigente',
 			PremiumAmount = 12500.5, PaymentDueDate = Date.today().addDays(30),
 			EffectiveDate = Datetime.now().addDays(diasParaVencer - 365),
 			ExpirationDate = Datetime.newInstance(Date.today().addDays(diasParaVencer), Time.newInstance(12, 0, 0, 0)), Primer_Pago__c = 250);

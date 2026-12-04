@@ -404,6 +404,7 @@ private class InboundReconciliationRulesQueueableTest {
 	private static Id createPolicy(String policyName) {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = policyName,
 			PolicyName = policyName,
 			NameInsuredId = accountId,

@@ -1007,6 +1007,14 @@
             <fullName>Vision</fullName>
             <default>false</default>
         </values>
+        <values>
+            <fullName>Accidentes Personales</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Salud</fullName>
+            <default>false</default>
+        </values>
     </picklistValues>
     <picklistValues>
         <picklist>Region__c</picklist>

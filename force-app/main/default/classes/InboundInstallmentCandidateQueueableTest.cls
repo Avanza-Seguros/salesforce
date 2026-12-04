@@ -20,6 +20,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void assignsInstallmentByExactDueDateAndAmount() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-001',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -66,6 +67,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void assignsInstallmentBySequenceNumber() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-002',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -111,6 +113,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void assignsWhenAmountMatchesAndDateIsClose() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-003',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -150,6 +153,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void assignsWhenDateMatchesAndAmountDiffersSlightly() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-004',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -196,6 +200,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void leavesNullWhenMultipleInstallmentsScoreEqually() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-005',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -237,6 +242,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void leavesNullWhenScoreBelowThreshold() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-006',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -300,6 +306,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void excludesConciliatedInstallments() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-008',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -340,6 +347,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void considersInstallmentsOfCancelledPlans() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-009',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -396,6 +404,7 @@ private class InboundInstallmentCandidateQueueableTest {
 		// cobro al plan equivocado, asi que no se elige ninguna.
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-011',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -481,6 +490,7 @@ private class InboundInstallmentCandidateQueueableTest {
 		Decimal amount
 	) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = 'Test Policy',
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),
@@ -594,6 +604,7 @@ private class InboundInstallmentCandidateQueueableTest {
 		// Sin cuota identificable no va a la bandeja de revision: todavia no hay dinero de por
 		// medio. Queda listado aparte, porque suele significar que a nuestro plan le falta algo.
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-PROG-003',
 			PolicyName = 'Test Policy',
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),
@@ -694,6 +705,7 @@ private class InboundInstallmentCandidateQueueableTest {
 		String installmentStatus
 	) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = name,
 			PolicyName = 'Test Policy',
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),
@@ -925,6 +937,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void warnsOnceWhenInstallmentNumberIsNotNumeric() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-NAN',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -988,6 +1001,7 @@ private class InboundInstallmentCandidateQueueableTest {
 	static void doesNotWarnWhenInstallmentNumberIsNumeric() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-IC-NUM',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -1174,6 +1188,7 @@ private class InboundInstallmentCandidateQueueableTest {
 
 	private static InsurancePolicy createPolicy(String policyNumber) {
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = policyNumber,
 			PolicyName = 'Test Policy',
 			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),

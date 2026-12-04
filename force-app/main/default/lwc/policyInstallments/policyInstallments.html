@@ -18,7 +18,25 @@
 				</p>
 			</template>
 
+			<template if:true={premiumPaymentNotice}>
+				<p class="slds-text-body_small slds-p-bottom_x-small">
+					{premiumPaymentNotice}
+				</p>
+			</template>
+
 			<template if:true={hasRows}>
+				<template if:true={hasYearFilter}>
+					<div class="slds-p-bottom_x-small slds-size_1-of-3">
+						<lightning-combobox
+							name="anio"
+							label="Año de póliza"
+							options={yearOptions}
+							value={yearFilter}
+							variant="label-inline"
+							onchange={handleYearChange}
+						></lightning-combobox>
+					</div>
+				</template>
 				<template if:true={fleet}>
 					<div class="slds-p-bottom_x-small">
 						<lightning-radio-group
@@ -50,7 +68,7 @@
 					<lightning-tree-grid
 						expanded-rows={expandedRows}
 						key-field="Id"
-						data={rows}
+						data={visibleRows}
 						columns={columns}
 						hide-checkbox-column
 						min-column-width="70"
@@ -66,7 +84,7 @@
 						<lightning-formatted-number
 							value={premiumAmount}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 					<span class="slds-text-color_weak">
@@ -74,7 +92,7 @@
 						<lightning-formatted-number
 							value={expectedTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 					<span class="slds-text-color_success">
@@ -82,7 +100,7 @@
 						<lightning-formatted-number
 							value={matchedTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 					<span>
@@ -90,10 +108,32 @@
 						<lightning-formatted-number
 							value={outstandingTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 					</span>
 				</div>
+				<template if:true={showsPesos}>
+					<div
+						class="slds-text-body_small slds-p-horizontal_xx-small slds-p-bottom_x-small"
+					>
+						En pesos: pagado&nbsp;
+						<lightning-formatted-number
+							value={matchedMxnTotal}
+							format-style="currency"
+							currency-code="MXN"
+						></lightning-formatted-number>
+						&nbsp;(al tipo de cada pago) · pendiente&nbsp;
+						<lightning-formatted-number
+							value={outstandingMxnTotal}
+							format-style="currency"
+							currency-code="MXN"
+						></lightning-formatted-number>
+						&nbsp;(al tipo de hoy) · {todayRateText}.
+						<template if:true={missingMxn}>
+							Hay importes sin tipo de cambio para su fecha: no se suman en pesos.
+						</template>
+					</div>
+				</template>
 				<p
 					class="slds-text-color_weak slds-text-body_small slds-p-bottom_x-small"
 				>
@@ -111,7 +151,7 @@
 						<lightning-formatted-number
 							value={estimatedTotal}
 							format-style="currency"
-							currency-code="MXN"
+							currency-code={currencyCode}
 						></lightning-formatted-number>
 						: la aseguradora aún no informó su recibo, así que se calcularon con
 						la prima y la forma de pago, y su importe y su fecha pueden no ser

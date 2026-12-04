@@ -39,7 +39,7 @@ private class MovimientosFlotillaControllerTest {
 		opp.put('Tipo_Contratacion__c', 'Colectiva');
 		insert opp;
 		Datetime inicio = Datetime.now().addDays(-365);
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-FLOT-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 30000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-FLOT-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 30000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -402,7 +402,7 @@ private class MovimientosFlotillaControllerTest {
 		InsurancePolicy pol = poliza();
 		Opportunity opp = [SELECT Id FROM Opportunity WHERE Name = 'Opp Renovacion Flotilla' LIMIT 1];
 		MovimientosFlotillaController.traerDePoliza(opp.Id, true);
-		InsurancePolicy nueva = new InsurancePolicy(Name = 'POL-FLOT-2', NameInsuredId = pol.NameInsuredId, Status = 'Inicial', PremiumAmount = 32000,
+		InsurancePolicy nueva = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-FLOT-2', NameInsuredId = pol.NameInsuredId, Status = 'Inicial', PremiumAmount = 32000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now(), ExpirationDate = Datetime.now().addDays(365), SourceOpportunityId = opp.Id);
 		nueva.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -480,7 +480,7 @@ private class MovimientosFlotillaControllerTest {
 	static void testPolizaIndividual() {
 		Account acc = [SELECT Id FROM Account WHERE Name = 'Empresa Flotilla Test' LIMIT 1];
 		Datetime inicio = Datetime.now();
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-AUTO-IND', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 10414.71,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-AUTO-IND', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 10414.71,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -527,7 +527,7 @@ private class MovimientosFlotillaControllerTest {
 		opp.Tipo_Contratacion__c = 'Individual';
 		update opp;
 		Datetime inicio = Datetime.now();
-		InsurancePolicy ind = new InsurancePolicy(Name = 'POL-AUTO-IND-2', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 1000,
+		InsurancePolicy ind = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-AUTO-IND-2', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 1000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365), SourceOpportunityId = opp.Id);
 		ind.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

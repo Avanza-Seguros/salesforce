@@ -181,6 +181,26 @@
             <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.Moneda__c</fieldItem>
+                <identifier>RecordMoneda_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>readonly</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.premiumAmountMxn__c</fieldItem>
+                <identifier>RecordpremiumAmountMxn_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
                     <value>required</value>
                 </fieldInstanceProperties>
                 <fieldItem>Record.PremiumFrequency</fieldItem>
@@ -195,6 +215,16 @@
                 </fieldInstanceProperties>
                 <fieldItem>Record.PaymentDueDate</fieldItem>
                 <identifier>RecordPaymentDueDateField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.premiumPaymentEndDate__c</fieldItem>
+                <identifier>RecordpremiumPaymentEndDate_cField</identifier>
             </fieldInstance>
         </itemInstances>
         <itemInstances>
@@ -289,16 +319,6 @@
                 </fieldInstanceProperties>
                 <fieldItem>Record.Discount</fieldItem>
                 <identifier>RecordDiscountField</identifier>
-            </fieldInstance>
-        </itemInstances>
-        <itemInstances>
-            <fieldInstance>
-                <fieldInstanceProperties>
-                    <name>uiBehavior</name>
-                    <value>none</value>
-                </fieldInstanceProperties>
-                <fieldItem>Record.Moneda__c</fieldItem>
-                <identifier>RecordMoneda_cField</identifier>
             </fieldInstance>
         </itemInstances>
         <itemInstances>

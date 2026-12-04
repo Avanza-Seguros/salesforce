@@ -162,7 +162,7 @@ private class AseguradosControllerTest {
 	static void testCopiarAseguradosAPoliza() {
 		Opportunity opp = [SELECT Id, AccountId FROM Opportunity LIMIT 1];
 		AseguradosController.guardarAsegurados(opp.Id, jsonAsegurados());
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-COLECTIVO-1', NameInsuredId = opp.AccountId,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-COLECTIVO-1', NameInsuredId = opp.AccountId,
 			SourceOpportunityId = opp.Id, Status = 'Inicial', PremiumAmount = 5000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now());
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

@@ -1,9 +1,13 @@
 import { LightningElement, api, wire } from "lwc";
 import { getRecord, getFieldValue } from "lightning/uiRecordApi";
 import getInstallmentsByPolicy from "@salesforce/apex/PolicyInstallmentsController.getInstallmentsByPolicy";
+import getTodayExchangeRate from "@salesforce/apex/PolicyInstallmentsController.getTodayExchangeRate";
 import PREMIUM_FIELD from "@salesforce/schema/InsurancePolicy.PremiumAmount";
 import INSURED_SUBJECT_FIELD from "@salesforce/schema/InsurancePolicy.insuredSubject__c";
-import { buildRows, isFleet } from "./installmentRows";
+import EFFECTIVE_DATE_FIELD from "@salesforce/schema/InsurancePolicy.EffectiveDate";
+import PREMIUM_PAYMENT_END_FIELD from "@salesforce/schema/InsurancePolicy.premiumPaymentEndDate__c";
+import CURRENCY_FIELD from "@salesforce/schema/InsurancePolicy.Moneda__c";
+import { buildRows, dayMonthYear, isFleet } from "./installmentRows";
 
 const COLUMNS = [
 	{
@@ -38,21 +42,21 @@ const COLUMNS = [
 		fieldName: "expectedAmount__c",
 		type: "currency",
 		initialWidth: 125,
-		cellAttributes: { alignment: "right" }
+		cellAttributes: { alignment: "right", class: { fieldName: "amountClass" } }
 	},
 	{
 		label: "Conciliado",
 		fieldName: "matchedAmount__c",
 		type: "currency",
 		initialWidth: 125,
-		cellAttributes: { alignment: "right" }
+		cellAttributes: { alignment: "right", class: { fieldName: "amountClass" } }
 	},
 	{
 		label: "Pendiente",
 		fieldName: "outstandingAmount__c",
 		type: "currency",
 		initialWidth: 125,
-		cellAttributes: { alignment: "right" }
+		cellAttributes: { alignment: "right", class: { fieldName: "amountClass" } }
 	},
 	{
 		label: "Estado",
@@ -110,6 +114,45 @@ const FLEET_COLUMNS = [
 	...COLUMNS.slice(2)
 ];
 
+// En una póliza de largo plazo el primer nivel es el año de póliza, que no es una cuota: la primera
+// columna es texto (el año con su resumen, o la cuota) y el enlace a la cuota va en el número de recibo.
+const YEAR_COLUMNS = [
+	{
+		label: "Año / cuota",
+		fieldName: "sequenceLabel",
+		type: "text",
+		initialWidth: 300,
+		wrapText: true,
+		cellAttributes: { class: { fieldName: "statusClass" } }
+	},
+	FLEET_COLUMNS[2],
+	...COLUMNS.slice(2)
+];
+
+const ALL_YEARS = "todos";
+const FOREIGN_CURRENCIES = ["UDI", "USD"];
+const RATE_FORMAT = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 6 });
+
+/** Las columnas de importes en la moneda de la póliza (la UDI no tiene símbolo: sale «UDI 3,915.50»). */
+function inCurrency(columns, currencyCode) {
+	return columns.map((column) => {
+		if (column.type !== "currency") {
+			return column;
+		}
+		return {
+			...column,
+			typeAttributes: { currencyCode, currencyDisplayAs: "symbol" }
+		};
+	});
+}
+
+/** Hoy en la zona horaria del usuario, como "AAAA-MM-DD". */
+function todayIso() {
+	const now = new Date();
+	const pad = (value) => String(value).padStart(2, "0");
+	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 const GROUP_OPTIONS = [
 	{ label: "Por fecha", value: "fecha" },
 	{ label: "Por inciso", value: "inciso" }
@@ -123,18 +166,36 @@ export default class PolicyInstallments extends LightningElement {
 	groupBy = "fecha";
 	groupOptions = GROUP_OPTIONS;
 	fleet = false;
+	byYear = false;
+	yearFilter = ALL_YEARS;
 	expandedRows = [];
 	totals = { expected: 0, matched: 0, outstanding: 0, estimated: 0, count: 0 };
+	todayRate = {};
+	requestedRateFor;
 	error;
 	loaded = false;
 
-	// Lo que asegura es opcional: quien no tenga permiso sobre el campo sigue viendo la tabla.
+	policy = {};
+
+	// Lo que asegura y el fin del pago de primas son opcionales: quien no tenga permiso sobre esos
+	// campos sigue viendo la tabla, sin agrupar por año.
 	@wire(getRecord, {
 		recordId: "$recordId",
 		fields: [PREMIUM_FIELD],
-		optionalFields: [INSURED_SUBJECT_FIELD]
+		optionalFields: [
+			INSURED_SUBJECT_FIELD,
+			EFFECTIVE_DATE_FIELD,
+			PREMIUM_PAYMENT_END_FIELD,
+			CURRENCY_FIELD
+		]
 	})
-	policy;
+	wiredPolicy(result) {
+		this.policy = result;
+		this.loadTodayRate();
+		if (result.data && this.loaded) {
+			this.rebuild();
+		}
+	}
 
 	@wire(getInstallmentsByPolicy, { policyId: "$recordId" })
 	wiredInstallments({ data, error }) {
@@ -154,12 +215,72 @@ export default class PolicyInstallments extends LightningElement {
 	}
 
 	rebuild() {
-		const built = buildRows(this.records, this.groupBy);
+		const built = buildRows(this.records, this.groupBy, this.longTerm);
 		this.rows = built.rows;
 		this.totals = built.totals;
+		this.byYear = built.byYear;
+		if (this.byYear) {
+			// Una póliza de largo plazo llega a tener cientos de cuotas: se abren el año en curso y
+			// los que tienen algo por cobrar.
+			this.expandedRows = this.rows
+				.filter((row) => row.isCurrent || row.hasOpen)
+				.map((row) => row.Id);
+			return;
+		}
 		// En una flotilla se abren las fechas (o los incisos) para ver los recibos de entrada; los
 		// recibos reemplazados siguen plegados.
 		this.expandedRows = this.fleet ? this.rows.map((row) => row.Id) : [];
+	}
+
+	/** Inicio y hoy de una póliza de largo plazo; null en una póliza anual. */
+	get longTerm() {
+		const start = getFieldValue(this.policy.data, EFFECTIVE_DATE_FIELD);
+		if (!this.premiumPaymentEnd || !start) {
+			return null;
+		}
+		return { start: start.slice(0, 10), today: todayIso() };
+	}
+
+	get premiumPaymentEnd() {
+		return getFieldValue(this.policy.data, PREMIUM_PAYMENT_END_FIELD);
+	}
+
+	/** Hasta cuándo paga primas, o desde cuándo ya no paga. */
+	get premiumPaymentNotice() {
+		const end = this.premiumPaymentEnd;
+		if (!end) {
+			return null;
+		}
+		return end > todayIso()
+			? `Póliza de largo plazo: paga primas hasta el ${dayMonthYear(end)}. Las cuotas de cada año se añaden antes de su aniversario.`
+			: `Pago de primas terminado el ${dayMonthYear(end)}.`;
+	}
+
+	get yearOptions() {
+		return [
+			{ label: "Todos los años", value: ALL_YEARS },
+			...this.rows.map((row) => ({
+				label: `Año ${row.yearNumber}${row.isCurrent ? " (en curso)" : ""}`,
+				value: String(row.yearNumber)
+			}))
+		];
+	}
+
+	handleYearChange(event) {
+		this.yearFilter = event.detail.value;
+		if (this.yearFilter !== ALL_YEARS) {
+			this.expandedRows = [`anio-${this.yearFilter}`];
+		}
+	}
+
+	/** Filas que se ven: todas o solo las del año elegido. */
+	get visibleRows() {
+		if (!this.byYear || this.yearFilter === ALL_YEARS) {
+			return this.rows;
+		}
+		return this.rows.filter(
+			(row) => String(row.yearNumber) === this.yearFilter
+		);
 	}
 
 	handleGroupChange(event) {
@@ -168,10 +289,62 @@ export default class PolicyInstallments extends LightningElement {
 	}
 
 	get columns() {
-		return this.fleet ? FLEET_COLUMNS : COLUMNS;
+		let columns = this.byYear ? YEAR_COLUMNS : COLUMNS;
+		if (this.fleet) {
+			columns = FLEET_COLUMNS;
+		}
+		return inCurrency(columns, this.currencyCode);
 	}
 
-	/** Filas que tienen algo colgando (recibos reemplazados o, en una flotilla, sus recibos). */
+	/** El tipo de hoy de la moneda de la póliza, para el pie en pesos. */
+	loadTodayRate() {
+		const code = this.currencyCode;
+		if (!FOREIGN_CURRENCIES.includes(code) || this.requestedRateFor === code) {
+			return;
+		}
+		this.requestedRateFor = code;
+		getTodayExchangeRate({ currencyCode: code })
+			.then((rate) => {
+				this.todayRate = rate || {};
+			})
+			.catch(() => {
+				this.todayRate = {};
+			});
+	}
+
+	/** Una póliza en UDI o dólares muestra también sus totales en pesos. */
+	get showsPesos() {
+		return this.hasRows && FOREIGN_CURRENCIES.includes(this.currencyCode);
+	}
+
+	get matchedMxnTotal() {
+		return this.totals.matchedMxn;
+	}
+
+	get outstandingMxnTotal() {
+		return this.totals.outstandingMxn;
+	}
+
+	get missingMxn() {
+		return !!this.totals.missingMxn;
+	}
+
+	/** «1 UDI = 8.951775 pesos al 03/12/2026», o «sin tipo de cambio». */
+	get todayRateText() {
+		const { value, rateDate } = this.todayRate || {};
+		if (value === null || value === undefined) {
+			return "sin tipo de cambio";
+		}
+		const day = rateDate ? ` al ${dayMonthYear(rateDate)}` : "";
+		return `1 ${this.currencyCode} = ${RATE_FORMAT.format(value)} pesos${day}`;
+	}
+
+	/** Moneda de la póliza; sin ella, pesos. */
+	get currencyCode() {
+		return getFieldValue(this.policy.data, CURRENCY_FIELD) || "MXN";
+	}
+
+	/** Filas que tienen algo colgando (recibos reemplazados, los recibos de un inciso o las cuotas de un año). */
 	get expandableIds() {
 		const ids = [];
 		const walk = (rows) =>
@@ -187,6 +360,10 @@ export default class PolicyInstallments extends LightningElement {
 
 	get hasReplacedReceipts() {
 		return this.expandableIds.length > 0;
+	}
+
+	get hasYearFilter() {
+		return this.byYear && this.rows.length > 1;
 	}
 
 	expandAll() {
@@ -208,7 +385,7 @@ export default class PolicyInstallments extends LightningElement {
 					(row._children && open.has(row.Id) ? count(row._children) : 0),
 				0
 			);
-		return count(this.rows);
+		return count(this.visibleRows);
 	}
 
 	/**

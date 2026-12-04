@@ -45,7 +45,7 @@ private class PolizaVigenciasTest {
 	static InsurancePolicy poliza(Id cuenta, String numero, Integer anio) {
 		// La llave número + vigencia (que usa la liga) solo se arma en las pruebas que lo piden.
 		PolizaNumeroUnico.aplicarEnPruebas = true;
-		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = oportunidad(cuenta),
 			EffectiveDate = Datetime.newInstanceGmt(anio, 4, 24, 12, 0, 0),
 			ExpirationDate = Datetime.newInstanceGmt(anio + 1, 4, 24, 12, 0, 0));

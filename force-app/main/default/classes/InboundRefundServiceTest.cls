@@ -666,7 +666,7 @@ private class InboundRefundServiceTest {
 
 	@IsTest
 	static void aRefundWithoutPolicyGoesToReview() {
-		InsurancePolicy p = new InsurancePolicy(Name = 'POL-432-NO-EXISTE');
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-432-NO-EXISTE');
 		InboundInsurancePayment__c r = refund(p, -100, DUE_1, 'Pagado');
 
 		Test.startTest();

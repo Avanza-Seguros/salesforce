@@ -22,7 +22,7 @@ private class NotificacionesSiniestroTest {
 		insert empresa;
 		Contact titular = new Contact(LastName = 'Titular Avisos', FirstName = 'Ana', AccountId = empresa.Id, Email = 'ana@prueba.com');
 		insert titular;
-		InsurancePolicy pol = new InsurancePolicy(Name = 'AVISOS-1', NameInsuredId = empresa.Id, Status = 'Inicial', PremiumAmount = 1000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'AVISOS-1', NameInsuredId = empresa.Id, Status = 'Inicial', PremiumAmount = 1000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = INICIO, ExpirationDate = INICIO.addYears(1));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
 			if (pe.isActive()) { pol.PremiumFrequency = pe.getValue(); break; }

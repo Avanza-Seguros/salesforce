@@ -48,7 +48,7 @@ private class MovimientosUbicacionesControllerTest {
 	}
 
 	static InsurancePolicy poliza(String nombre, Id accountId, Id oppId, Datetime inicio) {
-		InsurancePolicy pol = new InsurancePolicy(Name = nombre, NameInsuredId = accountId, Status = 'Inicial', PremiumAmount = 70000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = nombre, NameInsuredId = accountId, Status = 'Inicial', PremiumAmount = 70000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365), SourceOpportunityId = oppId);
 		pol.put('Ramo__c', 'Danos');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

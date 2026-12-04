@@ -49,29 +49,6 @@ public with sharing class InboundPolicyApplyService {
 		'UNICO' => 'Unico'
 	};
 
-	// Claves ya normalizadas con normalizeKey (mayusculas, sin acentos, solo letras).
-	private static final Map<String, String> CURRENCY_BY_TEXT = new Map<String, String>{
-		'MXN' => 'MXN',
-		'MXP' => 'MXN',
-		'MN' => 'MXN',
-		'PESO' => 'MXN',
-		'PESOS' => 'MXN',
-		'PESOMEXICANO' => 'MXN',
-		'PESOSMEXICANOS' => 'MXN',
-		'MONEDANACIONAL' => 'MXN',
-		'NACIONAL' => 'MXN',
-		'USD' => 'USD',
-		'US' => 'USD',
-		'DLS' => 'USD',
-		'DLLS' => 'USD',
-		'DOLAR' => 'USD',
-		'DOLARES' => 'USD',
-		'DOLARAMERICANO' => 'USD',
-		'DOLARESAMERICANOS' => 'USD',
-		'UDI' => 'UDI',
-		'UDIS' => 'UDI'
-	};
-
 	// Solo para pruebas: simula que otro proceso tiene bloqueadas las comunicaciones.
 	@TestVisible
 	private static Boolean simulateLockTimeoutForTest = false;
@@ -1209,10 +1186,10 @@ public with sharing class InboundPolicyApplyService {
 		InboundPolicyUpdate__c communication,
 		InsurancePolicy policy
 	) {
-		return String.isNotBlank(communication.sourceCurrency__c) &&
-			String.isNotBlank(policy.Moneda__c) &&
-			normalizeCurrency(communication.sourceCurrency__c) !=
-			normalizeCurrency(policy.Moneda__c);
+		return CurrencyCodeService.differ(
+			communication.sourceCurrency__c,
+			policy.Moneda__c
+		);
 	}
 
 	/**
@@ -1228,8 +1205,7 @@ public with sharing class InboundPolicyApplyService {
 	 */
 	@TestVisible
 	private static String normalizeCurrency(String value) {
-		String key = normalizeKey(value);
-		return CURRENCY_BY_TEXT.containsKey(key) ? CURRENCY_BY_TEXT.get(key) : key;
+		return CurrencyCodeService.comparable(value);
 	}
 
 	private static Datetime syncOf(InboundPolicyUpdate__c communication) {

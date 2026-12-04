@@ -3,10 +3,11 @@
  *   @version: 1.0
  *   @creation date: 23/04/2026
  *   @author: Javier Torres - Volestra
- *   @description: Orquesta las validaciones previas y procesos posteriores para
- *                 la generacion inicial de planes y el cambio de frecuencia.
+ *   @description: Orquesta las validaciones previas (moneda, cambio de frecuencia) y los procesos
+ *                 posteriores para la generacion inicial de planes y el cambio de frecuencia.
  */
 trigger InsurancePolicyTrigger on InsurancePolicy(
+	before insert,
 	before update,
 	after insert,
 	after update

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>matchedAmountMxn__c</fullName>
+    <description>Lo pagado de la cuota en pesos: el importe en pesos de su cobro, al tipo del día en que se pagó. No cambia.</description>
+    <formula>IF(ISBLANK(matchedReceipt__c), 0, matchedReceipt__r.amountMxn__c)</formula>
+    <inlineHelpText>Lo pagado, en pesos al tipo del día del pago.</inlineHelpText>
+    <label>Conciliado en pesos</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

@@ -250,7 +250,7 @@ private class CensoColectivoControllerTest {
 	static void testAplicarBajas() {
 		Opportunity opp = [SELECT Id, AccountId FROM Opportunity LIMIT 1];
 		CensoColectivoController.guardarCenso(opp.Id, censoJson(), true);
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-BAJAS-1', NameInsuredId = opp.AccountId, SourceOpportunityId = opp.Id,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-BAJAS-1', NameInsuredId = opp.AccountId, SourceOpportunityId = opp.Id,
 			Status = 'Inicial', PremiumAmount = 1200, PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now(),
 			ExpirationDate = Datetime.now().addDays(365));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -389,7 +389,7 @@ private class CensoColectivoControllerTest {
 	static void testCopiarCensoAPoliza() {
 		Opportunity opp = [SELECT Id, AccountId FROM Opportunity LIMIT 1];
 		CensoColectivoController.guardarCenso(opp.Id, censoJson(), true);
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-CENSO-1', NameInsuredId = opp.AccountId, SourceOpportunityId = opp.Id,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-CENSO-1', NameInsuredId = opp.AccountId, SourceOpportunityId = opp.Id,
 			Status = 'Inicial', PremiumAmount = 1200, PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now(),
 			ExpirationDate = Datetime.now().addDays(365));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -467,7 +467,7 @@ private class CensoColectivoControllerTest {
 	static void testCensoConPersonaDelPdf() {
 		Opportunity opp = [SELECT Id, AccountId FROM Opportunity LIMIT 1];
 		CensoColectivoController.guardarCenso(opp.Id, censoJson(), true);
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-CENSO-PDF', NameInsuredId = opp.AccountId, SourceOpportunityId = opp.Id,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-CENSO-PDF', NameInsuredId = opp.AccountId, SourceOpportunityId = opp.Id,
 			Status = 'Inicial', PremiumAmount = 1200, PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now(),
 			ExpirationDate = Datetime.now().addDays(365));
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {

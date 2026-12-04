@@ -33,7 +33,7 @@ private class ProductoPorSemejanzaTest {
 	private static InsurancePolicy poliza(String numero, Id aseguradoraId, String ramo, Id productoId) {
 		Account cuenta = new Account(Name = 'Cliente ' + numero, AnnualRevenue = 0);
 		insert cuenta;
-		InsurancePolicy pol = new InsurancePolicy(Name = numero, NameInsuredId = cuenta.Id, Status = 'Vigente',
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta.Id, Status = 'Vigente',
 			Aseguradora__c = aseguradoraId, Ramo__c = ramo, ProductId = productoId, PremiumAmount = 1000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now().addDays(-10),
 			ExpirationDate = Datetime.now().addDays(355), Primer_Pago__c = 250);

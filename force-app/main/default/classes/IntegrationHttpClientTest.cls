@@ -8,7 +8,7 @@ public with sharing class IntegrationHttpClientTest {
         Test.startTest();
         HttpResponse res = IntegrationHttpClient.send(
             'Banxico_API',
-            '/series/SF63528/datos/oportuno',
+            '/series/SF60653/datos/oportuno',
             null
         );
         Test.stopTest();
