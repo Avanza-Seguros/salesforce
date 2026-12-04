@@ -57,7 +57,7 @@ const MAX_ARCHIVO_LOTE = 3 * 1024 * 1024;
 // Adjuntar muchos archivos a la vez: renglones por página y cada cuánto se refresca la tabla (ms).
 const FILAS_PAGINA_VARIOS = 50;
 // Archivos por llamada al adjuntar (cada uno crea hasta dos enlaces y actualiza su versión).
-const LOTE_ADJUNTAR = 200;
+const LOTE_ADJUNTAR = 50;
 const REFRESCO_VARIOS = 400;
 // Deja que la pantalla se pinte entre tandas de trabajo.
 const respiro = () => new Promise((resolve) => {
@@ -1550,9 +1550,17 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     async guardarCertificados(lista) {
         if (!lista.length || this.portal) { return; }
         try {
-            const r = await completarCertificados({ recordId: this._recordId, certificadosJson: JSON.stringify(lista) });
-            if (r.actualizados.length) { this.toast('Certificado actualizado', r.actualizados.join(' · '), 'success'); }
-            if (r.avisos.length) { this.toast('Certificado', r.avisos.join(' '), 'warning'); }
+            // Por lotes, como los archivos: con miles de registros una sola llamada pasaría el límite de CPU de Apex.
+            const actualizados = [];
+            const avisos = [];
+            for (let i = 0; i < lista.length; i += LOTE_ADJUNTAR) {
+                // eslint-disable-next-line no-await-in-loop
+                const r = await completarCertificados({ recordId: this._recordId, certificadosJson: JSON.stringify(lista.slice(i, i + LOTE_ADJUNTAR)) });
+                actualizados.push(...r.actualizados);
+                avisos.push(...r.avisos);
+            }
+            if (actualizados.length) { this.toast('Certificado actualizado', actualizados.join(' · '), 'success'); }
+            if (avisos.length) { this.toast('Certificado', avisos.join(' '), 'warning'); }
         } catch (err) {
             this.mostrarError(err);
         }
@@ -1702,13 +1710,30 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             // Por lotes: con miles de archivos una sola llamada pasa el límite de CPU de Apex. Si un lote falla, los ya
             // adjuntados salen de la lista y al volver a «Adjuntar» solo se mandan los que faltan.
             let n = 0;
-            for (let i = 0; i < asignaciones.length; i += LOTE_ADJUNTAR) {
-                const lote = asignaciones.slice(i, i + LOTE_ADJUNTAR);
-                this.varios = { ...this.varios, adjuntando: { hechos: i, total: asignaciones.length } };
-                // eslint-disable-next-line no-await-in-loop
-                n += await asignarArchivos({ recordId: this._recordId, asignacionesJson: JSON.stringify(lote) });
+            let hechosTotal = 0;
+            // Un lote que pasa el límite de CPU de Apex (la carga del servidor varía) se reintenta en dos mitades, hasta
+            // llegar a un archivo; cualquier otro error detiene el envío.
+            const enviarLote = async (lote) => {
+                try {
+                    n += await asignarArchivos({ recordId: this._recordId, asignacionesJson: JSON.stringify(lote) });
+                } catch (e) {
+                    if (lote.length > 1 && /cpu|time limit/i.test(this.textoError(e))) {
+                        const mitad = Math.ceil(lote.length / 2);
+                        await enviarLote(lote.slice(0, mitad));
+                        await enviarLote(lote.slice(mitad));
+                        return;
+                    }
+                    throw e;
+                }
                 const hechos = new Set(lote.map((a) => a.documentId));
-                this.varios = { ...this.varios, filas: this.varios.filas.filter((f) => !hechos.has(f.documentId)) };
+                hechosTotal += lote.length;
+                this.varios = { ...this.varios, filas: this.varios.filas.filter((f) => !hechos.has(f.documentId)),
+                    adjuntando: { hechos: hechosTotal, total: asignaciones.length } };
+            };
+            this.varios = { ...this.varios, adjuntando: { hechos: 0, total: asignaciones.length } };
+            for (let i = 0; i < asignaciones.length; i += LOTE_ADJUNTAR) {
+                // eslint-disable-next-line no-await-in-loop
+                await enviarLote(asignaciones.slice(i, i + LOTE_ADJUNTAR));
             }
             this.varios = { ...this.varios, adjuntando: null };
             for (const l of listados) {
