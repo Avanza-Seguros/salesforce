@@ -15,7 +15,7 @@ public with sharing class AllPoliciesController {
 	private static final String SELECT_FIELDS =
 		'Id, Name, Aseguradora__c, Aseguradora__r.Name, Ramo__c, NameInsuredId, ' +
 		'NameInsured.Name, PremiumFrequency, EffectiveDate, ExpirationDate, ' +
-		'PremiumAmount, Status, insuredSubject__c, CreatedDate';
+		'PremiumAmount, Moneda__c, Status, insuredSubject__c, CreatedDate';
 
 	// Solo se ordena por campos de la propia póliza; el nombre del campo es lo único que
 	// se escribe dentro de la consulta y siempre sale de esta lista.

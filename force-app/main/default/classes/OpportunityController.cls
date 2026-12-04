@@ -387,7 +387,8 @@ public with sharing class OpportunityController {
 	 * @creation date: 18/09/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Busca productores (Producer) por palabras en su nombre, cuenta o contacto, sin importar el orden
-	 * ("ARTURO VINIEGRA" encuentra "Viniegra Arturo").
+	 * ("ARTURO VINIEGRA" encuentra "Viniegra Arturo"). Solo los agentes activos (Agente_Activo__c: Definitivo,
+	 * Provisional o Centro de Influencia en Agente__c de producción).
 	 * @param searchTerm: Texto a buscar (mínimo 3 caracteres)
 	 * @return Productores encontrados con su correo
 	 */
@@ -417,7 +418,7 @@ public with sharing class OpportunityController {
 			}
 			String soql = 'SELECT Id, Name, Account.Name, Account.PersonEmail, Account.Correo_electronico__c, ' +
 				'Contact.Name, Contact.Email, InternalUser.Email, Owner.Email, Type FROM Producer WHERE ' +
-				String.join(condiciones, ' AND ') + ' ORDER BY Name LIMIT 10';
+				'Agente_Activo__c = true AND ' + String.join(condiciones, ' AND ') + ' ORDER BY Name LIMIT 10';
 			List<Producer> productores = (List<Producer>) Database.queryWithBinds(soql, binds, AccessLevel.SYSTEM_MODE);
 			for (Producer p : productores) {
 				ProducerResult r = new ProducerResult();
@@ -586,6 +587,24 @@ public with sharing class OpportunityController {
 			if (String.isNotBlank(p)) { palabras.add(p); }
 		}
 		if (palabras.isEmpty()) { return out; }
+		out = buscarPorPalabras(palabras, tieneMiddle);
+		if (!out.isEmpty()) { return out; }
+		// Sin resultados: LIKE distingue acentos ("UST GLOBAL DE MEXICO" no encuentra "UST Global de México, S.A. de
+		// C.V."). Se vuelve a buscar con cada vocal (con o sin acento) y la n/ñ como comodín de una letra, sin
+		// puntuación y sin la razón social ("S.A. DE C.V."), que puede venir escrita de otra forma.
+		Set<String> razon = new Set<String>{ 'S', 'A', 'C', 'V', 'SA', 'CV', 'DE', 'SAPI', 'SAB', 'RL', 'SC', 'AC', 'SRL', 'SOFOM' };
+		List<String> sinAcentos = new List<String>();
+		for (String p : palabras) {
+			String q = p.replaceAll('[.,;:()"\']', '');
+			if (String.isBlank(q) || razon.contains(q.toUpperCase())) { continue; }
+			sinAcentos.add(q.replaceAll('[aeiouáéíóúüAEIOUÁÉÍÓÚÜnñNÑ]', '_'));
+		}
+		return sinAcentos.isEmpty() ? out : buscarPorPalabras(sinAcentos, tieneMiddle);
+	}
+
+	// Cuentas cuyo nombre contiene todas las palabras (en cualquier orden); las palabras son patrones de LIKE.
+	private static List<AccountResult> buscarPorPalabras(List<String> palabras, Boolean tieneMiddle) {
+		List<AccountResult> out = new List<AccountResult>();
 		// Cada palabra debe encontrarse en ALGUNO de los campos de nombre. En cuentas
 		// persona el Name compuesto puede NO incluir el segundo nombre (apellido paterno):
 		// "INGRID ARACELY ROSALES GUZMAN" queda como Name "INGRID ARACELY GUZMAN" y ROSALES
@@ -642,7 +661,7 @@ public with sharing class OpportunityController {
 	 * @return Campos separados por coma para la consulta
 	 */
 	private static String camposCuenta(Boolean tieneMiddle) {
-		return 'Id, Name, IsPersonAccount, Phone, FirstName, LastName, ' +
+		return 'Id, Name, IsPersonAccount, RecordType.DeveloperName, Phone, FirstName, LastName, ' +
 			'BillingStreet, BillingPostalCode, PersonEmail, PersonMobilePhone, ' +
 			'PersonMailingStreet, PersonMailingPostalCode, RFC__pc, Correo_electronico__c' +
 			(tieneMiddle ? ', MiddleName' : '');
@@ -659,7 +678,7 @@ public with sharing class OpportunityController {
 	private static AccountResult toAccountResult(Account a, Boolean tieneMiddle) {
 		AccountResult r = new AccountResult();
 		r.Id = a.Id;  r.Name = a.Name;  r.IsPersonAccount = a.IsPersonAccount;
-		r.typeLabel = tipoDeCuenta(a.Name, a.IsPersonAccount);
+		r.typeLabel = tipoDeCuenta(a.Name, a.IsPersonAccount, a.RecordType?.DeveloperName);
 		if (a.IsPersonAccount) {
 			// Se invierte el mapeo usado al crear la cuenta persona:
 			//   FirstName = Nombre(s), MiddleName = Apellido Paterno, LastName = Apellido Materno.
@@ -769,6 +788,13 @@ public with sharing class OpportunityController {
 						}
 					}
 				}
+				// Solo el nombre completo (sin apellidos): se separa, para no guardarlo entero como apellido.
+				if (String.isBlank(paterno) && String.isBlank(materno)) {
+					List<String> completo = separarNombre(String.isNotBlank(acc.FirstName) ? getStr(d, 'clienteNombre') : getStr(d, 'AccountName'));
+					acc.FirstName = capLen(completo[0], 40);
+					paterno = completo[1];
+					materno = completo[2];
+				}
 				String last;
 				if (String.isNotBlank(materno)) {
 					try { acc.put('MiddleName', capLen(paterno, 40)); } catch (Exception ignore) {}
@@ -785,6 +811,9 @@ public with sharing class OpportunityController {
 				acc.PersonMailingStreet     = getStr(d, 'clienteDireccion');
 				acc.PersonMailingPostalCode = getStr(d, 'clienteCP');
 			} else {
+				// Con su tipo de registro, sin depender del que tenga por defecto quien la crea.
+				Schema.RecordTypeInfo empresa = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName().get('Business_Account');
+				if (empresa != null && empresa.isAvailable()) { acc.RecordTypeId = empresa.getRecordTypeId(); }
 				acc.Name = getStr(d, 'AccountName');
 				if (String.isBlank(acc.Name)) {
 					acc.Name = getStr(d, 'clienteNombre');
@@ -1050,29 +1079,33 @@ public with sharing class OpportunityController {
 		return String.join(partes, ' ').trim();
 	}
 
+	// Tipos de registro que no son Person Account pero son de personas: el grupo familiar (Default_Account, «Familia ...»)
+	// y el tipo Individual de los orgs que aún no usan cuentas personales.
+	private static final Set<String> TIPOS_DE_PERSONA = new Set<String>{ 'Default_Account', 'Individual' };
+
 	/**
-	 * @creation date: 15/10/2026
+	 * @creation date: 24/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Tipo de cliente de una cuenta: una cuenta persona es Persona; una cuenta empresa es Empresa, salvo
-	 *               que su nombre sea claramente de una persona (personas mal capturadas como empresa).
+	 * @description: Tipo de cliente de una cuenta: el de su tipo de registro en Salesforce, salvo las cuentas empresa
+	 *               cuyo nombre es claramente de una persona (personas registradas como empresa), que son Persona.
 	 * @param nombre: Nombre de la cuenta
 	 * @param esPersona: IsPersonAccount
+	 * @param tipoRegistro: DeveloperName del tipo de registro
 	 * @return Persona o Empresa
 	 */
 	@TestVisible
-	private static String tipoDeCuenta(String nombre, Boolean esPersona) {
-		if (esPersona == true) { return 'Persona'; }
-		if (pareceEmpresa(nombre)) { return 'Empresa'; }
-		return pareceNombrePersona(nombre) ? 'Persona' : 'Empresa';
+	private static String tipoDeCuenta(String nombre, Boolean esPersona, String tipoRegistro) {
+		if (esPersona == true || TIPOS_DE_PERSONA.contains(tipoRegistro)) { return 'Persona'; }
+		return !pareceEmpresa(nombre) && pareceNombrePersona(nombre) ? 'Persona' : 'Empresa';
 	}
 
-	private static final List<String> RAICES_EMPRESA = new List<String>{ 'PUBLICIDAD', 'CREATIV', 'GRUPO', 'SERVICIO', 'COMERCIAL', 'CONSULTOR', 'CONSTRUC', 'INMOBILIARI', 'DISTRIBUI', 'CORPORATIV', 'INDUSTRIA', 'TRANSPORTE', 'SOLUCION', 'TECNOLOG', 'ASOCIADOS', 'HOTEL', 'RESTAURA', 'CLINICA', 'HOSPITAL', 'COLEGIO', 'ESCUELA', 'INSTITUTO', 'FUNDACION', 'AGENCIA', 'TALLER', 'FARMACIA', 'LABORATORIO', 'IMPORTADORA', 'EXPORTADORA', 'LOGISTIC', 'SISTEMAS', 'INGENIERIA', 'ARQUITECT', 'DESARROLL', 'PRODUCCION', 'PRODUCTOS', 'MARKETING', 'DISENO', 'ESTUDIO', 'CENTRO', 'ALIMENTOS', 'AUTOMOTRIZ', 'MOTORS', 'SEGUROS', 'FINANCIER', 'INVERSION', 'CAPITAL', 'PROMOTORA', 'ADMINISTRA', 'OPERADORA', 'CONSORCIO', 'EMPRESA', 'NEGOCIO', 'COMPANIA', 'HERMANOS', 'ASOCIACION', 'SOCIEDAD', 'COOPERATIVA', 'UNIVERSIDAD', 'ACADEMIA', 'TIENDA', 'ABARROTES', 'PANADERIA', 'MUEBLE', 'FERRETER', 'PAPELER', 'GASOLINER', 'AGRICOLA', 'GANADER', 'MINERA', 'ENERGIA', 'TEXTIL', 'IMPRENTA', 'EDITORIAL', 'GLOBAL', 'INTERNACIONAL', 'NACIONAL', 'MEXICANA', 'SERVICES', 'STUDIO', 'GROUP', 'CONSULTING', 'SOLUTIONS', 'COMUNICACION', 'EVENTOS', 'VIAJES', 'TURISMO', 'BIENES', 'RAICES', 'PROYECTOS', 'EQUIPOS', 'MAQUINARIA', 'SUMINISTROS', 'COMERCIO', 'MERCADO', 'ESTETICA', 'SPA', 'GIMNASIO', 'DESPACHO', 'BUFETE', 'NOTARIA', 'CONTADORES', 'ABOGADOS', 'MEDICOS', 'DENTAL' };
-	private static final Set<String> PALABRAS_EMPRESA_CORTAS = new Set<String>{ 'CIA', 'HNOS', 'CLUB', 'Y', 'E', '&', 'AND', 'INC', 'LLC', 'LTD', 'CO' };
+	private static final List<String> RAICES_EMPRESA = new List<String>{ 'PUBLICIDAD', 'CREATIV', 'GRUPO', 'SERVICIO', 'COMERCIAL', 'CONSULTOR', 'CONSTRUC', 'INMOBILIARI', 'DISTRIBUI', 'CORPORATIV', 'INDUSTRIA', 'TRANSPORTE', 'SOLUCION', 'TECNOLOG', 'ASOCIADOS', 'HOTEL', 'RESTAURA', 'CLINICA', 'HOSPITAL', 'COLEGIO', 'ESCUELA', 'INSTITUTO', 'FUNDACION', 'AGENCIA', 'TALLER', 'FARMACIA', 'LABORATORIO', 'IMPORTADORA', 'EXPORTADORA', 'LOGISTIC', 'SISTEMAS', 'INGENIERIA', 'ARQUITECT', 'DESARROLL', 'PRODUCCION', 'PRODUCTOS', 'MARKETING', 'DISENO', 'ESTUDIO', 'CENTRO', 'ALIMENTOS', 'AUTOMOTRIZ', 'MOTORS', 'SEGUROS', 'FINANCIER', 'INVERSION', 'CAPITAL', 'PROMOTORA', 'ADMINISTRA', 'OPERADORA', 'CONSORCIO', 'EMPRESA', 'NEGOCIO', 'COMPANIA', 'HERMANOS', 'ASOCIACION', 'SOCIEDAD', 'COOPERATIVA', 'UNIVERSIDAD', 'ACADEMIA', 'TIENDA', 'ABARROTES', 'PANADERIA', 'MUEBLE', 'FERRETER', 'PAPELER', 'GASOLINER', 'AGRICOLA', 'GANADER', 'MINERA', 'ENERGIA', 'TEXTIL', 'IMPRENTA', 'EDITORIAL', 'GLOBAL', 'INTERNACIONAL', 'NACIONAL', 'MEXICANA', 'SERVICES', 'STUDIO', 'GROUP', 'CONSULTING', 'SOLUTIONS', 'COMUNICACION', 'EVENTOS', 'VIAJES', 'TURISMO', 'BIENES', 'RAICES', 'PROYECTOS', 'EQUIPOS', 'MAQUINARIA', 'SUMINISTROS', 'COMERCIO', 'MERCADO', 'ESTETICA', 'GIMNASIO', 'DESPACHO', 'BUFETE', 'NOTARIA', 'CONTADORES', 'ABOGADOS', 'MEDICOS', 'DENTAL', 'MATERIAL', 'SUSTENTAB', 'INDOOR', 'CYCLING', 'PLATICA', 'COORDENADA', 'LIVING', 'BODEGA', 'MEXICO', 'GRAFIC', 'HOGAR', 'AUTOTRANSPORT' };
+	private static final Set<String> PALABRAS_EMPRESA_CORTAS = new Set<String>{ 'CIA', 'HNOS', 'CLUB', 'Y', 'E', '&', 'AND', 'INC', 'LLC', 'LTD', 'CO', 'SPA', 'SAS', 'CV' };
 
 	/**
 	 * @creation date: 15/10/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Indica si el nombre es claramente de una persona: de 2 a 6 palabras, solo letras, sin conectores
+	 * @description: Indica si el nombre es claramente de una persona: de 2 a 7 palabras, solo letras, sin conectores
 	 *               de razón social (Y, E, &) ni palabras de giro o negocio (Publicidad, Grupo, Servicios...).
 	 * @param nombre: Nombre a revisar
 	 * @return true si parece nombre de persona
@@ -1083,7 +1116,7 @@ public with sharing class OpportunityController {
 		String n = nombre.toUpperCase().replace('Á', 'A').replace('É', 'E').replace('Í', 'I').replace('Ó', 'O')
 			.replace('Ú', 'U').replace('Ü', 'U').replace('Ñ', 'N').replace('.', ' ').replace(',', ' ').normalizeSpace();
 		List<String> palabras = n.split(' ');
-		if (palabras.size() < 2 || palabras.size() > 6) { return false; }
+		if (palabras.size() < 2 || palabras.size() > 7) { return false; }
 		for (String p : palabras) {
 			if (!Pattern.matches('^[A-Z\'-]+$', p) || PALABRAS_EMPRESA_CORTAS.contains(p)) { return false; }
 			for (String r : RAICES_EMPRESA) {
@@ -1415,6 +1448,25 @@ public with sharing class OpportunityController {
 		}
 		insert c;
 		return c.Id;
+	}
+
+	/**
+	 * @creation date: 23/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Separa un nombre completo como el formulario: con dos palabras, nombre y apellido paterno; con más, las dos
+	 * últimas son los apellidos.
+	 * @param completo: Nombre completo
+	 * @return Lista de tres: nombre(s), apellido paterno y apellido materno (null el que no tiene)
+	 */
+	@TestVisible
+	private static List<String> separarNombre(String completo) {
+		List<String> p = String.isBlank(completo) ? new List<String>() : completo.trim().split('\\s+');
+		Integer n = p.size();
+		if (n < 2) { return new List<String>{ n == 1 ? p[0] : null, null, null }; }
+		if (n == 2) { return new List<String>{ p[0], p[1], null }; }
+		String materno = p.remove(n - 1);
+		String paterno = p.remove(n - 2);
+		return new List<String>{ String.join(p, ' '), paterno, materno };
 	}
 
 	/**

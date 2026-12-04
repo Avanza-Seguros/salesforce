@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8"?>
 <ListView xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Polizas_Vigentes</fullName>
     <columns>Name</columns>
@@ -8,6 +8,7 @@
     <columns>PremiumFrequency</columns>
     <columns>EffectiveDate</columns>
     <columns>ExpirationDate</columns>
+    <columns>premiumPaymentEndDate__c</columns>
     <columns>PremiumAmount</columns>
     <columns>insuredAssetDescription__c</columns>
     <filterScope>Everything</filterScope>
@@ -19,6 +20,6 @@
     <label>Pólizas vigentes</label>
     <language>es</language>
     <sharedTo>
-        <allInternalUsers />
+        <allInternalUsers></allInternalUsers>
     </sharedTo>
 </ListView>

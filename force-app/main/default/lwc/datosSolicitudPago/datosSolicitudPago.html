@@ -1,0 +1,37 @@
+<template>
+    <div class="slds-grid slds-wrap slds-gutters_x-small">
+        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+            <lightning-input type="date" label="Fecha de recepción" value={fechaRecepcion} data-campo="fechaRecepcion"
+                onchange={handleCampo} required></lightning-input>
+        </div>
+        <div class="slds-col slds-size_1-of-2 slds-medium-size_1-of-4">
+            <lightning-input type="number" formatter="currency" step="0.01" min="0" label="Monto reclamado" value={monto}
+                data-campo="monto" onchange={handleCampo} required></lightning-input>
+        </div>
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-4">
+            <lightning-record-picker label="Proveedor (hospital o médico)" object-api-name="Account" placeholder="Buscar cuenta"
+                onchange={handleProveedor}></lightning-record-picker>
+        </div>
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-4">
+            <lightning-input label="Referencia de la aseguradora" value={referencia} data-campo="referencia" onchange={handleCampo}
+                max-length="255" field-level-help="Número de folio o trámite que da la aseguradora a este reembolso."></lightning-input>
+        </div>
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+            <lightning-input class="clabe" label="CLABE para el reembolso" value={clabe} data-campo="clabe" onchange={handleClabe}
+                max-length="18" pattern="[0-9]{18}" message-when-pattern-mismatch="La CLABE son 18 dígitos, sin espacios ni guiones."
+                field-level-help="Cuenta a la que la aseguradora deposita el reembolso (la del formato de solicitud de reembolso o del estado de cuenta)."></lightning-input>
+        </div>
+        <template lwc:if={puedeDocumentos}>
+            <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                <lightning-dual-listbox label="Documentación ingresada" source-label="Por entregar" selected-label="Entregada"
+                    options={opcionesDocumentacion} value={documentos} data-campo="documentos" onchange={handleCampo} size="6"
+                    field-level-help="Cada documento entregado queda en la lista de documentos del siniestro, ligado a esta solicitud, para revisarlo (aceptado o rechazado)."></lightning-dual-listbox>
+            </div>
+        </template>
+        <template lwc:if={sinLicencia}>
+            <div class="slds-col slds-size_1-of-1 slds-m-top_x-small">
+                <p class="slds-text-body_small slds-text-color_weak">La documentación ingresada la registra quien tiene la licencia Document Checklist, en la lista de documentos del siniestro.</p>
+            </div>
+        </template>
+    </div>
+</template>

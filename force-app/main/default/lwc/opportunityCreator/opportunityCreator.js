@@ -22,6 +22,7 @@ import searchContacts from '@salesforce/apex/OpportunityController.searchContact
 import getArchivosDeOportunidad from '@salesforce/apex/OpportunityController.getArchivosDeOportunidad';
 import searchAgentsProspectors from '@salesforce/apex/OpportunityController.searchAgentsProspectors';
 import getProducerEmail from '@salesforce/apex/OpportunityController.getProducerEmail';
+import getPolicyIdByQuote from '@salesforce/apex/PolicyController.getPolicyIdByQuote';
 import apexSaveOpportunity from '@salesforce/apex/OpportunityController.saveOpportunity';
 import crearCotizacionesDesdePdf from '@salesforce/apex/PdfOpportunityCreatorController.crearCotizacionesDesdePdf';
 import guardarArchivoEnOportunidad from '@salesforce/apex/PdfOpportunityCreatorController.guardarArchivoEnOportunidad';
@@ -135,11 +136,6 @@ const CONCEPTOS_GMM = [
     { concepto: 'Asistencias',                        patrones: ['asistencia', 'telemedicina', 'medico a domicilio', 'check up', 'chequeo'] }
 ];
 
-// Palabras que indican que el nombre de una cuenta es una razón social y no una persona
-// (raíces: se comparan con el inicio de cada palabra). Mismas listas que OpportunityController.
-const RAICES_EMPRESA = ['PUBLICIDAD', 'CREATIV', 'GRUPO', 'SERVICIO', 'COMERCIAL', 'CONSULTOR', 'CONSTRUC', 'INMOBILIARI', 'DISTRIBUI', 'CORPORATIV', 'INDUSTRIA', 'TRANSPORTE', 'SOLUCION', 'TECNOLOG', 'ASOCIADOS', 'HOTEL', 'RESTAURA', 'CLINICA', 'HOSPITAL', 'COLEGIO', 'ESCUELA', 'INSTITUTO', 'FUNDACION', 'AGENCIA', 'TALLER', 'FARMACIA', 'LABORATORIO', 'IMPORTADORA', 'EXPORTADORA', 'LOGISTIC', 'SISTEMAS', 'INGENIERIA', 'ARQUITECT', 'DESARROLL', 'PRODUCCION', 'PRODUCTOS', 'MARKETING', 'DISENO', 'ESTUDIO', 'CENTRO', 'ALIMENTOS', 'AUTOMOTRIZ', 'MOTORS', 'SEGUROS', 'FINANCIER', 'INVERSION', 'CAPITAL', 'PROMOTORA', 'ADMINISTRA', 'OPERADORA', 'CONSORCIO', 'EMPRESA', 'NEGOCIO', 'COMPANIA', 'HERMANOS', 'ASOCIACION', 'SOCIEDAD', 'COOPERATIVA', 'UNIVERSIDAD', 'ACADEMIA', 'TIENDA', 'ABARROTES', 'PANADERIA', 'MUEBLE', 'FERRETER', 'PAPELER', 'GASOLINER', 'AGRICOLA', 'GANADER', 'MINERA', 'ENERGIA', 'TEXTIL', 'IMPRENTA', 'EDITORIAL', 'GLOBAL', 'INTERNACIONAL', 'NACIONAL', 'MEXICANA', 'SERVICES', 'STUDIO', 'GROUP', 'CONSULTING', 'SOLUTIONS', 'COMUNICACION', 'EVENTOS', 'VIAJES', 'TURISMO', 'BIENES', 'RAICES', 'PROYECTOS', 'EQUIPOS', 'MAQUINARIA', 'SUMINISTROS', 'COMERCIO', 'MERCADO', 'ESTETICA', 'SPA', 'GIMNASIO', 'DESPACHO', 'BUFETE', 'NOTARIA', 'CONTADORES', 'ABOGADOS', 'MEDICOS', 'DENTAL'];
-const PALABRAS_EMPRESA_CORTAS = ['CIA', 'HNOS', 'CLUB', 'Y', 'E', '&', 'AND', 'INC', 'LLC', 'LTD', 'CO'];
-
 // Daños / Hogar / Empresarial / Transporte.
 const CONCEPTOS_DANOS = [
     { concepto: 'Fenómenos Hidrometeorológicos',      patrones: ['hidrometeorolog', 'huracan', 'inundacion', 'granizo', 'tormenta', 'fhm'] },
@@ -248,6 +244,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     @track comparativoHtml = '';
     @track pdfArchivos = []; // PDFs cargados (base64) para guardarlos en la oportunidad
     _comparativoDirty = false;
+    // true cuando comparativoHtml es el guardado en la oportunidad (el mismo del PDF adjunto).
+    _comparativoGuardado = false;
     @track extractedOpportunityData = null;
     @track hasExtractedData = false;
     @track selectedQuoteRamo = '';
@@ -1098,7 +1096,15 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                 .replace(/\s+/g, ' ').trim();
             const target = norm(clean);
             const tt = target.split(' ').filter(Boolean);
-            let exact = res.find(a => norm(a.Name) === target);
+            // Sin la razón social al final ("UST GLOBAL DE MEXICO" = "UST Global de México, S.A. de C.V.").
+            const razon = /^(s|a|de|c|v|sa|cv|sapi|sab|rl|r|l|sc|ac|srl|sofom|mi|ip)$/;
+            const sinRazon = (s) => {
+                const w = s.split(' ').filter(Boolean);
+                while (w.length > 1 && razon.test(w[w.length - 1])) { w.pop(); }
+                return w.join(' ');
+            };
+            let exact = res.find(a => norm(a.Name) === target)
+                || res.find(a => sinRazon(norm(a.Name)) === sinRazon(target));
             if (!exact) {
                 exact = res.find(a => {
                     const at = norm(a.Name).split(' ').filter(Boolean);
@@ -1109,7 +1115,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             }
             if (!exact && res.length === 1) { exact = res[0]; }
             if (exact) {
-                const tipo = this.tipoDeCuenta(exact.Name || clean, exact.IsPersonAccount);
+                const tipo = this.tipoDeCuenta(exact);
                 this.opportunity = {
                     ...this.opportunity,
                     AccountId: exact.Id,
@@ -1139,36 +1145,19 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             }
         } catch (e) {
             // Si falla la búsqueda, dejamos el nombre escrito para crear al guardar.
-            this.opportunity = { ...this.opportunity, AccountName: clean };
+            const tipo = this.pareceEmpresaNombre(clean) ? 'Empresa' : 'Persona';
+            this.opportunity = { ...this.opportunity, AccountName: clean, tipoCliente: tipo, Mercado__c: this.mercadoPorTipo(tipo) };
             this.isNewAccount = true;
         }
     }
 
-    // Tipo de cuenta (misma regla que el Apex, para que la búsqueda y el formulario coincidan):
-    // una cuenta persona es Persona; una cuenta empresa es Empresa, salvo que su nombre sea
-    // claramente de una persona (corrige personas mal marcadas como Empresa, ej. "Abel Perez Quijano";
-    // "Publicidad y Creatividad Viva" sigue siendo Empresa).
-    tipoDeCuenta(nombre, isPersonAccount) {
-        if (isPersonAccount) { return 'Persona'; }
-        if (this.pareceEmpresaNombre(nombre)) { return 'Empresa'; }
-        return this.pareceNombrePersona(nombre) ? 'Persona' : 'Empresa';
-    }
-
-    // Nombre de persona: de 2 a 6 palabras, solo letras, sin conectores de razón social (Y, E, &)
-    // ni palabras de giro o negocio (Publicidad, Grupo, Servicios, Consultores...).
-    pareceNombrePersona(nombre) {
-        if (!nombre) { return false; }
-        const n = String(nombre).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-            .replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
-        const palabras = n.split(' ').filter(Boolean);
-        if (palabras.length < 2 || palabras.length > 6) { return false; }
-        if (palabras.some(p => !/^[A-Z'-]+$/.test(p))) { return false; }
-        if (palabras.some(p => PALABRAS_EMPRESA_CORTAS.includes(p))) { return false; }
-        return !palabras.some(p => RAICES_EMPRESA.some(r => p.startsWith(r)));
+    // Tipo de una cuenta que ya existe: lo calcula el Apex (tipoDeCuenta).
+    tipoDeCuenta(acc) {
+        return (acc && acc.typeLabel) || (acc && acc.IsPersonAccount ? 'Persona' : 'Empresa');
     }
 
     // Determina si un nombre corresponde a una EMPRESA (razón social) o a una PERSONA.
-    // Espejo de la detección del servidor (pareceEmpresa).
+    // Solo para cuentas nuevas. Espejo de la detección del servidor (pareceEmpresa).
     pareceEmpresaNombre(nombre) {
         if (!nombre) { return false; }
         let n = ' ' + String(nombre).toUpperCase().replace(/\./g, '').replace(/,/g, ' ') + ' ';
@@ -1189,8 +1178,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             ...this.opportunity,
             AccountId: acc.Id,
             AccountName: acc.Name,
-            tipoCliente: this.tipoDeCuenta(acc.Name, acc.IsPersonAccount),
-            Mercado__c: this.mercadoPorTipo(this.tipoDeCuenta(acc.Name, acc.IsPersonAccount)),
+            tipoCliente: this.tipoDeCuenta(acc),
+            Mercado__c: this.mercadoPorTipo(this.tipoDeCuenta(acc)),
             ...this.nombrePartesDesdeCuenta(acc),
             clienteRFC: acc.clienteRFC || '',
             clienteEmail: acc.clienteEmail || '',
@@ -1295,10 +1284,23 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     async handleEditOpportunity(event) {
         const id = event.currentTarget.dataset.id;
         if (!id) return;
-        // Si la oportunidad está en Póliza, Ganada o Perdida, abre la Póliza en modo
-        // SOLO LECTURA: con el PDF de la póliza ya cargado no se puede modificar ningún dato.
+        // Si la oportunidad está en Póliza, Ganada o Perdida, abre directo la página de su póliza (InsurancePolicy);
+        // si aún no tiene, Crear Póliza en SOLO LECTURA (con el PDF ya cargado no se puede modificar ningún dato).
         const fromList = (this.opportunities || []).find(o => o.Id === id) || {};
         if (this.isPolizaStage(fromList.StageName) || this.isClosedStage(fromList.StageName)) {
+            let polizaId = null;
+            try {
+                polizaId = await getPolicyIdByQuote({ quoteId: null, opportunityId: id });
+            } catch (e) {
+                polizaId = null;
+            }
+            if (polizaId) {
+                this[NavigationMixin.Navigate]({
+                    type: 'standard__recordPage',
+                    attributes: { recordId: polizaId, objectApiName: 'InsurancePolicy', actionName: 'view' }
+                });
+                return;
+            }
             this[NavigationMixin.Navigate]({
                 type: 'standard__navItemPage',
                 attributes: { apiName: 'Crear_Poliza' },
@@ -1431,6 +1433,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         // Comparativo de la IA guardado en la oportunidad (Descripcion__c) para
         // mostrarlo en la sección "Comparativa de Cotizaciones" al editar.
         this.comparativoHtml = this.repararAcentos(detail.Descripcion__c || '');
+        this._comparativoGuardado = !!(detail.Descripcion__c || '').trim();
         this._comparativoDirty = true;
 
         // Correo del agente (Producer) para el campo "Email Agente".
@@ -1672,23 +1675,68 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // ENVIAR CORREO (Flow "Enviar Correo Oportunidad")
     // Solo disponible cuando la oportunidad está en etapa "Póliza".
     // ============================================================
-    // El botón del pie del formulario se muestra si la oportunidad abierta está en Póliza.
+    // El botón "Enviar Correo" del pie del formulario se muestra si la oportunidad abierta (ya creada) está en
+    // Gestión Comercial, En proceso de emisión o Póliza.
     get isEtapaPoliza() {
-        return this.isPolizaStage(this.opportunity?.StageName) && !!this.opportunity?.Id;
+        const stage = this.opportunity?.StageName;
+        return !!this.opportunity?.Id
+            && (stage === 'Gestion Comercial' || stage === 'En proceso de emision' || this.isPolizaStage(stage));
     }
-    // Variable de entrada del Flow: el Id de la oportunidad como recordId.
-    get correoFlowInputs() {
-        return [{ name: 'recordId', type: 'String', value: this.correoFlowOppId }];
-    }
+    // Variable de entrada del Flow: el Id de la oportunidad como recordId. Se arma UNA vez al abrir el modal: si se
+    // creara un arreglo nuevo en cada render, lightning-flow reiniciaría el flujo (y volvería a enviar el correo).
+    correoFlowInputs = [];
+    // Flow del modal: el de la oportunidad o, en Ganada (icono de la lista), el de la póliza.
+    correoFlowApiName = 'Enviar_Correo_Oportunidad';
+    correoFlowTitulo = 'Enviar Correo';
     // Abre el modal con el Flow. Toma el Id del botón (lista) o de la oportunidad abierta.
     handleEnviarCorreo(event) {
+        if (this.correoFlowOpen) { return; }   // ya hay un envío abierto (evita doble clic)
         const id = (event && event.currentTarget && event.currentTarget.dataset.id) || this.opportunity?.Id;
         if (!id) {
             this.showToast('Aviso', 'No se encontró la oportunidad para enviar el correo.', 'warning');
             return;
         }
         this.correoFlowOppId = id;
+        this.correoFlowApiName = 'Enviar_Correo_Oportunidad';
+        this.correoFlowTitulo = 'Enviar Correo';
+        const inputs = [{ name: 'recordId', type: 'String', value: id }];
+        // Si es la oportunidad abierta en el formulario, el correo va a las direcciones que se ven en
+        // "Email cliente" y "Email Agente". Desde la lista, el Flow las toma de la cuenta y del agente.
+        if (this.showCreateView && id === this.opportunity?.Id) {
+            const cliente = (this.opportunity.clienteEmail || '').trim();
+            const agente = (this.agenteEmail || '').trim();
+            if (cliente) { inputs.push({ name: 'correoCliente', type: 'String', value: cliente }); }
+            if (agente) { inputs.push({ name: 'correoAgente', type: 'String', value: agente }); }
+        }
+        this.correoFlowInputs = inputs;
         this.correoFlowOpen = true;
+    }
+    // Oportunidad Ganada: correo de la póliza ligada (documentación al cliente y aviso al agente, redactado con IA).
+    handleEnviarCorreoPoliza(polizaId) {
+        if (this.correoFlowOpen) { return; }
+        if (!polizaId) {
+            this.showToast('Aviso', 'La oportunidad no tiene una póliza ligada para enviar el correo.', 'warning');
+            return;
+        }
+        this.correoFlowOppId = null;
+        this.correoFlowApiName = 'Enviar_Correo_InsurancePolicy';
+        this.correoFlowTitulo = 'Enviar Correo de la Póliza';
+        this.correoFlowInputs = [{ name: 'recordId', type: 'String', value: polizaId }];
+        this.correoFlowOpen = true;
+    }
+    // "Guardar y Enviar Correo": guarda la oportunidad y, si se guardó bien, abre el envío del correo.
+    async handleGuardarYEnviar() {
+        if (this.isSaving) { return; }
+        this._guardarYEnviar = true;
+        this._guardadoOk = false;
+        try {
+            await this.saveOpportunity();
+        } finally {
+            this._guardarYEnviar = false;
+        }
+        if (this._guardadoOk && this.opportunity?.Id) {
+            this.handleEnviarCorreo();
+        }
     }
     closeCorreoFlow() {
         this.correoFlowOpen = false;
@@ -1758,11 +1806,10 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     get isColectivaUbicaciones() {
         return this.isColectiva && (this.isRamoDanos || this.isRamoEmpresarial);
     }
-    // En flotilla no aplica el detalle de un solo vehículo: los vehículos vienen en los incisos. En Vida y Daños
-    // colectivos tampoco (asegurado principal / subramo): de la colectiva solo importan las primas.
+    // La sección "Detalles del ramo" es solo para individuales: en colectivos (flotilla, censo de personas,
+    // ubicaciones) los datos vienen del censo y de las cotizaciones de cada aseguradora.
     get mostrarDetalleRamo() {
-        return this.showCreateView && !this.isFlotilla
-            && !(this.isColectiva && (this.isRamoVida || this.isRamoDanos));
+        return this.showCreateView && !this.isFlotilla && !this.isColectiva;
     }
     // Censo de personas: colectivas de ramos que aseguran personas.
     get isCensoPersonas() {
@@ -1856,7 +1903,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     get tipoContratacionOptions() {
         return [
             { label: 'Individual', value: 'Individual' },
-            { label: 'Colectiva', value: 'Colectiva' }
+            { label: 'Empresarial', value: 'Colectiva' }
         ];
     }
     get parentescoOptions() {
@@ -1878,7 +1925,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     get aseguradosCount() { return this.asegurados ? this.asegurados.length : 0; }
     get aseguradosBadge() {
         const n = this.aseguradosCount;
-        return `${n} asegurado${n === 1 ? '' : 's'}`;
+        return `${n} ${this.isRamoViajes ? 'pasajero' : 'asegurado'}${n === 1 ? '' : 's'}`;
     }
     // Payload al Apex (contrato de guardarAsegurados).
     get aseguradosPayload() {
@@ -2439,7 +2486,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         h += `<p style="font-size:11px;color:#b85b00;margin:0 0 12px;">${d.totalQuotes} aseguradoras comparadas &middot; Cotizado por Avanza Seguro</p>`;
 
         h += '<table style="width:100%;border-collapse:collapse;">';
-        h += `<tr><th style="${th}">Concepto</th>`;
+        h += `<tr><th style="${th}">Aseguradora</th>`;
         d.columns.forEach((c) => {
             h += `<th style="${c.hasBadge ? thRec : th}">${esc(c.name)}`;
             if (c.hasBadge) { h += `<br><span style="font-size:10px;color:#b85b00;">${esc(c.badge)}</span>`; }
@@ -2561,9 +2608,20 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // ============================================================
     _pendingOpportunityId = null;
     _opportunitiesLoaded = false;
+    _pendingAccion = null;
     @wire(CurrentPageReference)
     wiredPageRef(pageRef) {
         if (!pageRef || !pageRef.state) return;
+        // Acceso directo desde el Panel de Oportunidades: c__accion = 'nueva' (formulario nuevo)
+        // o 'pdf' (crear desde PDFs). Hace lo mismo que los botones de la lista.
+        const accion = pageRef.state.c__accion;
+        if (accion === 'nueva' || accion === 'pdf') {
+            this._pendingAccion = accion;
+            if (this._opportunitiesLoaded) {
+                this.aplicarAccionPendiente();
+            }
+            return;
+        }
         const oppId = pageRef.state.c__opportunityId;
         if (!oppId) return;
         this._pendingOpportunityId = oppId;
@@ -2578,6 +2636,17 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         if (this._pendingOpportunityId) {
             await this.openOpportunityInEditMode(this._pendingOpportunityId);
             this._pendingOpportunityId = null;
+        }
+        this.aplicarAccionPendiente();
+    }
+    // Abre "Crear Oportunidad" o "Crear desde PDFs" si llegó la acción por la URL.
+    aplicarAccionPendiente() {
+        const accion = this._pendingAccion;
+        this._pendingAccion = null;
+        if (accion === 'nueva') {
+            this.handleCreateNew();
+        } else if (accion === 'pdf') {
+            this.handleCreateFromPdf();
         }
     }
     async loadOpportunities() {
@@ -2616,6 +2685,10 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     }
     get isOpportunityReadOnly() {
         return !this.isOpportunityEditable;
+    }
+    // «Guardar y Enviar Correo» solo cuando la oportunidad ya está creada (al crearla primero se guarda y se revisa).
+    get mostrarGuardarYEnviar() {
+        return !this.isOpportunityReadOnly && !!(this.opportunity && this.opportunity.Id);
     }
     get readOnlyStageLabel() {
         return this.getStageLabel(this.opportunity.StageName);
@@ -2665,7 +2738,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         return {
             clase: 'chip-tipo chip-colectiva',
             icono,
-            texto: ['Colectiva', icono === 'utility:travel_and_places' ? '' : ramo, tamano].filter((x) => x).join(' · '),
+            texto: ['Empresarial', icono === 'utility:travel_and_places' ? '' : ramo, tamano].filter((x) => x).join(' · '),
             sub: r.cotizaciones ? n(r.cotizaciones, 'cotización', 'cotizaciones') : 'Sin cotizaciones'
         };
     }
@@ -2676,7 +2749,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         return [
             { valor: 'todas', etiqueta: 'Todas', icono: 'utility:list', total: base.length },
             { valor: 'individual', etiqueta: 'Individuales', icono: 'utility:user', total: base.length - col },
-            { valor: 'colectiva', etiqueta: 'Colectivas', icono: 'utility:groups', total: col }
+            { valor: 'colectiva', etiqueta: 'Empresariales', icono: 'utility:groups', total: col }
         ].map((s) => ({ ...s, clase: 'segmento' + (s.valor === this.tipoFiltro ? ' segmento_activo' : '') + ' segmento_' + s.valor,
             presionado: s.valor === this.tipoFiltro ? 'true' : 'false' }));
     }
@@ -2831,6 +2904,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                 isClosed,
                 isPoliza: this.isPolizaStage(opp.StageName),
                 isPolizaView: this.isPolizaStage(opp.StageName) || isClosed,
+                // Gestión Comercial / En proceso de emisión: también llevan "Enviar Correo" en la lista.
+                puedeEnviarCorreo: opp.StageName === 'Gestion Comercial' || opp.StageName === 'En proceso de emision',
                 typeLabel: this.getTypeLabel(opp.Type),
                 filaClase: `${statusClass} ${esColectiva ? 'fila-colectiva' : 'fila-individual'}`,
                 chipClase: chip.clase,
@@ -2907,6 +2982,23 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     handleInputChange(event) {
         const field = event.target.dataset.field;
         if (field) this.opportunity[field] = event.target.value;
+        // Lo que escribe el usuario ya se ve con formato al salir del campo: no hace falta volver a crearlo.
+        if (field === 'Prima_Neta__c') { this._primaMostrada = event.target.value; }
+    }
+
+    // La prima neta que llega por código (IA, cotizaciones, oportunidad cargada) no toma el formato de moneda del
+    // lightning-input hasta que se sale del campo: al cambiar, el campo se vuelve a crear y ya aparece "$274,164.00".
+    _primaVersion = 0;
+    _primaMostrada;
+    get primaNetaInputs() { return ['prima-neta-' + this._primaVersion]; }
+    refrescarPrimaNeta() {
+        const v = this.opportunity ? this.opportunity.Prima_Neta__c : null;
+        if (String(v ?? '') === String(this._primaMostrada ?? '')) { return; }
+        const input = this.template.querySelector('.prima-neta-input');
+        // Mientras el usuario escribe no se toca.
+        if (input && this.template.activeElement === input) { return; }
+        this._primaMostrada = v;
+        if (input) { this._primaVersion += 1; }
     }
     handleComboboxChange(event) {
         const field = event.target.dataset.field;
@@ -2992,16 +3084,16 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     }
 
     // Genera filas de personas (asegurados/pasajeros) para capturar los nombres, según el
-    // número indicado. Solo AGREGA filas faltantes; no borra las ya capturadas.
+    // número indicado. Solo AGREGA filas faltantes; no borra las ya capturadas. La primera persona es el
+    // asegurado titular; a las demás se les elige el parentesco (valores de Parentesco__c, sin «Pasajero»).
     ajustarFilasPersonas(n) {
         const objetivo = parseInt(n, 10);
         if (isNaN(objetivo) || objetivo < 1) { return; }
         const actual = (this.asegurados || []).length;
         if (objetivo <= actual) { return; }
-        const parentesco = this.isRamoViajes ? 'Pasajero' : 'Asegurado';
         const nuevos = [];
         for (let i = actual; i < objetivo; i++) {
-            nuevos.push(this.decorarAsegurado({ parentesco }, i));
+            nuevos.push({ ...this.decorarAsegurado({}, i), parentesco: i === 0 ? 'Asegurado titular' : '' });
         }
         this.asegurados = [...this.asegurados, ...nuevos];
     }
@@ -3381,7 +3473,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // (datos viejos), separa el nombre completo. Para empresa, el nombre es la razón social.
     nombrePartesDesdeCuenta(acc) {
         if (acc && acc.IsPersonAccount) {
-            if (acc.clienteApellidoPaterno || acc.clienteApellidoMaterno) {
+            // Sin nombre de pila, el nombre completo quedó guardado como apellido ("VALENTINA MEDINA"): se separa.
+            if (acc.clienteNombre && (acc.clienteApellidoPaterno || acc.clienteApellidoMaterno)) {
                 return {
                     clienteNombre: acc.clienteNombre || '',
                     clienteApellidoPaterno: acc.clienteApellidoPaterno || '',
@@ -3409,7 +3502,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             if (!acc) { return; }
             this.opportunity = {
                 ...this.opportunity,
-                tipoCliente: this.tipoDeCuenta(acc.Name, acc.IsPersonAccount),
+                tipoCliente: this.tipoDeCuenta(acc),
                 ...this.nombrePartesDesdeCuenta(acc),
                 clienteRFC:       acc.clienteRFC       || this.opportunity.clienteRFC       || '',
                 clienteEmail:     acc.clienteEmail     || this.opportunity.clienteEmail     || '',
@@ -3477,8 +3570,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // deja para captura manual. Solo actúa si aún no hay agente asignado.
     async asignarAgenteDesdeArchivo(fileName) {
         if (!fileName) { return; }
-        // El del archivo tiene prioridad sobre el default (Abraham), pero NO sobre una
-        // selección manual del usuario.
+        // No reemplaza una selección manual del usuario.
         if (this.opportunity.Agente__c && !this._agenteEsDefault) { return; }
         const agente = this.agenteDesdeNombreArchivo(fileName);
         if (!agente) { return; }
@@ -3636,10 +3728,14 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     updateOpportunityFromExtractedData(extractedData) {
         if (!extractedData || Array.isArray(extractedData)) return;
         try {
-            if (!this.opportunity.Name) {
-                // El nombre de la oportunidad es solo el nombre del CLIENTE (sin el ramo).
-                const clienteNombre = extractedData.clienteNombre || 'Cliente';
-                this.opportunity.Name = String(clienteNombre).substring(0, 80);
+            if (!this.opportunity.Name || (this._nombreProvisional && extractedData.clienteNombre)) {
+                // El nombre de la oportunidad es solo el nombre del CLIENTE (sin el ramo). Si los PDFs no traen
+                // al cliente: «Oportunidad Viajes» (con el ramo detectado), que se reemplaza si otra cotización sí lo trae.
+                const ramo = this.mapRamoToOption(extractedData.ramo) || extractedData.ramo;
+                this._nombreProvisional = !extractedData.clienteNombre;
+                const nombre = extractedData.clienteNombre
+                    || ('Oportunidad ' + (ramo ? this.getRamoLabel(ramo) : '')).trim();
+                this.opportunity.Name = String(nombre).substring(0, 80);
             }
             if (!this.opportunity.Ramo__c) {
                 const mapped = this.mapRamoToOption(extractedData.ramo);
@@ -3862,6 +3958,22 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             });
             if (savedId) {
                 this.opportunity = { ...this.opportunity, Id: savedId };
+                // Si el comparativo guardado cambió (p. ej. el de la IA ya no incluye todas las cotizaciones), el PDF
+                // adjunto se actualiza con él: en pantalla y en los adjuntos siempre va el mismo comparativo.
+                const nuevoComparativo = payload.Descripcion__c;
+                if (nuevoComparativo && !this.hasPdfQuotes && !this._colectivoPorCrear
+                        && !(this._comparativoGuardado && nuevoComparativo === this.comparativoHtml)) {
+                    try {
+                        await guardarComparativoPdf({ opportunityId: savedId,
+                            nombreArchivo: (this.opportunity && this.opportunity.Name) || 'cotizaciones' });
+                        this.comparativoHtml = this.repararAcentos(nuevoComparativo);
+                        this._comparativoGuardado = true;
+                        this._comparativoDirty = true;
+                    } catch (e) {
+                        // eslint-disable-next-line no-console
+                        console.error(':::OpportunityCreator::: No se pudo actualizar el PDF del comparativo', e);
+                    }
+                }
                 // Guarda/actualiza las personas (asegurados/pasajeros) cuando la
                 // contratación es colectiva o el ramo las maneja (GMM, Viajes, Dental, Visión).
                 if (this.mostrarPersonas && this.asegurados.length) {
@@ -3899,9 +4011,13 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                 this.viewMode = VIEW_MODES.EDIT;
                 // Mismo paso: se crean las cotizaciones revisadas (si todas tienen producto).
                 await this.crearCotizacionesAlGuardar();
+            } else if (this._guardarYEnviar) {
+                // "Guardar y Enviar Correo": se queda en la oportunidad para mandar el correo.
+                this.viewMode = VIEW_MODES.EDIT;
             } else {
                 setTimeout(() => this.handleBackToList(), 1000);
             }
+            this._guardadoOk = !!savedId;
         } catch (error) {
             // eslint-disable-next-line no-console
             console.error(':::OpportunityCreator::: Error al guardar', JSON.stringify(error));
@@ -3962,6 +4078,28 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     getDefaultDental()      { return { plan: '', numAsegurados: 1, red: '' }; }
     getDefaultVision()      { return { plan: '', numAsegurados: 1, red: '' }; }
     getDefaultTransporte()  { return { bienesCubiertos: '', medioTransporte: '', origen: '', destino: '', limiteEmbarque: '' }; }
+    // Botones del Panel de Oportunidades (vista principal): nueva, desde PDFs o editar una existente.
+    async handleAccionPanel(event) {
+        const { accion, id } = event.detail || {};
+        if (accion === 'nueva') {
+            this.handleCreateNew();
+        } else if (accion === 'pdf') {
+            this.handleCreateFromPdf();
+        } else if (id) {
+            // Mismos manejadores que tenía la lista: editar (en Póliza/Ganada/Perdida abre la póliza en solo
+            // lectura), enviar correo y ver archivos.
+            const evento = { currentTarget: { dataset: { id, name: (event.detail && event.detail.nombre) || '' } } };
+            if (accion === 'editar') {
+                await this.handleEditOpportunity(evento);
+            } else if (accion === 'correo') {
+                this.handleEnviarCorreo(evento);
+            } else if (accion === 'correoPoliza') {
+                this.handleEnviarCorreoPoliza(id);
+            } else if (accion === 'archivos') {
+                await this.handleVerArchivos(evento);
+            }
+        }
+    }
     handleBackToList() {
         this.viewMode = VIEW_MODES.LIST;
         this.resetWizard();
@@ -4006,6 +4144,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                 estado:          pick(det.estado, this.gmm.estado),
                 redHospitalaria: pick(det.redHospitalaria, this.gmm.redHospitalaria)
             };
+            this.ajustarFilasPersonas(this.gmm.numAsegurados);
         } else if (r.includes('DANO') || r.includes('DAÑO') || r.includes('HOGAR') || r.includes('EMPRESAR')) {
             this.danos = { ...this.danos, subramo: pick(det.subramo, this.danos.subramo) };
         } else if (r.includes('VIAJE')) {
@@ -4013,6 +4152,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                 destino:      pick(det.destino, this.viaje.destino),
                 numPasajeros: pick(det.numViajeros, this.viaje.numPasajeros)
             };
+            // Filas para capturar los nombres de los pasajeros que trae la cotización (como al escribir el número).
+            this.ajustarFilasPersonas(this.viaje.numPasajeros);
         } else if (r.includes('RC') || r.includes('RESPONSAB')) {
             const rc = this.rc || {};
             this.rc = { ...rc,
@@ -4151,6 +4292,10 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                     opportunityId: oppId,
                     nombreArchivo: (this.opportunity && this.opportunity.Name) || 'cotizaciones'
                 });
+                // En pantalla queda el mismo comparativo del PDF.
+                this.comparativoHtml = this.repararAcentos(htmlComparativo);
+                this._comparativoGuardado = true;
+                this._comparativoDirty = true;
             } catch (e) {
                 // eslint-disable-next-line no-console
                 console.error(':::OpportunityCreator::: No se pudo generar el PDF del comparativo', e);
@@ -4171,8 +4316,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         if (!files || !files.length) { return; }
         const existente = !!this.opportunity.Id;
         if (existente && !this.mostrarCotizacionesColectivas) {
-            this.showToast('Cotización colectiva',
-                'Esta oportunidad no es colectiva: cambia el tipo de contratación y el ramo, guárdala y vuelve a subir los archivos.',
+            this.showToast('Cotización empresarial',
+                'Esta oportunidad no es empresarial: cambia el tipo de contratación y el ramo, guárdala y vuelve a subir los archivos.',
                 'warning', 'sticky');
             return;
         }
@@ -4180,6 +4325,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             this.handleCancelAddPdf();
         } else {
             this._colectivoPorCrear = null;
+            this._colectivaPorArchivos = true;
             this.pdfArchivos = archivos || [];
             // Ramo provisional para mostrar la sección de cotizaciones colectivas; el real se detecta al leer.
             this.opportunity = {
@@ -4193,7 +4339,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         await this.esperarRender();
         const comp = this.template.querySelector('c-colectivo-personas[data-carga]');
         if (!comp) {
-            this.showToast('Cotización colectiva', 'No se encontró la sección de cotizaciones colectivas.', 'error');
+            this.showToast('Cotización empresarial', 'No se encontró la sección de cotizaciones empresariales.', 'error');
             return;
         }
         comp.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4208,10 +4354,13 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         }
         this._colectivoPorCrear = r.vistas;
         const resumen = r.resumen || [];
-        const contratante = (resumen.find((x) => x.contratante) || {}).contratante || '';
-        // Cuenta: la que ya exista en Salesforce con el contratante o con el nombre de los archivos (HAND CLOUD en
+        // Contratantes de las cotizaciones: el principal de cada una primero y luego las demás empresas del documento
+        // (una cotización de grupo trae varias: PCE PARAGON, INGRASYS y FOXCONN).
+        const contratantes = [...resumen.map((x) => x.contratante), ...resumen.flatMap((x) => x.contratantes || [])];
+        // Cuenta: la que ya exista en Salesforce con algún contratante o con el nombre de los archivos (HAND CLOUD en
         // "23102026_PROPUESTA HAND CLOUD_GMG-17588_0.pdf"); si ninguna existe, se crea con el primer nombre.
-        const candidatos = [contratante, this.clienteComun(files), ...files.map((f) => this.clienteDesdeArchivo(f.name))].filter(Boolean);
+        const candidatos = [...new Set([...contratantes, this.clienteComun(files),
+            ...files.map((f) => this.clienteDesdeArchivo(f.name))].filter(Boolean))];
         const cuentaSf = await this.cuentaExistente(candidatos);
         const cliente = cuentaSf || candidatos[0] || '';
         // Tipo de negocio: si alguna cotización dice Reexpedición o Renovación, gana sobre "Nueva" (las aseguradoras
@@ -4240,7 +4389,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             Type: tipoOportunidad,
             Prima_Neta__c: prima || this.opportunity.Prima_Neta__c,
             Prima_neta__c: prima || this.opportunity.Prima_neta__c,
-            Description: this.opportunity.Description || 'Cotizaciones colectivas leídas por la IA: ' + resumen.map((x) =>
+            Description: this.opportunity.Description || 'Cotizaciones empresariales leídas por la IA: ' + resumen.map((x) =>
                 `${x.aseguradora || x.archivo} ${this.formatCurrency(x.primaTotal || x.primaNeta || 0)}`).join(' · ')
         };
         if (cliente && !this.opportunity.AccountId) {
@@ -4252,7 +4401,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         this.aplicarFechaCierreSugerida();
         this.setDefaultAgente({ archivos: files.map((f) => ({ nombre: f.name })) });
         this.showToast('La IA ya lo llenó',
-            `Se leyeron ${resumen.length} cotización(es) colectiva(s). Revisa los datos de la oportunidad y guarda: al guardar se crean las cotizaciones.`,
+            `Se leyeron ${resumen.length} cotización(es) empresarial(es). Revisa los datos de la oportunidad y guarda: al guardar se crean las cotizaciones.`,
             'success');
     }
 
@@ -4276,10 +4425,11 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // Nombre del cliente en el nombre del archivo: quita fechas, folios y palabras de cotización
     // ("PR_GMM_HAND CLOUD_2026_RHC_v2.xlsm" -> "HAND CLOUD").
     clienteDesdeArchivo(nombre) {
-        const ruido = /^(propuesta|cotizacion|cotizaciones|poliza|renovacion|tarifa|tar|pr|nn|gmm|gmg|gm|vida|ap|danos|colectivo|colectiva|rhc|cp|cre|v\d+|final|de|del|la|el)$/i;
+        const ruido = /^(propuesta|cotizacion|cotizaciones|cot|poliza|renovacion|tarifa|tar|pr|nn|gmm|gmg|gm|vida|ap|danos|colectivo|colectiva|rhc|cp|cre|v\d+|final|de|del|la|el)$/i;
+        // Una sola palabra de 3 letras es una clave del folio ("COT-2026-GDL-GM-10-00396.pdf": COT, GDL), no un cliente.
         const partes = String(nombre || '').replace(/\.[^.]+$/, '').split(/[_\-–]+/)
             .map((seg) => seg.split(/\s+/).filter((w) => w && !/\d/.test(w) && !ruido.test(w)).join(' '))
-            .filter((seg) => seg.length >= 3);
+            .filter((seg) => seg.length >= 4);
         return partes.sort((a, b) => b.length - a.length)[0] || '';
     }
 
@@ -4335,7 +4485,15 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         // Primero mostramos el formulario (comportamiento de siempre). El comparativo
         // de la IA es opcional y NO debe afectar este flujo.
         this.viewMode = VIEW_MODES.CREATE;
+        // Antes se habían subido cotizaciones empresariales y ahora individuales: deja de ser empresarial.
+        if (this._colectivaPorArchivos && !this.opportunity.Id) {
+            this._colectivoPorCrear = null;
+            this.opportunity = { ...this.opportunity, Tipo_Contratacion__c: 'Individual' };
+            this.opportunity = { ...this.opportunity, Mercado__c: this.mercadoPorTipo(this.opportunity.tipoCliente) };
+        }
+        this._colectivaPorArchivos = false;
         this.comparativoHtml = this.repararAcentos(d.comparativoHtml || '');
+        this._comparativoGuardado = false;
         this._comparativoDirty = true;
 
         // Aplica el DETALLE del ramo (Vida, GMM, Daños, Viajes, RC) desde el comparador.
@@ -4366,6 +4524,9 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         if (nombreCuenta) {
             this.opportunity = { ...this.opportunity, AccountName: nombreCuenta };
             this.resolveAccountByName(nombreCuenta);
+        } else if (this.isRamoGMM) {
+            // Sin nombre del cliente: una cotización individual de GMM es de una persona.
+            this.opportunity = { ...this.opportunity, Mercado__c: this.mercadoPorTipo(this.opportunity.tipoCliente) };
         }
         this.setDefaultAgente(d);
         this.loadEditableQuotes();
@@ -4393,14 +4554,15 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // El AGENTE (Producer) se toma del NOMBRE DEL ARCHIVO de las cotizaciones
     // (2° segmento separado por " - ", ej. "ARTURO VINIEGRA") y se busca en Producer.
     // Ya NO se pone un agente por default; si no hay coincidencia, se captura a mano.
-    // Extrae el nombre del agente del nombre de archivo (2° segmento separado por " - ",
-    // ej. "AXA - ARTURO VINIEGRA - Auto.pdf" -> "ARTURO VINIEGRA"). Devuelve '' si no aplica.
+    // Extrae el nombre del agente del nombre de archivo (2° segmento separado por guiones, con o sin espacios,
+    // ej. "AXA - ARTURO VINIEGRA - Auto.pdf" o "NESTOR-DULCE CONTRERAS-FACTOTAL-GMM.pdf"). Devuelve '' si no aplica.
     agenteDesdeNombreArchivo(fileName) {
         if (!fileName) { return ''; }
         const base = String(fileName).replace(/\.[^.]+$/, '');
-        const segs = base.split(' - ').map(s => s.trim()).filter(Boolean);
+        const segs = base.split(/\s*-\s*/).map(s => s.trim()).filter(Boolean);
         const agente = segs.length >= 2 ? segs[1] : '';
-        return (agente && agente.length >= 3) ? agente : '';
+        // Un segmento con números es parte de un folio ("COT-2026-GDL-GM-10-00396.pdf"), no el nombre de un agente.
+        return (agente && agente.length >= 3 && !/\d/.test(agente)) ? agente : '';
     }
 
     async setDefaultAgente(d) {
@@ -4414,8 +4576,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         if (d && Array.isArray(d.quotes)) { d.quotes.forEach(q => { if (q) { fuentes.push(q.archivoOrigen || q.nombreArchivo); } }); }
         if (Array.isArray(this.uploadedQuotes)) { this.uploadedQuotes.forEach(q => { if (q) { fuentes.push(q.archivoOrigen || q.nombreArchivo); } }); }
 
-        // Toma el agente del PRIMER archivo cuyo 2° segmento exista en Producer.
-        let asignado = false;
+        // Toma el agente del PRIMER archivo cuyo 2° segmento exista en Producer. Si ninguno trae un agente
+        // válido, el Producer se deja en blanco para que el usuario lo elija (ya no se pone uno por defecto).
         for (const archivo of fuentes) {
             const agente = this.agenteDesdeNombreArchivo(archivo);
             if (!agente) { continue; }
@@ -4425,26 +4587,10 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                     this.opportunity = { ...this.opportunity, Agente__c: res[0].Id, AgenteName: res[0].Name };
                     this.agenteEmail = res[0].email || '';
                     this._agenteEsDefault = false;
-                    asignado = true;
                     break;
                 }
             } catch (e) {
                 // Sigue con el siguiente archivo.
-            }
-        }
-
-        // Respaldo: si NINGÚN archivo trae un agente válido, se usa "Abraham Gonzalez".
-        // Se marca como DEFAULT para que un evento posterior con el nombre real lo reemplace.
-        if (!asignado && !this.opportunity.Agente__c) {
-            try {
-                const res = await searchAgentsProspectors({ searchTerm: 'Abraham Gonzalez' });
-                if (res && res.length > 0) {
-                    this.opportunity = { ...this.opportunity, Agente__c: res[0].Id, AgenteName: res[0].Name };
-                    this.agenteEmail = res[0].email || '';
-                    this._agenteEsDefault = true;
-                }
-            } catch (e) {
-                // Sin coincidencia: el usuario elige el agente a mano.
             }
         }
     }
@@ -4510,21 +4656,42 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // Comparativo de la IA (el que regresó al leer los PDFs, guardado en Descripcion__c). Solo se usa mientras
     // corresponda a las cotizaciones actuales; si después se agregan, quitan o cambian cotizaciones, el comparativo
     // se arma con las cotizaciones de la oportunidad (nada queda fijo).
+    // UN SOLO COMPARATIVO: en pantalla se muestra exactamente el que está guardado en la oportunidad (Descripcion__c),
+    // que es el mismo del PDF adjunto (guardarComparativoPdf lo genera desde ese campo). Antes de guardar (vista previa
+    // de "Crear desde PDFs") se muestra el que se va a guardar: el de la IA si incluye todas las cotizaciones; si no,
+    // el que arma el componente.
     get hasComparativoHtml() {
         const html = this.comparativoHtml || '';
-        // El comparativo calculado que se guarda en la oportunidad no es de la IA: en pantalla se vuelve a armar en vivo.
+        if (!html.trim() || html.includes(MARCA_COMPARATIVO_COLECTIVO)) { return false; }
+        return this._comparativoGuardado || this.comparativoIaVigente;
+    }
+    // El de la IA sirve para guardarse solo si sigue correspondiendo a las cotizaciones actuales.
+    get comparativoIaVigente() {
+        const html = this.comparativoHtml || '';
         return !!html.trim() && !html.includes(MARCA_COMPARATIVO_CALCULADO) && !html.includes(MARCA_COMPARATIVO_COLECTIVO)
             && this.comparativoHtmlCoincide;
     }
     get comparativoHtmlCoincide() {
-        const actuales = (this.relatedQuotes || []).filter((q) => q && q.totalAmount > 0);
-        if (!actuales.length) { return true; }   // vista previa de PDFs: el comparativo es de esas mismas cotizaciones
+        // Se revisa contra las cotizaciones guardadas o, en la vista previa, contra las leídas de los PDFs: así antes y
+        // después de crear se elige el mismo comparativo (el de la IA solo si incluye todas las cotizaciones).
+        let actuales = (this.relatedQuotes || []).filter((q) => q && q.totalAmount > 0);
+        if (!actuales.length) {
+            actuales = (this.uploadedQuotes || [])
+                .map((q) => ({ totalAmount: parseFloat(q && q.primaTotal) || 0 }))
+                .filter((q) => q.totalAmount > 0);
+        }
+        if (!actuales.length) { return true; }
         const texto = String(this.comparativoHtml || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
         // Mismo número de aseguradoras/cotizaciones comparadas...
         const n = texto.match(/(\d+)\s+(?:aseguradoras?|cotizaciones?)\s+comparad[ao]s/i);
         if (n && Number(n[1]) !== actuales.length) { return false; }
-        // ...y la prima total de cada cotización actual aparece en el comparativo.
-        return actuales.every((q) => texto.includes(Math.round(Number(q.totalAmount)).toLocaleString('en-US')));
+        // ...y la prima total de cada cotización actual aparece en el comparativo. Se busca la parte entera
+        // (12,345 de "12,345.67") o redondeada (por si el comparativo trae la prima sin centavos).
+        const fmt = (v) => v.toLocaleString('en-US');
+        return actuales.every((q) => {
+            const total = Number(q.totalAmount);
+            return texto.includes(fmt(Math.trunc(total))) || texto.includes(fmt(Math.round(total)));
+        });
     }
     // HTML del comparativo a guardar en la oportunidad: el de la IA si sigue vigente; si no, el de las cotizaciones actuales.
     comparativoHtmlParaGuardar() {
@@ -4532,7 +4699,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         if (this.isColectiva) { return null; }
         // Con una sola cotización no hay nada que comparar: no se guarda comparativo.
         if ((this.uploadedQuotes || []).length < 2) { return null; }
-        if (this.hasComparativoHtml) { return this.comparativoHtml; }
+        if (this.comparativoIaVigente) { return this.comparativoHtml; }
         const calculado = this.buildComparativoHtmlCompleto();
         return calculado ? MARCA_COMPARATIVO_CALCULADO + calculado : null;
     }
@@ -4589,12 +4756,21 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // Inyecta el HTML de la IA en un div lwc:dom="manual" (evita iframe/blob que
     // la CSP de Lightning bloquea y provocan "Script error").
     renderedCallback() {
-        if (!this._comparativoDirty) { return; }
+        this.refrescarPrimaNeta();
         const host = this.template.querySelector('.comparativo-ia__host');
         if (!host) { return; }
+        // Se vuelve a llenar si el HTML cambió o si el contenedor es nuevo (al guardar, cambiar de modo o de
+        // pestaña la sección se vuelve a dibujar con el contenedor vacío).
+        if (!this._comparativoDirty && host === this._comparativoHost && host.childElementCount > 0) { return; }
         this._comparativoDirty = false;
+        this._comparativoHost = host;
         try {
             host.innerHTML = this.repararAcentos(this.comparativoHtml || '');
+            // La columna de los conceptos se titula "Aseguradora" (sus encabezados son las aseguradoras). Corrige
+            // también los comparativos de IA guardados antes con el título "Concepto".
+            host.querySelectorAll('th').forEach((celda) => {
+                if (/^\s*concepto\s*$/i.test(celda.textContent || '')) { celda.textContent = 'Aseguradora'; }
+            });
         } catch (e) {
             /* no romper el flujo si el HTML no se puede inyectar */
         }
@@ -4731,6 +4907,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
 
     resetWizard() {
         this.opportunity = this.getDefaultOpportunity();
+        this._nombreProvisional = false;
         this.automovil = this.getDefaultAutomovil();
         this.gmm = this.getDefaultGMM();
         this.vida = this.getDefaultVida();
@@ -4745,6 +4922,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         this.asegurados = [];
         this.uploadedQuotes = [];
         this._colectivoPorCrear = null;
+        this._colectivaPorArchivos = false;
         this.hasExtractedData = false;
         this.extractedOpportunityData = null;
         this.selectedQuoteRamo = '';
@@ -4759,6 +4937,7 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         this.contactoResults = [];
         this.isNewContacto = false;
         this.comparativoHtml = '';
+        this._comparativoGuardado = false;
         this._comparativoDirty = true;
         this.datosClienteDesdePdf = false;
     }

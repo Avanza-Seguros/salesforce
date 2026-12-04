@@ -2,6 +2,7 @@ import { LightningElement, track } from "lwc";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { loadScript } from "lightning/platformResourceLoader";
 import PDFJS from "@salesforce/resourceUrl/pdfjs";
+import { productoAfirme } from "./etiquetaAfirme";
 import fontsResource from "@salesforce/resourceUrl/fuentes_pdf";
 import analyzeQuotes from "@salesforce/apex/PdfOpportunityCreatorController.analyzeQuotes";
 import { fold } from "c/lectorArchivos";
@@ -15,6 +16,24 @@ const EXCEL = /\.(xlsx|xlsm|xls|xlsb|csv)$/i;
 const MAX_SIZE_COLECTIVA = 40000000;
 // Texto de una cotización o póliza colectiva (ya pasado por fold).
 const TEXTO_COLECTIVO = /colectiv|subgrupo|\bgmg\b|vida grupo|seguro de grupo|poliza de grupo/;
+// «Colectivo» que no habla de un seguro de grupo: el tope por siniestro o evento colectivo de una cotización
+// individual (viaje: «límite máximo en caso de siniestro colectivo») o el transporte público colectivo de las exclusiones.
+const NO_COLECTIVO = /\b(?:siniestros?|eventos?|catastrofes?|transportes?(?: publicos?)?|vehiculos?(?: de transporte)?(?: publicos?)?|autobus(?:es)?|camion(?:es)?)(?: de (?:pasajeros|transporte|personas))? colectiv[oa]s?\b/g;
+// Tampoco cuando habla de la póliza de grupo que la persona tiene o deja: beneficios de un GMM individual (MetLife
+// MédicaLife Familiar: «al causar baja de una póliza colectiva», «conversión por endoso colectivo», «salir de la póliza
+// de grupo»). Algunos PDF traen la letra acentuada separada («p ó liza»).
+const OTRA_POLIZA = /\b(?:baja|bajas|salir|salida|sales|conversi ?o ?n|beneficio|proven\w*|procedente\w*|antig ?u ?edad)(?: [a-z0-9]+){0,5}? (?:p ?o ?liza|seguro|endoso) (?:colectiv[oa]|de grupo)\b/g;
+// Cotización de una persona o su familia, y lo que solo trae un seguro de grupo (manda sobre lo anterior).
+const TEXTO_INDIVIDUAL = /gastos m ?e ?dicos(?: mayores)? (?:individual|familiar)|m ?e ?dicalife familiar|personas incluidas en esta cotizaci ?o ?n|integrantes cotizados|nombre del titular|\bgmmi\b/;
+const SOLO_COLECTIVO = /subgrupo|\bgmg\b|vida grupo|colectivo emp|mayores colectivo|seguro colectivo|colectividad/;
+const textoDeGrupo = (t) => fold((t || "").substring(0, 20000)).replace(NO_COLECTIVO, " ").replace(OTRA_POLIZA, " ");
+// Los archivos son cotizaciones de lo mismo: si alguna es claramente de grupo, todas lo son; si solo lo mencionan y
+// alguna es de una persona, no.
+const sonDeGrupo = (textos) => {
+	const limpios = textos.map(textoDeGrupo);
+	return limpios.some((t) => SOLO_COLECTIVO.test(t))
+		|| (limpios.some((t) => TEXTO_COLECTIVO.test(t)) && !limpios.some((t) => TEXTO_INDIVIDUAL.test(t)));
+};
 
 export default class PdfOpportunityCreator extends LightningElement {
 
@@ -155,7 +174,7 @@ export default class PdfOpportunityCreator extends LightningElement {
 	get esColectiva() { return this.tipo === "Colectiva"; }
 	get claseIndividual() { return this.esColectiva ? "pdf-tipo__btn" : "pdf-tipo__btn pdf-tipo__btn--activo"; }
 	get claseColectiva() { return this.esColectiva ? "pdf-tipo__btn pdf-tipo__btn--activo" : "pdf-tipo__btn"; }
-	get textoBoton() { return this.esColectiva ? "Leer cotizaciones colectivas y llenar por mí" : "Leer PDFs y llenar por mí"; }
+	get textoBoton() { return this.esColectiva ? "Leer cotizaciones empresariales y llenar por mí" : "Leer PDFs y llenar por mí"; }
 	handleTipo(event) {
 		this.tipo = event.currentTarget.dataset.tipo;
 		this._tipoManual = true;
@@ -180,7 +199,7 @@ export default class PdfOpportunityCreator extends LightningElement {
 	}
 	get doneMessage() {
 		if (this.colectivoEnviado) {
-			return `Se enviaron ${this.extractedCount} archivo(s) como cotización colectiva: la IA los lee en "Cotizaciones colectivas" y se crean al guardar la oportunidad.`;
+			return `Se enviaron ${this.extractedCount} archivo(s) como cotización empresarial: la IA los lee en "Cotizaciones empresariales" y se crean al guardar la oportunidad.`;
 		}
 		const c = this.clienteDetectado || "el cliente";
 		return `Se extrajeron ${this.extractedCount} cotización(es) para ${c}. Revisa los datos en el formulario y guarda la oportunidad.`;
@@ -273,8 +292,8 @@ export default class PdfOpportunityCreator extends LightningElement {
 		}
 		this.files = accepted;
 		// Un Excel o un PDF de más de 4.5 MB solo puede ser cotización colectiva.
-		if (!this._tipoManual && accepted.some((f) => EXCEL.test(f.name) || f.size > MAX_SIZE)) {
-			this.tipo = "Colectiva";
+		if (!this._tipoManual) {
+			this.tipo = accepted.some((f) => EXCEL.test(f.name) || f.size > MAX_SIZE) ? "Colectiva" : "Individual";
 		}
 
 		if (this.files.length > 0 && this.files.length < MIN_FILES) {
@@ -309,7 +328,7 @@ export default class PdfOpportunityCreator extends LightningElement {
 		if (grandes.length) {
 			this.showToast(
 				"Cotización individual",
-				`${grandes.map((f) => f.name).join(", ")}: en individual solo se leen PDFs de hasta ~4.5 MB. Si es cotización colectiva, elige "Colectiva".`,
+				`${grandes.map((f) => f.name).join(", ")}: en individual solo se leen PDFs de hasta ~4.5 MB. Si es cotización empresarial, elige "Empresarial".`,
 				"warning"
 			);
 			return;
@@ -327,7 +346,7 @@ export default class PdfOpportunityCreator extends LightningElement {
 			);
 
 			// PDF de una cotización o póliza de grupo: se va al flujo colectivo (salvo que se haya elegido Individual).
-			if (!this._tipoManual && pdfTexts.some((t) => TEXTO_COLECTIVO.test(fold((t || "").substring(0, 20000))))) {
+			if (!this._tipoManual && sonDeGrupo(pdfTexts)) {
 				this.tipo = "Colectiva";
 				await this.continuarColectiva();
 				return;
@@ -379,7 +398,7 @@ export default class PdfOpportunityCreator extends LightningElement {
 	// guardar la oportunidad. Los archivos de hasta ~4.5 MB también se adjuntan a la oportunidad.
 	async continuarColectiva() {
 		this.isProcessing = true;
-		this.statusMessage = "Preparando las cotizaciones colectivas…";
+		this.statusMessage = "Preparando las cotizaciones empresariales…";
 		try {
 			const archivos = await this.filesToBase64(MAX_SIZE);
 			this.extractedCount = this.files.length;
@@ -549,6 +568,15 @@ export default class PdfOpportunityCreator extends LightningElement {
 				const page = await pdf.getPage(p);
 				const content = await page.getTextContent();
 				text += content.items.map((it) => it.str).join(" ") + "\n";
+			}
+			// Afirme: el producto (ELITE VERDE...) viene como imagen.
+			if (/afirmeseguros|afirme seguros|seguros afirme/i.test(text) && /robo total/i.test(text)) {
+				try {
+					const producto = await productoAfirme(pdf, window.pdfjsLib.OPS);
+					if (producto) { text += "Etiqueta Afirme: " + producto + "\n"; }
+				} catch (e) {
+					// Sin la etiqueta se sigue con el texto.
+				}
 			}
 			return text.trim();
 		})();

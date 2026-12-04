@@ -20,7 +20,13 @@
 				<p
 					class="slds-text-color_weak slds-text-body_small slds-p-vertical_x-small"
 				>
-					Es la única vigencia registrada de esta póliza.
+					<template if:true={isLongTerm}>
+						Póliza de largo plazo: una sola vigencia de la emisión al fin del
+						seguro, que no se renueva cada año.
+					</template>
+					<template if:false={isLongTerm}>
+						Es la única vigencia registrada de esta póliza.
+					</template>
 				</p>
 			</template>
 		</div>

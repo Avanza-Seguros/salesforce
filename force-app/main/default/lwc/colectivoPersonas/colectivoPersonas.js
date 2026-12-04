@@ -22,6 +22,8 @@ import generarComparativoPdf from '@salesforce/apex/ColectivoController.generarC
 
 // Palabras que no sirven para reconocer a la aseguradora en el texto.
 const GENERICAS = new Set(['seguros', 'seguro', 'compania', 'mexico', 'grupo', 'life', 'general', 'generales', 'de', 'cv', 'sa', 'del', 'corporativos']);
+// Palabras comunes del español que no identifican a una aseguradora aunque estén en su nombre.
+const COMUNES = new Set(['por','mas','los','las','con','para','que','una','sus','the','and','plus','plan','vida','salud']);
 // Texto máximo que se manda a la IA en cada llamada. Un PDF más largo (pólizas o cotizaciones de cientos de páginas)
 // se compacta y se lee por partes, hasta MAX_PARTES.
 const MAX_TEXTO = 55000;
@@ -105,7 +107,7 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             this.cotizaciones = (await getCotizacionesColectivas({ opportunityId: this._opportunityId })) || [];
             this.dispatchEvent(new CustomEvent('colectivoactualizado', { detail: { cotizaciones: this.cotizaciones.length } }));
         } catch (e) {
-            this.toast('Cotización colectiva', this.mensaje(e), 'error');
+            this.toast('Cotización empresarial', this.mensaje(e), 'error');
         } finally {
             this.cargando = false;
         }
@@ -462,11 +464,11 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         this.cargando = true;
         try {
             await eliminarCotizacionColectiva({ quoteId: id });
-            this.toast('Cotización colectiva', 'Cotización eliminada.', 'success');
+            this.toast('Cotización empresarial', 'Cotización eliminada.', 'success');
             await this.cargar();
             this.dispatchEvent(new CustomEvent('cotizacioncreada'));
         } catch (e) {
-            this.toast('Cotización colectiva', this.mensaje(e), 'error');
+            this.toast('Cotización empresarial', this.mensaje(e), 'error');
         } finally {
             this.cargando = false;
         }
@@ -477,10 +479,10 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         this.progreso = 'Generando comparativo PDF…';
         try {
             const docId = await generarComparativoPdf({ opportunityId: this._opportunityId });
-            this.toast('Cotización colectiva', 'Comparativo PDF generado y guardado en la oportunidad y en las cotizaciones.', 'success');
+            this.toast('Cotización empresarial', 'Comparativo PDF generado y guardado en la oportunidad y en las cotizaciones.', 'success');
             this[NavigationMixin.Navigate]({ type: 'standard__namedPage', attributes: { pageName: 'filePreview' }, state: { selectedRecordId: docId } });
         } catch (e) {
-            this.toast('Cotización colectiva', this.mensaje(e), 'error');
+            this.toast('Cotización empresarial', this.mensaje(e), 'error');
         } finally {
             this.cargando = false;
             this.progreso = '';
@@ -498,7 +500,7 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         event.target.value = null;
         if (!archivos.length) { return; }
         const { vistas, fallas } = await this.leerArchivos(archivos);
-        if (fallas.length) { this.toast('Cotización colectiva', fallas.join(' | '), 'error', 'sticky'); }
+        if (fallas.length) { this.toast('Cotización empresarial', fallas.join(' | '), 'error', 'sticky'); }
         await this.crearVistas(vistas);
     }
 
@@ -519,7 +521,7 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             fallas,
             vistas,
             resumen: vistas.map((v) => ({
-                archivo: v.archivo, contratante: v.contratante, aseguradora: nombre(v.encabezado.aseguradoraId) || v.aseguradoraTexto,
+                archivo: v.archivo, contratante: v.contratante, contratantes: v.contratantes || [], aseguradora: nombre(v.encabezado.aseguradoraId) || v.aseguradoraTexto,
                 primaNeta: numero(v.encabezado.primaNeta), primaTotal: this.totalDe(v.encabezado), tamano: this.tamanoDe(v),
                 vigenciaDesde: v.encabezado.vigenciaDesde, vigenciaHasta: v.encabezado.vigenciaHasta, tipoNegocio: v.tipoNegocio
             }))
@@ -593,12 +595,12 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             this.progreso = '';
         }
         if (creadas.length) {
-            this.toast('Cotización colectiva', `Cotización creada: ${creadas.join(', ')}.`, 'success');
+            this.toast('Cotización empresarial', `Cotización creada: ${creadas.join(', ')}.`, 'success');
             await this.cargar();
             this.dispatchEvent(new CustomEvent('cotizacioncreada'));
         }
         if (conAvisos.length) { this.toast('Revisa la cotización creada', conAvisos.join(' | '), 'warning', 'sticky'); }
-        if (fallas.length) { this.toast('Cotización colectiva', fallas.join(' | '), 'error', 'sticky'); }
+        if (fallas.length) { this.toast('Cotización empresarial', fallas.join(' | '), 'error', 'sticky'); }
         this._pendientes = pendientes;
         this.siguientePendiente();
     }
@@ -657,16 +659,12 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             for (let i = 0; i < partes.length; i++) {
                 this.avance(`Analizando la cotización con IA (parte ${i + 1} de ${partes.length})…`);
                 // eslint-disable-next-line no-await-in-loop
-                const json = await analizarCotizacionColectiva({
-                    textoCotizacion: `PARTE ${i + 1} DE ${partes.length}\n${partes[i]}`.substring(0, 60000), ramo: this.ramo || null
-                });
-                resultados.push(this.parsearJsonIA(json));
+                resultados.push(await this.leerConIA(`PARTE ${i + 1} DE ${partes.length}\n${partes[i]}`.substring(0, 60000)));
             }
             datos = this.unirPartes(resultados);
         } else {
             this.avance('Analizando la cotización con IA…');
-            const json = await analizarCotizacionColectiva({ textoCotizacion: (partes ? partes[0] : texto).substring(0, 60000), ramo: this.ramo || null });
-            datos = this.parsearJsonIA(json);
+            datos = await this.leerConIA((partes ? partes[0] : texto).substring(0, 60000));
         }
         const vista = this.normalizar(datos, vigencia, texto);
         // Colectivas: solo aseguradora, vigencia y primas; los asegurados, autos o ubicaciones no se guardan.
@@ -689,8 +687,42 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
     // La IA a veces toma como contratante el nombre de la categoría ("EXP GLOBAL CAT. EMPLEADOS (CONTRATANTE) OPCION 1"):
     // ese texto no es una empresa y se descarta.
     contratanteValido(v) {
-        const t = this.txt(v);
+        const t = this.sinFolio(this.txt(v));
         return /\bcat\b|categ|\bopcion\b|exp global|\(contratante\)|subgrupo|empleados|directivos/.test(fold(t)) ? '' : t;
+    }
+
+    // Empresas contratantes escritas en el encabezado de cada categoría, en el renglón de arriba de la categoría
+    // ("PCE PARAGON SOLUTIONS(MEXICO) SA DE CV 2026-GDL-GM-10-00396" sobre "EXP PROPIA CAT. EMPLEADOS PCE PARAGON
+    // (CONTRATANTE) OPCION 1"), sin el folio. La que más categorías tiene va primero (empate: la primera que aparece).
+    contratantesDeTexto(texto) {
+        const lineas = String(texto || '').split('\n').map((l) => l.trim());
+        const veces = new Map();
+        lineas.forEach((l, i) => {
+            if (i === 0 || !/\(contratante\)/i.test(l) || !/^exp\b|\bcat\b/i.test(fold(l))) { return; }
+            const palabras = lineas[i - 1].split(/\s+/).filter(Boolean);
+            while (palabras.length && /\d/.test(palabras[palabras.length - 1])) { palabras.pop(); }
+            const nombre = this.contratanteValido(palabras.join(' '));
+            if (nombre.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, '').length >= 3 && !/cotizaci|\bpoliza\b/.test(fold(nombre))) {
+                veces.set(nombre, (veces.get(nombre) || 0) + 1);
+            }
+        });
+        return [...veces.keys()].sort((a, b) => veces.get(b) - veces.get(a));
+    }
+
+    // Quita el folio o número de póliza que la aseguradora pone antes o después del nombre ("5-507687 MATERIALES
+    // SUSTENTABLES PEÑA"). Solo si suma 5 dígitos o más: "3M México" o "24 Horas" se quedan igual.
+    sinFolio(t) {
+        const esFolio = (w) => /^[A-Z]{0,4}[-.#]*\d[\d\-./]*[:,]?$/i.test(w) || /^[-–|:#]+$/.test(w);
+        const digitos = (ws) => ws.join('').replace(/\D/g, '').length;
+        const palabras = (t || '').split(/\s+/).filter(Boolean);
+        let ini = 0;
+        while (ini < palabras.length && esFolio(palabras[ini])) { ini++; }
+        if (ini === palabras.length) { return ''; }   // puro folio: no es un nombre
+        let fin = palabras.length;
+        while (esFolio(palabras[fin - 1])) { fin--; }
+        if (digitos(palabras.slice(0, ini)) < 5) { ini = 0; }
+        if (digitos(palabras.slice(fin)) < 5) { fin = palabras.length; }
+        return palabras.slice(ini, fin).join(' ');
     }
 
     // Tipo de negocio del encabezado de la cotización: 'Renovacion', 'Reexpedicion' o 'Nuevo' ('' si no lo dice).
@@ -726,7 +758,21 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         this.paso = vista ? 'vista' : 'resumen';
         if (vista) {
             this.archivoNombre = vista.archivo;
-            this.toast('Cotización colectiva', `Falta la aseguradora o la prima de ${vista.archivo}: revísala y guárdala.`, 'warning');
+            this.toast('Cotización empresarial', `Falta la aseguradora o la prima de ${vista.archivo}: revísala y guárdala.`, 'warning');
+        }
+    }
+
+    // Pasa el texto por la IA y lee su JSON. La IA a veces responde con el JSON roto (notas o montos a medias): se le
+    // vuelve a pedir hasta 2 veces antes de avisar al usuario.
+    async leerConIA(textoCotizacion) {
+        for (let intento = 1; ; intento++) {
+            // eslint-disable-next-line no-await-in-loop
+            const json = await analizarCotizacionColectiva({ textoCotizacion, ramo: this.ramo || null });
+            try {
+                return this.parsearJsonIA(json);
+            } catch (e) {
+                if (intento >= 3) { throw e; }
+            }
         }
     }
 
@@ -738,7 +784,9 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             // Valor de propiedad o elemento de lista: se repite hasta que no quede ninguna operación.
             const patron = /([:[,]\s*)(-?\d+(?:\.\d+)?(?:\s*[-+*/]\s*\d+(?:\.\d+)?)+)(\s*[,}\]])/g;
             // Un monto con signo de interrogación ("192665?") es un dato dudoso: queda en null.
-            let limpio = String(texto).replace(/-?\d+(?:\.\d+)?\?(?=\s*[,}\]])/g, 'null');
+            // Un monto que quedó con la operación a medias ("217 -") se queda con el número.
+            let limpio = this.sinComentariosJson(String(texto)).replace(/-?\d+(?:\.\d+)?\?(?=\s*[,}\]])/g, 'null')
+                .replace(/(\d)\s*[-+*/]\s*(?=[,}\]])/g, '$1');
             let antes;
             do {
                 antes = limpio;
@@ -749,6 +797,34 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
             }
         }
     }
+    // La IA a veces deja notas en el JSON ("primaTotal": 607,  // Note: data in source inconsistent) o una coma antes
+    // de cerrar: se quitan los comentarios // y /* */ y esas comas, sin tocar lo que va entre comillas.
+    sinComentariosJson(t) {
+        let out = '';
+        let enTexto = false;
+        for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (enTexto) {
+                out += c;
+                if (c === '\\') { out += t[i + 1] || ''; i++; } else if (c === '"') { enTexto = false; }
+            } else if (c === '"') {
+                enTexto = true;
+                out += c;
+            } else if (c === '/' && t[i + 1] === '/') {
+                while (i < t.length && t[i] !== '\n') { i++; }
+                out += '\n';
+            } else if (c === '/' && t[i + 1] === '*') {
+                const fin = t.indexOf('*/', i + 2);
+                i = fin < 0 ? t.length : fin + 1;
+            } else if (c === ',' && /^\s*[}\]]/.test(t.substring(i + 1, i + 200))) {
+                // coma sobrante antes de } o ]
+            } else {
+                out += c;
+            }
+        }
+        return out;
+    }
+
     // Suma/resta de productos simples, sin eval ("962+300.1", "3*1200-5").
     calcular(expr) {
         const terminos = expr.replace(/\s/g, '').match(/[-+]?[^-+]+/g) || [];
@@ -885,7 +961,8 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         const anual = formasPago.find((f) => /anual|contado/i.test(f.forma));
         const totalPoliza = numero(d.primaTotal) ?? sumaCategorias('primaTotal');
         const encabezado = {
-            aseguradoraId: this.aseguradoraPorTexto(`${d.aseguradora || ''} ${this.archivoNombre} ${texto.substring(0, 2000)}`),
+            aseguradoraId: this.aseguradoraPorTexto(`${d.aseguradora || ''} ${this.archivoNombre}`, texto.substring(0, 2000)),
+            plan: this.planDeTexto(d, texto),
             numeroCotizacion: this.txt(d.numeroCotizacion),
             vigenciaDesde: fecha(d.vigenciaDesde).iso || vigencia.desde || '',
             vigenciaHasta: fecha(d.vigenciaHasta).iso || vigencia.hasta || '',
@@ -910,7 +987,9 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
                 encabezado.primaTotal = total;
             }
         }
-        return { encabezado, categorias, formasPago, avisos, aseguradoraTexto: this.txt(d.aseguradora), contratante: this.contratanteValido(d.contratante) };
+        // Contratante: el que leyó la IA y, si tomó la categoría o no trajo ninguno, el de los encabezados del documento.
+        const contratantes = [...new Set([this.contratanteValido(d.contratante), ...this.contratantesDeTexto(texto)].filter(Boolean))];
+        return { encabezado, categorias, formasPago, avisos, aseguradoraTexto: this.txt(d.aseguradora), contratante: contratantes[0] || '', contratantes };
     }
 
     // Total anual de cada forma de pago: primer pago + subsecuentes; si la aseguradora solo da el importe de cada pago, ese × número de pagos.
@@ -956,16 +1035,33 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         return [...porForma.values()].map((f, i) => ({ ...f, key: `f${i}` }));
     }
 
-    aseguradoraPorTexto(texto) {
-        const t = ` ${fold(texto)} `;
-        let mejor = '';
-        let puntos = 0;
-        (this.aseguradoras || []).forEach((a) => {
-            const palabras = fold(a.nombre).split(' ').filter((p) => p.length >= 3 && !GENERICAS.has(p));
-            const p = palabras.filter((w) => t.includes(` ${w} `)).length;
-            if (p > puntos) { puntos = p; mejor = a.id; }
-        });
-        return mejor;
+    // Busca primero en lo que dijo la IA y en el nombre del archivo; si ahí no hay ninguna, en el texto del documento.
+    // Gana el nombre completo de la aseguradora como frase; las palabras comunes del español ("por", "más") no cuentan,
+    // para que "Ve por Más (Bx+)" no gane en cualquier texto.
+    aseguradoraPorTexto(...fuentes) {
+        for (const fuente of fuentes) {
+            const t = ` ${fold(fuente)} `;
+            if (!t.trim()) { continue; }
+            let mejor = '';
+            let puntos = 0;
+            (this.aseguradoras || []).forEach((a) => {
+                const nombre = fold(a.nombre);
+                const palabras = nombre.split(' ').filter((p) => p.length >= 3 && !GENERICAS.has(p) && !COMUNES.has(p));
+                let p = palabras.filter((w) => t.includes(` ${w} `)).length;
+                if (nombre && t.includes(` ${nombre} `)) { p += 10; }
+                if (p > puntos) { puntos = p; mejor = a.id; }
+            });
+            if (mejor) { return mejor; }
+        }
+        return '';
+    }
+
+    // Plan de la cotización: el que dio la IA o el título del documento ("COTIZACIÓN VIDA GRUPO PRESTACIONES").
+    planDeTexto(d, texto) {
+        if (this.txt(d.plan)) { return this.txt(d.plan); }
+        const m = String(texto || '').substring(0, 3000)
+            .match(/^\s*COTIZACI[OÓ]N\s+(?:DE\s+(?:SEGURO\s+(?:DE\s+)?)?)?([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{3,80}?)\s*$/m);
+        return m ? m[1].trim().replace(/\s+/g, ' ') : '';
     }
 
     // ============================================================
@@ -1045,12 +1141,12 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
         this.progreso = 'Guardando cotización…';
         try {
             await this.guardarVista(this.vista);
-            this.toast('Cotización colectiva', 'Cotización guardada.', 'success');
+            this.toast('Cotización empresarial', 'Cotización guardada.', 'success');
             await this.cargar();
             this.dispatchEvent(new CustomEvent('cotizacioncreada'));
             this.siguientePendiente();
         } catch (err) {
-            this.toast('Cotización colectiva', this.mensaje(err), 'error');
+            this.toast('Cotización empresarial', this.mensaje(err), 'error');
         } finally {
             this.cargando = false;
             this.progreso = '';
@@ -1060,7 +1156,7 @@ export default class ColectivoPersonas extends NavigationMixin(LightningElement)
     guardarVista(vista) {
         const e = vista.encabezado;
         const datos = {
-            aseguradoraId: e.aseguradoraId, numeroCotizacion: e.numeroCotizacion || null,
+            aseguradoraId: e.aseguradoraId, numeroCotizacion: e.numeroCotizacion || null, plan: e.plan || null,
             vigenciaDesde: e.vigenciaDesde || null, vigenciaHasta: e.vigenciaHasta || null, formaPago: e.formaPago || null,
             primaNeta: numero(e.primaNeta), derechos: numero(e.derechos), recargo: numero(e.recargo), iva: numero(e.iva),
             primaTotal: this.totalDe(e), archivo: vista.archivo,

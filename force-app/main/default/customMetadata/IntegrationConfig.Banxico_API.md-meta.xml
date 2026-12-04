@@ -12,11 +12,11 @@
     </values>
     <values>
         <field>AuthHeaderName__c</field>
-        <value xsi:type="xsd:string">Bmx-Token</value>
+        <value xsi:nil="true"/>
     </values>
     <values>
         <field>AuthToken__c</field>
-        <value xsi:type="xsd:string">ac14f32941ea8b61d77dfb8303760d1ef130dc8f0eb1fc736e94e9288ab164aa</value>
+        <value xsi:nil="true"/>
     </values>
     <values>
         <field>BasePath__c</field>
@@ -24,7 +24,7 @@
     </values>
     <values>
         <field>BaseURL__c</field>
-        <value xsi:type="xsd:string">https://www.banxico.org.mx</value>
+        <value xsi:type="xsd:string">callout:Banxico_SIE</value>
     </values>
     <values>
         <field>ContentType__c</field>

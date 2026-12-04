@@ -36,7 +36,7 @@
         <apexClass>FlotillaController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>Acceso a pólizas colectivas desde Crear Oportunidad: censos (GroupCensus, GroupCensusMember, GroupClass) y cotizaciones de flotilla (Inciso_Flotilla__c).</description>
+    <description>Acceso a pólizas empresariales desde Crear Oportunidad: censos (GroupCensus, GroupCensusMember, GroupClass) y cotizaciones de flotilla (Inciso_Flotilla__c).</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>GroupCensus.Oportunidad__c</field>
@@ -349,6 +349,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Movimiento_Poliza__c.Transaccion__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Movimiento_Poliza__c.Comentario__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -375,6 +380,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>InsurancePolicyParticipant.Categoria__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>InsurancePolicyParticipant.Edad__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

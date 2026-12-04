@@ -1,0 +1,72 @@
+<template>
+    <article class="slds-card tarjeta">
+        <div class="slds-card__header">
+            <h2 class="slds-text-heading_small titulo">Documentos del siniestro</h2>
+            <template lwc:if={hayArchivos}><p class="sub">{totalArchivos}</p></template>
+        </div>
+        <div class="slds-card__body slds-card__body_inner">
+            <template lwc:if={error}><div class="aviso-error slds-m-bottom_small">{error}</div></template>
+
+            <!-- Archivos del siniestro -->
+            <template lwc:if={hayArchivos}>
+                <ul class="archivos">
+                    <template for:each={archivos} for:item="a">
+                        <li key={a.id} class="archivo">
+                            <div class="archivo-datos">
+                                <button class="slds-button archivo-nombre" data-id={a.id} onclick={handleVer} title={a.nombre}>{a.nombre}</button>
+                                <span class="sub">{a.tipoTxt} · {a.fechaTxt}</span>
+                            </div>
+                            <lightning-input type="toggle" label="Carta" data-id={a.id} checked={a.carta} onchange={handleCarta}
+                                message-toggle-active="" message-toggle-inactive="" class="carta"
+                                field-level-help="Carta de autorización: se adjunta a los avisos al cliente."></lightning-input>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <template lwc:else><p class="sub">El siniestro aún no tiene documentos.</p></template>
+
+            <!-- Agregar documentos -->
+            <h3 class="seccion">Agregar documentos</h3>
+            <c-documentos-siniestro modo="siniestro" familia={familia} tipos-siniestro={picklists.tipo} causas={picklists.causa}
+                onleidos={handleLeidos}></c-documentos-siniestro>
+            <template lwc:if={haySolicitudes}>
+                <lightning-combobox class="slds-m-top_small" label="Adjuntar también a la solicitud de pago" options={opcionesSolicitud}
+                    value={solicitudId} onchange={handleSolicitud}
+                    field-level-help="Los archivos siempre quedan en el siniestro; en la solicitud quedan con su documento de la lista."></lightning-combobox>
+            </template>
+
+            <!-- Datos que cambian -->
+            <template lwc:if={hayPropuestas}>
+                <h3 class="seccion">Actualizar con los documentos</h3>
+                <p class="sub slds-m-bottom_x-small">Marca lo que quieres actualizar (ya vienen marcados los datos que hoy están vacíos).</p>
+                <ul class="propuestas">
+                    <template for:each={propuestas} for:item="p">
+                        <li key={p.clave} class="propuesta">
+                            <lightning-input type="checkbox" label={p.etiqueta} data-clave={p.clave} checked={p.marcado}
+                                onchange={handlePropuesta}></lightning-input>
+                            <p class="cambio"><span class="actual">{p.actual}</span> → <span class="nuevo">{p.nuevo}</span></p>
+                        </li>
+                    </template>
+                    <template lwc:if={pago}>
+                        <li class="propuesta">
+                            <lightning-input type="checkbox" label="Pago de la aseguradora (finiquito)" checked={pago.marcado}
+                                onchange={handlePago}></lightning-input>
+                            <p class="cambio">{textoPago}</p>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+
+            <div class="acciones slds-m-top_small">
+                <lightning-button label="Guardar documentos" variant="brand" onclick={guardar} disabled={guardando}></lightning-button>
+            </div>
+
+            <!-- Archivos pesados (o que no se adjuntaron): cargador de Salesforce -->
+            <template lwc:if={hayPorSubir}><div class="aviso-docs slds-m-top_small">{textoPorSubir}</div></template>
+            <lightning-file-upload class="slds-m-top_small" label="Archivos de más de 3 MB" name="pesados" record-id={recordId}
+                onuploadfinished={handleSubidos} multiple></lightning-file-upload>
+        </div>
+        <template lwc:if={guardando}><lightning-spinner alternative-text="Guardando" size="small"></lightning-spinner></template>
+        <template lwc:if={cargando}><lightning-spinner alternative-text="Cargando" size="small"></lightning-spinner></template>
+    </article>
+</template>

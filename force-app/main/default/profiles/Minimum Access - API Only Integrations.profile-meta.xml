@@ -7065,6 +7065,14 @@
         <recordType>Case.Movimiento_sin_editar</recordType>
     </layoutAssignments>
     <layoutAssignments>
+        <layout>Case-Siniestro</layout>
+        <recordType>Case.Siniestro</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>CaseClose-Siniestro</layout>
+        <recordType>Case.Siniestro</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
         <layout>CaseGatewayRequest-Formato de Solicitud de pasarela de casos</layout>
     </layoutAssignments>
     <layoutAssignments>

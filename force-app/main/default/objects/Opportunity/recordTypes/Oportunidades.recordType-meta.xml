@@ -967,7 +967,7 @@
             <fullName>Mascotas</fullName>
             <default>false</default>
         </values>
-        
+        <values>
             <fullName>Automoviles</fullName>
             <default>false</default>
         </values>
@@ -1005,6 +1005,14 @@
         </values>
         <values>
             <fullName>Vision</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Accidentes Personales</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Salud</fullName>
             <default>false</default>
         </values>
     </picklistValues>

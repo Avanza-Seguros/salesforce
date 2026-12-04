@@ -8,9 +8,15 @@
  *                 PaymentPlanInstallmentTriggerHandler.
  */
 trigger PaymentPlanInstallmentTrigger on PaymentPlanInstallment__c(
+	before insert,
+	before update,
 	after insert,
 	after update
 ) {
+	if (Trigger.isBefore) {
+		// La cuota que se cancela o se condona fija el tipo de cambio de ese día; si se reabre, lo pierde.
+		CollectionExchangeRateService.stampClosedInstallments(Trigger.new, Trigger.oldMap);
+	}
 	if (Trigger.isAfter) {
 		PaymentPlanInstallmentTriggerHandler.handleAfterTrigger(
 			Trigger.new,

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>policyCurrency__c</fullName>
+    <description>Moneda de la póliza (MXN, USD o UDI): la de todos los importes de este cobro. Es fórmula para que no pueda desalinearse de la póliza.</description>
+    <externalId>false</externalId>
+    <formula>TEXT(insurancePolicy__r.Moneda__c)</formula>
+    <inlineHelpText>Moneda en la que están los importes de este cobro.</inlineHelpText>
+    <label>Moneda</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

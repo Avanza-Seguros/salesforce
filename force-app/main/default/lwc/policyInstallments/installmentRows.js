@@ -16,6 +16,7 @@ import LOCALE from "@salesforce/i18n/locale";
 // La emisión original llega como endoso vacío o en ceros ("0", "000000"), según la fuente.
 const EMISSION_ENDORSEMENT = /^0+$/;
 const CLOSED_STATUSES = ["Cancelado", "Condonado"];
+const OPEN_STATUSES = ["Pendiente", "Vencido"];
 
 function endorsementOf(record) {
 	const endorsement = record.carrierEndorsementNumber__c;
@@ -167,7 +168,27 @@ function liveRow({ live, chain }, label) {
 }
 
 function emptyTotals() {
-	return { expected: 0, matched: 0, outstanding: 0, estimated: 0, count: 0 };
+	return {
+		expected: 0,
+		matched: 0,
+		outstanding: 0,
+		estimated: 0,
+		count: 0,
+		matchedMxn: 0,
+		outstandingMxn: 0,
+		missingMxn: false
+	};
+}
+
+/** Suma un importe en pesos; si falta (sin tipo de cambio) y el original no es 0, lo apunta. */
+function addMxn(totals, key, mxn, original) {
+	if (mxn === null || mxn === undefined) {
+		if (original) {
+			totals.missingMxn = true;
+		}
+		return;
+	}
+	totals[key] += mxn;
 }
 
 /** Suma lo que cuenta para el cobro: las canceladas y condonadas ya no se deben. */
@@ -177,6 +198,8 @@ function addToTotals(totals, live) {
 		totals.expected += live.expectedAmount__c || 0;
 		totals.matched += live.matchedAmount__c || 0;
 		totals.outstanding += live.outstandingAmount__c || 0;
+		addMxn(totals, "matchedMxn", live.matchedAmountMxn__c, live.matchedAmount__c);
+		addMxn(totals, "outstandingMxn", live.outstandingAmountMxn__c, live.outstandingAmount__c);
 		if (live.isEstimated__c) {
 			totals.estimated += live.expectedAmount__c || 0;
 		}
@@ -377,6 +400,7 @@ function groupRow(id, label, summary) {
 		matchedAmount__c: summary.totals.matched,
 		outstandingAmount__c: summary.totals.outstanding,
 		statusClass: "slds-text-title_bold",
+		amountClass: "slds-text-title_bold",
 		overdueClass: "",
 		daysOverdue: null
 	};
@@ -453,6 +477,97 @@ function rowsByInciso(entries) {
 		});
 }
 
+// Pólizas de largo plazo: una sola póliza de décadas que se paga año a año. Las cuotas se agrupan por
+// año de póliza, de aniversario a aniversario del inicio, que es como numera la aseguradora.
+
+function parseDay(isoDate) {
+	const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+	return { year, month, day };
+}
+
+function isLeap(year) {
+	return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/** Aniversario n del inicio. Un 29 de febrero cae el 28 en los años no bisiestos, igual que en Apex. */
+function anniversary(start, years) {
+	const year = start.year + years;
+	const day =
+		start.month === 2 && start.day === 29 && !isLeap(year) ? 28 : start.day;
+	return `${year}-${String(start.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** Años de póliza completos entre el inicio y una fecha (0 = primer año). */
+function policyYearIndex(start, isoDate) {
+	const day = isoDate.slice(0, 10);
+	let years = parseDay(day).year - start.year;
+	if (day < anniversary(start, years)) {
+		years -= 1;
+	}
+	return Math.max(years, 0);
+}
+
+/** "AAAA-MM-DD" como "dd/mm/aaaa". */
+export function dayMonthYear(isoDate) {
+	const [year, month, day] = isoDate.slice(0, 10).split("-");
+	return `${day}/${month}/${year}`;
+}
+
+function yearRow(index, start, entries, isCurrent) {
+	const summary = groupSummary(entries);
+	const from = dayMonthYear(anniversary(start, index));
+	const to = dayMonthYear(anniversary(start, index + 1));
+	const row = groupRow(
+		`anio-${index + 1}`,
+		`Año ${index + 1} · ${from} – ${to}${isCurrent ? " · en curso" : ""}${summary.text}`,
+		summary
+	);
+	row.yearNumber = index + 1;
+	row.hasOpen = entries.some(({ live }) =>
+		OPEN_STATUSES.includes(live.installmentStatus__c)
+	);
+	row.isCurrent = isCurrent;
+	return row;
+}
+
+/** Primer nivel el año de póliza; debajo, sus cuotas con los recibos que reemplazan. */
+function rowsByPolicyYear(entries, longTerm) {
+	const start = parseDay(longTerm.start);
+	const currentIndex = longTerm.today
+		? policyYearIndex(start, longTerm.today)
+		: null;
+	const byYear = new Map();
+	entries.forEach((entry) => {
+		const index = entry.live.dueDate__c
+			? policyYearIndex(start, entry.live.dueDate__c)
+			: 0;
+		if (!byYear.has(index)) {
+			byYear.set(index, []);
+		}
+		byYear.get(index).push(entry);
+	});
+	return [...byYear.entries()]
+		.sort((a, b) => a[0] - b[0])
+		.map(([index, group]) => {
+			const useCarrierNumber = carrierNumberingIsUsable(
+				group
+					.filter(
+						({ live }) => !CLOSED_STATUSES.includes(live.installmentStatus__c)
+					)
+					.map(({ origin }) => origin)
+			);
+			const row = yearRow(index, start, group, index === currentIndex);
+			row._children = group.map((entry) =>
+				liveRow(
+					entry,
+					labelFor(entry.origin, entry.live, useCarrierNumber) +
+						(entry.live.isEstimated__c ? " · Estimada" : "")
+				)
+			);
+			return row;
+		});
+}
+
 /**
  * Es una flotilla o colectiva si al menos un recibo apunta a un inciso. Sin ninguno, la pestaña es
  * la de siempre.
@@ -466,10 +581,12 @@ export function isFleet(records) {
 /**
  * @param {Array} records cuotas tal como las devuelve el controlador
  * @param {string} groupBy en una flotilla, "fecha" (por defecto) o "inciso"
- * @returns {{rows: Array, totals: Object, fleet: boolean}} filas para el tree-grid y totales de lo
- *          que cuenta; los totales no dependen de cómo se agrupe
+ * @param {{start: string, today: string}} [longTerm] en una póliza de largo plazo, su inicio y el día
+ *        de hoy ("AAAA-MM-DD"): las cuotas se agrupan por año de póliza
+ * @returns {{rows: Array, totals: Object, fleet: boolean, byYear: boolean}} filas para el tree-grid y
+ *          totales de lo que cuenta; los totales no dependen de cómo se agrupe
  */
-export function buildRows(records, groupBy) {
+export function buildRows(records, groupBy, longTerm) {
 	const list = records || [];
 	const entries = liveEntries(list);
 	const totals = emptyTotals();
@@ -478,7 +595,16 @@ export function buildRows(records, groupBy) {
 	if (isFleet(list)) {
 		const rows =
 			groupBy === "inciso" ? rowsByInciso(entries) : rowsByDate(entries);
-		return { rows, totals, fleet: true };
+		return { rows, totals, fleet: true, byYear: false };
+	}
+
+	if (longTerm && longTerm.start) {
+		return {
+			rows: rowsByPolicyYear(entries, longTerm),
+			totals,
+			fleet: false,
+			byYear: true
+		};
 	}
 
 	const useCarrierNumber = carrierNumberingIsUsable(
@@ -495,5 +621,5 @@ export function buildRows(records, groupBy) {
 				(entry.live.isEstimated__c ? " · Estimada" : "")
 		)
 	);
-	return { rows, totals, fleet: false };
+	return { rows, totals, fleet: false, byYear: false };
 }

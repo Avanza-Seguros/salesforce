@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Clabe_18_Digitos</fullName>
+    <active>true</active>
+    <description>La CLABE del reembolso son 18 dígitos (el dígito de control lo revisa la captura de siniestros).</description>
+    <errorConditionFormula>AND( NOT( ISBLANK( Clabe__c ) ), NOT( REGEX( Clabe__c, &quot;[0-9]{18}&quot; ) ) )</errorConditionFormula>
+    <errorDisplayField>Clabe__c</errorDisplayField>
+    <errorMessage>La CLABE son 18 dígitos, sin espacios ni guiones.</errorMessage>
+</ValidationRule>

@@ -36,18 +36,24 @@ const COLUMNS = [
 		label: "Prima",
 		fieldName: "premium",
 		type: "currency",
+		// Cada vigencia en su moneda; la UDI no tiene símbolo y sale «UDI 3,915.50».
+		typeAttributes: { currencyCode: { fieldName: "currencyCode" } },
 		cellAttributes: { alignment: "right" }
 	},
 	{
 		label: "Pagado",
 		fieldName: "paid",
 		type: "currency",
+		// Cada vigencia en su moneda; la UDI no tiene símbolo y sale «UDI 3,915.50».
+		typeAttributes: { currencyCode: { fieldName: "currencyCode" } },
 		cellAttributes: { alignment: "right" }
 	},
 	{
 		label: "Pendiente",
 		fieldName: "outstanding",
 		type: "currency",
+		// Cada vigencia en su moneda; la UDI no tiene símbolo y sale «UDI 3,915.50».
+		typeAttributes: { currencyCode: { fieldName: "currencyCode" } },
 		cellAttributes: { alignment: "right" }
 	},
 	{
@@ -63,10 +69,17 @@ const COLUMNS = [
 	}
 ];
 
+// Solo aparece si alguna vigencia es de largo plazo.
+const PREMIUM_PAYMENT_END_COLUMN = {
+	label: "Paga primas hasta",
+	fieldName: "premiumPaymentEndDate",
+	type: "date-local",
+	initialWidth: 140
+};
+
 export default class PolicyTerms extends NavigationMixin(LightningElement) {
 	@api recordId;
 
-	columns = COLUMNS;
 	rows = [];
 	error;
 
@@ -87,6 +100,19 @@ export default class PolicyTerms extends NavigationMixin(LightningElement) {
 		return this.rows.length > 0;
 	}
 
+	get isLongTerm() {
+		return this.rows.some((row) => !!row.premiumPaymentEndDate);
+	}
+
+	get columns() {
+		if (!this.isLongTerm) {
+			return COLUMNS;
+		}
+		const columns = [...COLUMNS];
+		columns.splice(4, 0, PREMIUM_PAYMENT_END_COLUMN);
+		return columns;
+	}
+
 	get isOnlyTerm() {
 		return this.rows.length === 1;
 	}
@@ -95,18 +121,24 @@ export default class PolicyTerms extends NavigationMixin(LightningElement) {
 		return this.hasRows ? `Vigencias (${this.rows.length})` : "Vigencias";
 	}
 
-	/** Los documentos de cada vigencia cuelgan de su propia póliza: se abre su lista de archivos. */
+	/**
+	 * Los documentos de cada vigencia cuelgan de su propia póliza. Se abren en el visor de archivos
+	 * y no en la lista relacionada, que solo existe si «Archivos» está en el formato del perfil.
+	 */
 	handleRowAction(event) {
 		if (event.detail.action.name !== "documents") {
 			return;
 		}
+		const documentIds = event.detail.row.documentIds || [];
+		if (!documentIds.length) {
+			return;
+		}
 		this[NavigationMixin.Navigate]({
-			type: "standard__recordRelationshipPage",
-			attributes: {
-				recordId: event.detail.row.policyId,
-				objectApiName: "InsurancePolicy",
-				relationshipApiName: "AttachedContentDocuments",
-				actionName: "view"
+			type: "standard__namedPage",
+			attributes: { pageName: "filePreview" },
+			state: {
+				recordIds: documentIds.join(","),
+				selectedRecordId: documentIds[0]
 			}
 		});
 	}
