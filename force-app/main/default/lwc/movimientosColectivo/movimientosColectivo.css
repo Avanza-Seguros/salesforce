@@ -713,3 +713,32 @@
 .mov-cambio-antes { color: #94a3b8; text-decoration: line-through; }
 .mov-cambio-despues { color: #0f172a; font-weight: 600; }
 .enlace-cambio { font-size: 0.75rem; }
+/* Adjuntar muchos archivos: avance y páginas de la tabla. */
+.varios-avance {
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: #f3f6fb;
+    border: 1px solid #d8e2f0;
+}
+.varios-avance-texto {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: #0b1f44;
+}
+.varios-avance-spinner {
+    position: relative;
+    display: inline-block;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+.varios-paginas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}

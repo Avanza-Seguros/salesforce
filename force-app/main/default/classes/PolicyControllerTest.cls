@@ -66,7 +66,7 @@ private class PolicyControllerTest {
      * @return Póliza insertada
      */
     static InsurancePolicy polizaValida(Id nameInsuredId, Id quoteId, Id oppId, String numero) {
-        InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = nameInsuredId, SourceQuoteId = quoteId,
+        InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = nameInsuredId, SourceQuoteId = quoteId,
             SourceOpportunityId = oppId, Status = 'Inicial', PremiumAmount = 1200, GrossWrittenPremium = 1392,
             PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now(),
             ExpirationDate = Datetime.now().addDays(365));
@@ -339,6 +339,28 @@ private class PolicyControllerTest {
     }
 
     /**
+     * @creation date: 03/12/2026
+     * @author: Sergio Uribe Toledo - Volestra
+     * @description: Valida que una póliza sin oportunidad de una empresa no cree a la empresa como asegurado.
+     * @return void
+     */
+    @isTest
+    static void testCrearParticipantesPoliza_empresaSinOportunidad() {
+        Quote q = [SELECT Id, OpportunityId FROM Quote LIMIT 1];
+        Account empresa = [SELECT Id FROM Account WHERE Name = 'Cuenta Póliza Test' LIMIT 1];
+        Id policyId = tryCreatePolicy(q.Id, empresa.Id);
+        Test.startTest();
+        // Sin oportunidad ni censo: la empresa contratante no se agrega como asegurado.
+        Integer n = PolicyController.crearParticipantesPoliza(policyId, null);
+        Test.stopTest();
+        System.assertEquals(false, PolicyController.esCuentaPersonal(empresa.Id), 'La cuenta de la empresa no es personal');
+        System.assertEquals(false, PolicyController.esCuentaPersonal(null), 'Sin cuenta no es personal');
+        System.assertEquals(0, n, 'No debe crear asegurados');
+        System.assertEquals(0, [SELECT COUNT() FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :policyId],
+            'La empresa no debe quedar como asegurado');
+    }
+
+    /**
      * @creation date: 17/09/2026
      * @author: Sergio Uribe Toledo - Volestra
      * @description: Valida que crearParticipantesPoliza no falle sin póliza.
@@ -483,7 +505,7 @@ private class PolicyControllerTest {
      */
     @isTest
     static void testCrearBeneficiariosDesdePdf() {
-        Account acc = CollectionsTestDataFactory.createInsuredAccount();
+        Account acc = DatosPruebaPolizas.createInsuredAccount();
         InsurancePolicy pol;
         pol = polizaValida(acc.Id, null, null, 'POL-BEN-001');
         Map<String, Object> d = (Map<String, Object>) JSON.deserializeUntyped(
@@ -514,7 +536,7 @@ private class PolicyControllerTest {
      */
     @isTest
     static void testAseguradoTambienBeneficiarioUnSoloRegistro() {
-        Account acc = CollectionsTestDataFactory.createInsuredAccount();
+        Account acc = DatosPruebaPolizas.createInsuredAccount();
         InsurancePolicy pol;
         try {
             pol = polizaValida(acc.Id, null, null, 'POL-BEN-002');
@@ -627,7 +649,7 @@ private class PolicyControllerTest {
      */
     @isTest
     static void testVincularBeneficiariosAGrupo() {
-        Account acc = CollectionsTestDataFactory.createInsuredAccount();
+        Account acc = DatosPruebaPolizas.createInsuredAccount();
         InsurancePolicy pol = polizaValida(acc.Id, null, null, 'POL-BEN-002');
         Contact titular = new Contact(FirstName = 'SOFIA', LastName = 'CORONA PADILLA', Sexo__c = 'Femenino', AccountId = acc.Id);
         insert titular;

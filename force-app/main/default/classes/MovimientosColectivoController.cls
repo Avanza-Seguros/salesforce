@@ -84,6 +84,8 @@ public inherited sharing class MovimientosColectivoController {
 				res.put('ubicaciones', MovimientosUbicacionesController.esUbicaciones(pol.Ramo__c));
 				res.put('nombre', pol.Name);
 				res.put('tipoContratacion', tipoContratacion(recordId));
+				// Clave del cliente: su plantilla de correo («<prefijo>_<ramo>_<cliente>») va antes que la general del ramo.
+				res.put('clientePlantilla', ParticipantesPolizaController.claveCliente(pol.NameInsuredId));
 				res.put('inicio', pol.EffectiveDate == null ? null : pol.EffectiveDate.date());
 				res.put('fin', pol.ExpirationDate == null ? null : pol.ExpirationDate.date());
 				res.put('polizaAnteriorId', pol.PriorPolicyId);

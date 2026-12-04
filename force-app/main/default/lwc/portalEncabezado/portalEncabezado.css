@@ -35,10 +35,7 @@
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; color: var(--en-tinta); }
 .logo:hover, .logo:focus { text-decoration: none; color: var(--en-tinta); }
 .logo:focus-visible { outline: 2px solid var(--en-azul); outline-offset: 4px; border-radius: 8px; }
-.logo_marca { width: 34px; height: 31px; }
-.logo_texto { display: flex; flex-direction: column; line-height: 1; }
-.logo_avanza { font-size: 18px; font-weight: 800; color: var(--en-tinta); }
-.logo_seguro { font-size: 15px; font-weight: 500; color: var(--en-texto); }
+.logo_imagen { display: block; width: 165px; height: auto; }
 
 /* Menú en píldora segmentada */
 .nav { flex: 0 1 auto; }
