@@ -4354,10 +4354,13 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         }
         this._colectivoPorCrear = r.vistas;
         const resumen = r.resumen || [];
-        const contratante = (resumen.find((x) => x.contratante) || {}).contratante || '';
-        // Cuenta: la que ya exista en Salesforce con el contratante o con el nombre de los archivos (HAND CLOUD en
+        // Contratantes de las cotizaciones: el principal de cada una primero y luego las demás empresas del documento
+        // (una cotización de grupo trae varias: PCE PARAGON, INGRASYS y FOXCONN).
+        const contratantes = [...resumen.map((x) => x.contratante), ...resumen.flatMap((x) => x.contratantes || [])];
+        // Cuenta: la que ya exista en Salesforce con algún contratante o con el nombre de los archivos (HAND CLOUD en
         // "23102026_PROPUESTA HAND CLOUD_GMG-17588_0.pdf"); si ninguna existe, se crea con el primer nombre.
-        const candidatos = [contratante, this.clienteComun(files), ...files.map((f) => this.clienteDesdeArchivo(f.name))].filter(Boolean);
+        const candidatos = [...new Set([...contratantes, this.clienteComun(files),
+            ...files.map((f) => this.clienteDesdeArchivo(f.name))].filter(Boolean))];
         const cuentaSf = await this.cuentaExistente(candidatos);
         const cliente = cuentaSf || candidatos[0] || '';
         // Tipo de negocio: si alguna cotización dice Reexpedición o Renovación, gana sobre "Nueva" (las aseguradoras
@@ -4422,10 +4425,11 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
     // Nombre del cliente en el nombre del archivo: quita fechas, folios y palabras de cotización
     // ("PR_GMM_HAND CLOUD_2026_RHC_v2.xlsm" -> "HAND CLOUD").
     clienteDesdeArchivo(nombre) {
-        const ruido = /^(propuesta|cotizacion|cotizaciones|poliza|renovacion|tarifa|tar|pr|nn|gmm|gmg|gm|vida|ap|danos|colectivo|colectiva|rhc|cp|cre|v\d+|final|de|del|la|el)$/i;
+        const ruido = /^(propuesta|cotizacion|cotizaciones|cot|poliza|renovacion|tarifa|tar|pr|nn|gmm|gmg|gm|vida|ap|danos|colectivo|colectiva|rhc|cp|cre|v\d+|final|de|del|la|el)$/i;
+        // Una sola palabra de 3 letras es una clave del folio ("COT-2026-GDL-GM-10-00396.pdf": COT, GDL), no un cliente.
         const partes = String(nombre || '').replace(/\.[^.]+$/, '').split(/[_\-–]+/)
             .map((seg) => seg.split(/\s+/).filter((w) => w && !/\d/.test(w) && !ruido.test(w)).join(' '))
-            .filter((seg) => seg.length >= 3);
+            .filter((seg) => seg.length >= 4);
         return partes.sort((a, b) => b.length - a.length)[0] || '';
     }
 
@@ -4557,7 +4561,8 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
         const base = String(fileName).replace(/\.[^.]+$/, '');
         const segs = base.split(/\s*-\s*/).map(s => s.trim()).filter(Boolean);
         const agente = segs.length >= 2 ? segs[1] : '';
-        return (agente && agente.length >= 3) ? agente : '';
+        // Un segmento con números es parte de un folio ("COT-2026-GDL-GM-10-00396.pdf"), no el nombre de un agente.
+        return (agente && agente.length >= 3 && !/\d/.test(agente)) ? agente : '';
     }
 
     async setDefaultAgente(d) {
