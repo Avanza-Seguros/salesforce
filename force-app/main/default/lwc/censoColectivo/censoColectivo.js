@@ -455,7 +455,8 @@ export default class CensoColectivo extends LightningElement {
     // ============================================================
     validar(datos) {
         // Normaliza, liga dependientes con su titular y marca errores/avisos (lógica compartida con Crear Póliza).
-        this.renglones = normalizarCenso(datos);
+        // En un archivo de movimientos, el titular de un dependiente puede no venir: se busca en la póliza por certificado.
+        this.renglones = normalizarCenso(datos, { titularEnPoliza: this.esLector });
         this.filtro = 'todos';
         this.pagina = 1;
         // Un archivo de movimientos (altas, bajas, cambios) complementa el censo: no lo reemplaza.

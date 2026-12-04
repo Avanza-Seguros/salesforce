@@ -470,8 +470,10 @@ function normalizarRenglon(d, usaMF, sexo12) {
  * Normaliza y valida los renglones del censo (de Excel, CSV o de la IA): nombre, fechas, edad, sexo,
  * parentesco y sueldo; liga cada dependiente con su titular (mismo certificado o núm. de empleado; si no, el
  * titular anterior) y marca errores y avisos. Devuelve los renglones con idx, esTitular, titularIndex, errores y avisos.
+ * Con opciones.titularEnPoliza (archivo de movimientos de una póliza), el dependiente con certificado cuyo titular no
+ * viene en el archivo queda sin titularIndex: su titular se busca en la póliza por ese certificado.
  */
-export function normalizarCenso(datos) {
+export function normalizarCenso(datos, opciones = {}) {
     // "M" es Mujer salvo que el archivo use M/F (Masculino/Femenino).
     const usaMF = datos.some((d) => ['f', 'femenino', 'fem'].includes(fold(d.sexo)));
     const sexo12 = sexoPorCodigo(datos);
@@ -496,9 +498,15 @@ export function normalizarCenso(datos) {
                     t = porLlave[fold(k)] ?? porLlave[base];
                 }
             });
-            r.titularIndex = t ?? ultimoTitular;
+            const llaveTitular = r.certificado || r.numEmpleado;
+            r.titularIndex = t ?? (opciones.titularEnPoliza && llaveTitular ? null : ultimoTitular);
             if (r.titularIndex === null || r.titularIndex === undefined) {
-                r.errores.push('Dependiente sin titular antes de él');
+                if (opciones.titularEnPoliza && llaveTitular) {
+                    r.titularIndex = null;
+                    r.avisos.push(`Su titular no viene en el archivo: se busca en la póliza por el certificado ${llaveTitular}`);
+                } else {
+                    r.errores.push('Dependiente sin titular antes de él');
+                }
             } else {
                 const tit = renglones[r.titularIndex];
                 r.titularNombre = tit.nombreCompleto;

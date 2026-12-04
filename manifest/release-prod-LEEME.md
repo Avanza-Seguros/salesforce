@@ -287,6 +287,9 @@ Lo que trajeron:
   - La tabla de atrás ya no se vuelve a armar en cada tecla.
   - A quién se envía, la plantilla de cada uno y las bajas se calculan una vez.
   - Lo que se escribe en las copias y en los correos de las bajas se aplica al dejar de escribir.
+- **Desplegado el 04/12/2026** (`0AfUn000001SMZhKAO`, 5 componentes, 35 de 35 pruebas): carga de movimientos con dependientes cuyo titular no viene en el archivo.
+  - El dependiente se liga al titular vigente de la póliza con su mismo certificado, aunque traiga sufijo (102614-01). Cambiaron `MovimientosColectivoController`, `clasificadorArchivos` y `censoColectivo`.
+  - Si no hay titular con ese certificado o hay más de uno, el dependiente no se propone. Tampoco se propone un titular nuevo con el certificado de uno vigente: no hay dos titulares por certificado. `movimientosColectivo` muestra el motivo.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 

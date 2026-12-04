@@ -2216,6 +2216,14 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 this.dispatchEvent(new ShowToastEvent({ title: 'No encontrados en la póliza', variant: 'warning', mode: 'sticky',
                     message: `${sinId.length} personas del archivo no están en la póliza y no traen certificado ni fecha de nacimiento, por lo que no se darán de alta: ${nombres}.` }));
             }
+            // Altas que no se proponen por su titular: dependiente sin titular en el archivo ni en la póliza, o un segundo
+            // titular con el certificado de uno vigente.
+            const sinTitular = r.sinTitular || [];
+            if (sinTitular.length) {
+                const detalle = sinTitular.slice(0, 5).map((x) => `${x.nombre}: ${x.motivo}`).join('; ') + (sinTitular.length > 5 ? `; y ${sinTitular.length - 5} más` : '');
+                this.dispatchEvent(new ShowToastEvent({ title: 'Altas sin titular', variant: 'warning', mode: 'sticky',
+                    message: `${sinTitular.length} ${sinTitular.length === 1 ? 'alta no se propone' : 'altas no se proponen'} por su titular: ${detalle}.` }));
+            }
             // Correos de dependientes sin contacto: no hay dónde guardarlos y se omiten.
             if (r.correosOmitidos) {
                 this.dispatchEvent(new ShowToastEvent({ title: 'Correos omitidos', variant: 'warning', mode: 'sticky',

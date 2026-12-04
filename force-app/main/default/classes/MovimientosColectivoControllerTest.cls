@@ -558,6 +558,35 @@ private class MovimientosColectivoControllerTest {
 		System.assertEquals(0, r.get('sinCambios'), 'No se cuenta como sin cambios');
 	}
 
+	// Dependientes sin su titular en el archivo: se ligan al titular vigente de su certificado. Sin titular con ese
+	// certificado no se proponen, y un titular nuevo con el certificado de uno vigente tampoco (no hay dos titulares).
+	@isTest
+	static void testDependienteConTitularEnPoliza() {
+		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
+		String archivo = JSON.serialize(new List<Object>{
+			new Map<String, Object>{ 'fila' => 2, 'nombreCompleto' => 'Luis Gómez Ruiz', 'parentesco' => 'Hijo', 'certificado' => '0000000002',
+				'fechaNacimiento' => '2026-11-21', 'movimiento' => 'Alta' },
+			new Map<String, Object>{ 'fila' => 3, 'nombreCompleto' => 'Ana Gómez Ruiz', 'parentesco' => 'Hija', 'certificado' => '002-01',
+				'fechaNacimiento' => '2024-01-10', 'movimiento' => 'Alta' },
+			new Map<String, Object>{ 'fila' => 4, 'nombreCompleto' => 'Sin Titular Prueba', 'parentesco' => 'Hijo', 'certificado' => '999',
+				'fechaNacimiento' => '2025-02-01', 'movimiento' => 'Alta' },
+			new Map<String, Object>{ 'fila' => 5, 'nombreCompleto' => 'Otro Titular Prueba', 'parentesco' => 'Titular', 'certificado' => '001',
+				'fechaNacimiento' => '1985-02-01', 'movimiento' => 'Alta' }
+		});
+		Map<String, Object> r = MovimientosColectivoController.compararArchivo(pol.Id, archivo, false);
+		List<Object> altas = (List<Object>) r.get('altas');
+		System.assertEquals(2, altas.size(), 'Solo los dos dependientes de Pedro: ' + r);
+		Id pedro = participante(pol.Id, 'Pedro%');
+		for (Object o : altas) {
+			System.assertEquals(pedro, Id.valueOf((String) ((Map<String, Object>) o).get('titularId')), 'Ligado a su titular por certificado');
+		}
+		List<Object> sinTitular = (List<Object>) r.get('sinTitular');
+		System.assertEquals(2, sinTitular.size(), 'El dependiente sin titular y el segundo titular del certificado 001');
+		String motivos = JSON.serialize(sinTitular);
+		System.assert(motivos.contains('no hay un titular vigente con el certificado 999'), motivos);
+		System.assert(motivos.contains('ya hay un titular con el certificado 001'), motivos);
+	}
+
 	@isTest
 	static void testCambioDeNombreYFecha() {
 		InsurancePolicy pol = [SELECT Id FROM InsurancePolicy WHERE Name = 'POL-MOV-1'];
