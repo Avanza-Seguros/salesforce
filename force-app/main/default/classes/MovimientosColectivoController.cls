@@ -227,6 +227,8 @@ public inherited sharing class MovimientosColectivoController {
 		Map<String, Map<String, Object>> porNombre = new Map<String, Map<String, Object>>();
 		Map<String, Map<String, Object>> porRfc = new Map<String, Map<String, Object>>();
 		Map<String, List<Map<String, Object>>> porCert = new Map<String, List<Map<String, Object>>>();
+		// Titulares vigentes por certificado: el dependiente cuyo titular no viene en el archivo se liga al de su certificado.
+		Map<String, List<Map<String, Object>>> titularesPorCert = new Map<String, List<Map<String, Object>>>();
 		for (Map<String, Object> a : base) {
 			String n = llaveNombre((String) a.get('nombre'));
 			porCertNombre.put(cert((String) a.get('certificado')) + '|' + n, a);
@@ -237,6 +239,10 @@ public inherited sharing class MovimientosColectivoController {
 			if (String.isNotBlank(c)) {
 				if (!porCert.containsKey(c)) { porCert.put(c, new List<Map<String, Object>>()); }
 				porCert.get(c).add(a);
+				if (a.get('titularId') == null) {
+					if (!titularesPorCert.containsKey(c)) { titularesPorCert.put(c, new List<Map<String, Object>>()); }
+					titularesPorCert.get(c).add(a);
+				}
 			}
 		}
 
@@ -350,10 +356,37 @@ public inherited sharing class MovimientosColectivoController {
 			});
 		}
 
+		// Altas que no se proponen por su titular: dependiente sin titular en el archivo ni en la póliza, o un segundo
+		// titular con el certificado de uno vigente (no puede haber dos titulares con el mismo certificado).
+		List<Object> sinTitular = new List<Object>();
+		Set<String> certsTitularesArchivo = new Set<String>();
 		List<Object> altasRes = new List<Object>();
 		for (Object o : altas) {
 			Integer i = (Integer) o;
 			CensoColectivoController.MiembroEntrada e = entrada[i];
+			Integer fila = e.fila != null ? e.fila : i + 1;
+			String c = cert(e.certificado);
+			Boolean dependiente = String.isNotBlank(e.parentesco) && e.parentesco != 'Titular';
+			// El certificado del dependiente puede traer un sufijo (102614-01): se busca también el del titular (102614).
+			String cBase = String.isBlank(c) ? c : c.split('[-/]')[0];
+			List<Map<String, Object>> titularesCert = String.isNotBlank(c) && titularesPorCert.containsKey(c) ? titularesPorCert.get(c)
+				: (dependiente && String.isNotBlank(cBase) && titularesPorCert.containsKey(cBase) ? titularesPorCert.get(cBase) : new List<Map<String, Object>>());
+			if (!dependiente && String.isNotBlank(c) && (!titularesCert.isEmpty() || certsTitularesArchivo.contains(c))) {
+				sinTitular.add(new Map<String, Object>{ 'fila' => fila, 'nombre' => nombreDe(e), 'certificado' => e.certificado,
+					'motivo' => 'ya hay un titular con el certificado ' + e.certificado
+						+ (titularesCert.isEmpty() ? ' en el archivo' : ' (' + titularesCert[0].get('nombre') + ')') });
+				continue;
+			}
+			if (!dependiente && String.isNotBlank(c)) { certsTitularesArchivo.add(c); }
+			Boolean titularEnArchivo = e.titularIndex != null && e.titularIndex >= 0 && e.titularIndex < entrada.size();
+			// Dependiente cuyo titular no viene en el archivo: el titular vigente con su certificado (debe ser uno solo).
+			if (dependiente && !titularEnArchivo && titularesCert.size() != 1) {
+				sinTitular.add(new Map<String, Object>{ 'fila' => fila, 'nombre' => nombreDe(e), 'certificado' => e.certificado,
+					'motivo' => String.isBlank(c) ? 'no trae certificado para buscar a su titular'
+						: (titularesCert.isEmpty() ? 'no hay un titular vigente con el certificado ' + e.certificado
+							: 'hay ' + titularesCert.size() + ' titulares con el certificado ' + e.certificado) });
+				continue;
+			}
 			Map<String, Object> alta = new Map<String, Object>{
 				'ref' => i, 'nombre' => nombreDe(e), 'parentesco' => String.isBlank(e.parentesco) ? 'Titular' : e.parentesco,
 				'certificado' => e.certificado, 'categoria' => e.categoria, 'fechaNacimiento' => e.fechaNacimiento,
@@ -365,10 +398,13 @@ public inherited sharing class MovimientosColectivoController {
 				alta.put('comoCambio', true);
 				alta.put('diferencias', diferencias(new Map<String, Object>(), e));
 			}
-			if (e.titularIndex != null && e.titularIndex >= 0 && e.titularIndex < entrada.size()) {
+			if (titularEnArchivo) {
 				alta.put('titularNombre', nombreDe(entrada[e.titularIndex]));
 				if (encontrado.containsKey(e.titularIndex)) { alta.put('titularId', encontrado.get(e.titularIndex)); }
 				else { alta.put('titularRef', e.titularIndex); }
+			} else if (dependiente) {
+				alta.put('titularNombre', titularesCert[0].get('nombre'));
+				alta.put('titularId', titularesCert[0].get('id'));
 			}
 			altasRes.add(alta);
 		}
@@ -386,7 +422,7 @@ public inherited sharing class MovimientosColectivoController {
 		}
 		return new Map<String, Object>{ 'altas' => altasRes, 'bajas' => bajas, 'cambios' => cambios, 'sinCambios' => sinCambios,
 			'noEncontrados' => noEncontrados, 'duplicados' => duplicados, 'correosOmitidos' => correosOmitidos,
-			'sinIdentificar' => sinIdentificar };
+			'sinIdentificar' => sinIdentificar, 'sinTitular' => sinTitular };
 	}
 
 	/**
