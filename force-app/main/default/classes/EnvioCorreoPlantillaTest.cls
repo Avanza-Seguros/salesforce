@@ -9,13 +9,19 @@
 private class EnvioCorreoPlantillaTest {
 
 	private static final String PLANTILLA = 'Prueba_EnvioCorreoPlantilla_Test';
+	private static final String PLANTILLA_RESPUESTA = 'Prueba_EnvioCorreoPlantilla_Resp_Test';
 
 	@testSetup
 	static void datos() {
 		System.runAs(new User(Id = UserInfo.getUserId())) {
-			insert new EmailTemplate(Name = 'Prueba envío', DeveloperName = PLANTILLA, TemplateType = 'text',
-				FolderId = UserInfo.getUserId(), Subject = 'Póliza {!Contact.FirstName}', Body = 'Hola {!Contact.FirstName}',
-				IsActive = true);
+			insert new List<EmailTemplate>{
+				new EmailTemplate(Name = 'Prueba envío', DeveloperName = PLANTILLA, TemplateType = 'text',
+					FolderId = UserInfo.getUserId(), Subject = 'Póliza {!Contact.FirstName}', Body = 'Hola {!Contact.FirstName}',
+					IsActive = true),
+				new EmailTemplate(Name = 'Prueba respuesta', DeveloperName = PLANTILLA_RESPUESTA, TemplateType = 'text',
+					FolderId = UserInfo.getUserId(), Subject = '{{NOMBRE}}, elige',
+					Body = 'Contrata: {{LINK_RESPUESTA_CONTRATAR}} Cancela: {{LINK_RESPUESTA_CANCELAR}}', IsActive = true)
+			};
 		}
 		Contact c = new Contact(FirstName = 'Ana', LastName = 'López', Email = 'ana.lopez@ejemplo.com');
 		insert c;
@@ -49,6 +55,60 @@ private class EnvioCorreoPlantillaTest {
 			System.assertEquals(1, correos, 'Debe enviarse un solo correo');
 			System.assert(rs[1].mensaje.startsWith('Ya se había enviado'), rs[1].mensaje);
 		}
+	}
+
+	// Dos plantillas a la misma dirección en la misma transacción: se envían las dos.
+	@isTest
+	static void dosPlantillasALaMismaDireccion() {
+		Contact c = [SELECT Id FROM Contact LIMIT 1];
+		EnvioCorreoPlantilla.Solicitud otra = solicitud(c, 'ana.lopez@ejemplo.com');
+		otra.plantilla = PLANTILLA_RESPUESTA;
+		Test.startTest();
+		List<EnvioCorreoPlantilla.Resultado> rs = EnvioCorreoPlantilla.enviar(new List<EnvioCorreoPlantilla.Solicitud>{
+			solicitud(c, 'ana.lopez@ejemplo.com'), otra
+		});
+		Integer correos = Limits.getEmailInvocations();
+		Test.stopTest();
+		if (rs[0].enviado && rs[1].enviado) {
+			System.assertEquals(2, correos, 'Una por plantilla');
+			System.assert(!rs[1].mensaje.startsWith('Ya se había enviado'), rs[1].mensaje);
+		}
+	}
+
+	// Plantilla con botones de respuesta: crea el registro de la respuesta y manda la copia.
+	@isTest
+	static void conBotonesCreaLaRespuestaYMandaCopia() {
+		Contact c = [SELECT Id FROM Contact LIMIT 1];
+		EnvioCorreoPlantilla.Solicitud s = solicitud(c, 'abraham@ejemplo.com');
+		s.plantilla = PLANTILLA_RESPUESTA;
+		s.adjuntarArchivos = false;
+		s.copia = 'sergio@ejemplo.com, otro@ejemplo.com';
+		Test.startTest();
+		EnvioCorreoPlantilla.Resultado r = EnvioCorreoPlantilla.enviar(new List<EnvioCorreoPlantilla.Solicitud>{ s })[0];
+		Test.stopTest();
+		List<Respuesta_Correo__c> rs = [SELECT Token__c, Correo__c, Plantilla__c, Contacto__c, Fecha_Envio__c FROM Respuesta_Correo__c];
+		if (r.enviado) {
+			System.assertEquals(1, rs.size(), r.mensaje);
+			System.assertEquals('abraham@ejemplo.com', rs[0].Correo__c);
+			System.assertEquals(PLANTILLA_RESPUESTA, rs[0].Plantilla__c);
+			System.assertEquals(c.Id, rs[0].Contacto__c);
+			System.assertEquals(32, rs[0].Token__c.length());
+			System.assert(r.mensaje.contains('con copia a sergio@ejemplo.com, otro@ejemplo.com'), r.mensaje);
+		} else {
+			System.assertEquals(0, rs.size(), 'Si no sale el correo, su respuesta se borra: ' + r.mensaje);
+		}
+	}
+
+	@isTest
+	static void respuestaYDirecciones() {
+		Contact c = [SELECT Id FROM Contact LIMIT 1];
+		EnvioCorreoPlantilla.Solicitud s = solicitud(c, 'ana.lopez@ejemplo.com');
+		Respuesta_Correo__c r = EnvioCorreoPlantilla.respuesta(s, 'ana.lopez@ejemplo.com');
+		System.assertEquals(c.Id, r.Contacto__c);
+		System.assertEquals(null, r.Poliza__c);
+		System.assertEquals(PLANTILLA, r.Plantilla__c);
+		System.assertEquals(new List<String>{ 'a@x.com', 'b@x.com', 'c@x.com' }, EnvioCorreoPlantilla.direcciones(' a@x.com, b@x.com;c@x.com '));
+		System.assert(EnvioCorreoPlantilla.direcciones(null).isEmpty());
 	}
 
 	// Plantilla con marcadores {{...}}: se llenan con el contacto; sin marcadores no cambia.

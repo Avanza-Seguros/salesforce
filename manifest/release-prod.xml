@@ -606,6 +606,7 @@
         <members>Enviar_Correo_Oportunidad</members>
         <members>Envio_Carta_Remanente_Foxconn</members>
         <members>Envio_Carta_Remanente_Foxconn_Ingrasys_FII</members>
+        <members>Envio_Derecho_Conversion_Luxoft</members>
         <members>Quote_Stage_Accepted</members>
         <members>Set_PriceBook</members>
         <members>Solicitud_Movimientos_Aviso</members>

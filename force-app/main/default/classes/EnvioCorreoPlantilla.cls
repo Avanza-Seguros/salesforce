@@ -6,6 +6,8 @@
  *   @description: Acción para Flows que envía una plantilla de correo UNA sola vez a una dirección (sin mandarla
  *                 además al contacto/usuario de la plantilla, que duplicaba el correo) y, si se pide, con los archivos
  *                 del registro adjuntos.
+ *                 Puede llevar copia. Si la plantilla tiene botones de respuesta ({{LINK_RESPUESTA_<OPCION>}}), el correo
+ *                 lleva su propia liga y se crea su registro de Respuesta a correo (ver RespuestaCorreoController).
  */
 public with sharing class EnvioCorreoPlantilla {
 
@@ -29,6 +31,8 @@ public with sharing class EnvioCorreoPlantilla {
 		public String remitente;
 		@InvocableVariable(label='Prompt de IA que redacta el correo (opcional)' description='Nombre API del prompt de Prompt Builder (por ejemplo Correo_Cotizacion_Cliente). Si la IA falla se usa la plantilla.')
 		public String promptIA;
+		@InvocableVariable(label='Copia (opcional)' description='Correos separados por coma.')
+		public String copia;
 	}
 
 	public class Resultado {
@@ -61,7 +65,7 @@ public with sharing class EnvioCorreoPlantilla {
 				if (String.isBlank(correo)) {
 					r.mensaje = 'El destinatario no tiene correo.';
 				} else {
-					String llave = (correo + '|' + s.registroId).toLowerCase();
+					String llave = (correo + '|' + s.registroId + '|' + s.plantilla).toLowerCase();
 					if (enviados.contains(llave)) {
 						r.enviado = true;
 						r.mensaje = 'Ya se había enviado a ' + correo + '.';
@@ -133,13 +137,23 @@ public with sharing class EnvioCorreoPlantilla {
 				m = null;
 			}
 		}
+		Respuesta_Correo__c respuesta = null;
 		if (m == null) {
 			m = renderizar(tpls[0].Id, s.destinatarioId, s.registroId);
-			conMarcadores(m, s.destinatarioId, s.registroId);
+			// Botones de respuesta ({{LINK_RESPUESTA_...}}): el correo lleva su propia liga y su registro.
+			Map<String, String> opciones = RespuestaCorreoController.opciones(new List<String>{ m.getHtmlBody(), m.getPlainTextBody() });
+			Map<String, String> ligas = null;
+			if (!opciones.isEmpty()) {
+				respuesta = respuesta(s, correo);
+				ligas = RespuestaCorreoController.ligas(RespuestaCorreoController.ligaBase(), respuesta.Token__c, opciones);
+			}
+			conMarcadores(m, s.destinatarioId, s.registroId, ligas);
 		}
 		if (deAuto == null && m.getHtmlBody() != null) { m.setHtmlBody(conRamo(m.getHtmlBody(), ramoDe(s.registroId))); }
 		// Solo a la dirección: sin setTargetObjectId, que lo mandaría otra vez al contacto/usuario.
 		m.setToAddresses(new List<String>{ correo });
+		List<String> copias = direcciones(s.copia);
+		if (!copias.isEmpty()) { m.setCcAddresses(copias); }
 		m.setSaveAsActivity(false);
 		if (String.isNotBlank(s.remitente)) {
 			List<OrgWideEmailAddress> owe = [SELECT Id FROM OrgWideEmailAddress WHERE Address = :s.remitente LIMIT 1];
@@ -147,10 +161,52 @@ public with sharing class EnvioCorreoPlantilla {
 		}
 		if (!adjuntos.isEmpty()) { m.setFileAttachments(adjuntos); }
 		Integer adjuntados = adjuntos.size();
-		Messaging.SendEmailResult res = Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ m }, false)[0];
-		if (!res.isSuccess()) { throw new CorreoException(res.getErrors()[0].getMessage()); }
+		if (respuesta != null) { insert respuesta; }
+		Messaging.SendEmailResult res;
+		try {
+			res = Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ m }, false)[0];
+		} catch (Exception e) {
+			if (respuesta != null) { Database.delete(respuesta, false); }
+			throw e;
+		}
+		if (!res.isSuccess()) {
+			if (respuesta != null) { Database.delete(respuesta, false); }
+			throw new CorreoException(res.getErrors()[0].getMessage());
+		}
 		if (deAuto != null) { CorreoCotizacionAuto.seguimiento(s.registroId); }
-		return 'Correo enviado a ' + correo + redaccion + ' con ' + adjuntados + ' PDF(s) adjunto(s)' + aviso + '.';
+		return 'Correo enviado a ' + correo + (copias.isEmpty() ? '' : ' con copia a ' + String.join(copias, ', ')) + redaccion
+			+ ' con ' + adjuntados + ' PDF(s) adjunto(s)' + aviso + (respuesta != null ? '; su respuesta queda en ' + respuesta.Id : '') + '.';
+	}
+
+	/**
+	 * @creation date: 04/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Registro de Respuesta a correo de un envío con botones de respuesta (todavía sin guardar).
+	 * @param s: solicitud (plantilla, destinatario y registro).
+	 * @param correo: dirección a la que se envía.
+	 * @return el registro con su código aleatorio.
+	 */
+	@TestVisible
+	private static Respuesta_Correo__c respuesta(Solicitud s, String correo) {
+		Respuesta_Correo__c r = new Respuesta_Correo__c(Token__c = RespuestaCorreoController.nuevoCodigo(), Correo__c = correo,
+			Plantilla__c = s.plantilla, Fecha_Envio__c = Datetime.now());
+		if (s.destinatarioId != null && s.destinatarioId.getSObjectType() == Contact.SObjectType) { r.Contacto__c = s.destinatarioId; }
+		if (s.registroId != null && s.registroId.getSObjectType() == InsurancePolicy.SObjectType) {
+			r.Poliza__c = s.registroId;
+			for (InsurancePolicy p : [SELECT NameInsuredId FROM InsurancePolicy WHERE Id = :s.registroId LIMIT 1]) { r.Cuenta__c = p.NameInsuredId; }
+		}
+		return r;
+	}
+
+	// Correos separados por coma, punto y coma o espacios.
+	@TestVisible
+	private static List<String> direcciones(String texto) {
+		List<String> r = new List<String>();
+		if (String.isBlank(texto)) { return r; }
+		for (String d : texto.split('[,;\\s]+')) {
+			if (String.isNotBlank(d)) { r.add(d.trim()); }
+		}
+		return r;
 	}
 
 	/**
@@ -257,10 +313,16 @@ public with sharing class EnvioCorreoPlantilla {
 	 */
 	@TestVisible
 	private static void conMarcadores(Messaging.SingleEmailMessage m, Id destinatarioId, Id registroId) {
+		conMarcadores(m, destinatarioId, registroId, null);
+	}
+
+	// Igual, con valores extra (las ligas de respuesta del correo).
+	private static void conMarcadores(Messaging.SingleEmailMessage m, Id destinatarioId, Id registroId, Map<String, String> extra) {
 		Boolean hay = (m.getSubject() != null && m.getSubject().contains('{{')) || (m.getHtmlBody() != null && m.getHtmlBody().contains('{{'))
 			|| (m.getPlainTextBody() != null && m.getPlainTextBody().contains('{{'));
 		if (!hay) { return; }
 		Map<String, String> v = marcadores(destinatarioId, registroId);
+		if (extra != null) { v.putAll(extra); }
 		m.setSubject(PlantillaCorreo.llenar(m.getSubject(), v, null, false));
 		if (m.getHtmlBody() != null) { m.setHtmlBody(PlantillaCorreo.llenar(m.getHtmlBody(), v, null, true)); }
 		if (m.getPlainTextBody() != null) { m.setPlainTextBody(PlantillaCorreo.llenar(m.getPlainTextBody(), v, null, false)); }

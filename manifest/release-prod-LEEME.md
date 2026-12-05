@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 704 (`validar-uat.xml`, 698): 679 (673) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación») y 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026.
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 706 (`validar-uat.xml`, 700): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, y el flujo `Envio_Derecho_Conversion_Luxoft`.
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -344,5 +344,20 @@ Hecho el 04/12/2026. **Desplegado en DEV** (`0AfVE00000Qmu7N0AR`) **y en UAT** (
 - **Página pública:** `RespuestaCorreo`, en el sitio Avanza Empresas (`https://…/empresas/RespuestaCorreo?t=<código>&o=Contratar`). Al abrirse no guarda nada, porque los filtros de correo corporativo abren las ligas solos. Pide confirmar y guarda al dar clic en **Confirmar**. Si el asegurado cambia de opinión, queda la última respuesta y el campo Historial guarda todas. Con `&l=en` (plantilla en inglés), la página sale en inglés. Una liga alterada o inventada muestra «Esta liga no es válida».
 - **Usuario invitado:** al perfil «Avanza Empresas Profile» solo se le agregó la página `RespuestaCorreo` y la clase `RespuestaCorreoController`. El archivo del perfil en la rama solo lleva eso. La clase es sin sharing y solo llega al registro de su código.
 - **Para consultarlo:** pestaña «Respuestas a correos», con las vistas Todas, Quieren contratar, Quieren cancelar y Sin respuesta. Los reportes salen del tipo estándar del objeto. Hace falta el conjunto de permisos **`Respuestas_Correo`**, que da lectura y permite corregir la respuesta a mano. En DEV y UAT ya está asignado a Administrador Avanza.
-- **Falta en PROD:** asignar `Respuestas_Correo` a quien más vaya a consultar y crear el flujo de envío de Luxoft (o lanzar `EnvioPlantillaCliente` desde uno).
+- **Falta en PROD:** asignar `Respuestas_Correo` a quien más vaya a consultar.
+
+### Flujo de envío de Luxoft
+
+Hecho el 04/12/2026. Luxoft (`Luxoft Mexico, S.A. de C.V.`, cuenta `0018a00001u6uMSAAY` de PROD) no tiene pólizas en Salesforce, así que por ahora el correo no va a los asegurados: el usuario pidió mandar las dos plantillas solo a abraham.gonzalez@avanzaseguro.com con copia a sergio.uribe@volestra.com.
+
+- **Flujo:** «Envío derecho de conversión Luxoft» (`Envio_Derecho_Conversion_Luxoft`), programado una sola vez y **sin activar** (borrador). Inicio provisional: 05/12/2026 a las 09:00 (hora de México); hay que confirmarlo en Flow Builder antes de activarlo.
+  - Busca al usuario con el correo de Abraham para el nombre del saludo. En DEV y UAT no lo encuentra y el correo sale sin nombre.
+  - Envía `Derecho_Conversion_Luxoft_ES` y luego `Derecho_Conversion_Luxoft_EN` con la acción «Enviar correo con plantilla» (`EnvioCorreoPlantilla`), desde info@avanzaseguro.com.
+  - Cada correo lleva sus propias ligas de respuesta y crea su registro en «Respuestas a correos». La copia recibe el mismo correo, así que una respuesta de Abraham o de Sergio queda en el mismo registro.
+- **Cambios en `EnvioCorreoPlantilla`:**
+  - Campo nuevo «Copia (opcional)», con correos separados por coma.
+  - Si la plantilla tiene `{{LINK_RESPUESTA_<OPCION>}}`, crea el registro de Respuesta a correo y llena las ligas, igual que `EnvioPlantillaClienteBatch`. Si el correo no sale, el registro se borra.
+  - La misma dirección ya no se omite cuando en la misma transacción se le envía otra plantilla (antes solo se veía la dirección y el registro).
+- **DEV** (`0AfVE00000Qn2kr0AB`) **y UAT** (`0AfcU00000CVZIlSAP`): desplegados la acción, su prueba y el flujo, con 9 de 9 pruebas. Ahí la prueba conserva `CollectionsTestDataFactory` en lugar de `DatosPruebaPolizas`, como ya la tenían.
+- **PROD:** desplegado el 04/12/2026 (validación `0AfUn000001SNIrKAO`, Quick Deploy `0AfUn000001SNKTKA4`), con 9 de 9 pruebas. El flujo quedó sin activar (versión `301Un00000uDwCQIA0`). Antes, PROD tenía `EnvioCorreoPlantilla` y su prueba iguales a la rama; respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-04-antes-de-flujo-luxoft`.
 
