@@ -55,7 +55,7 @@ public inherited sharing class ParticipantesPolizaController {
 			}
 			// Los archivos de la póliza (carátula, endosos) se muestran también en el contratante.
 			conArchivos.add(pol.Id);
-			Map<Id, List<Map<String, Object>>> archivos = archivosDe(conArchivos);
+			Map<Id, List<Map<String, Object>>> archivos = archivosDe(conArchivos, false);
 
 			Map<String, String> roles = etiquetas(InsurancePolicyParticipant.Role.getDescribe());
 			Map<String, String> parentescos = etiquetas(InsurancePolicyParticipant.RelationshipToInsured.getDescribe());
@@ -112,29 +112,55 @@ public inherited sharing class ParticipantesPolizaController {
 		}
 	}
 
+	// Registros por consulta de ContentDocumentLink: con más de 2000 Ids en un IN solo responde por los primeros.
+	@TestVisible private static final Integer BLOQUE_ENLACES = 1000;
+
 	/**
 	 * @creation date: 10/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Archivos (Salesforce Files) adjuntos a cada registro, del más reciente al más antiguo.
 	 * @param ids: contactos, cuentas y participantes.
-	 * @return Id del registro -> archivos {id, titulo, tipo, tamano, fecha}.
+	 * @return Id del registro -> archivos {id, titulo, tipo, tamano, fecha, creado, descripcion}.
 	 */
 	public static Map<Id, List<Map<String, Object>>> archivosDe(Set<Id> ids) {
+		return archivosDe(ids, true);
+	}
+
+	/**
+	 * @creation date: 07/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Archivos de cada registro, sin tope de filas y por bloques de Ids (antes, con LIMIT 2000 y un solo IN,
+	 *               en una póliza grande solo unos 2000 registros traían sus archivos).
+	 * @param ids: contactos, cuentas y participantes.
+	 * @param completo: false para la pestaña Participantes (solo id, titulo, tipo, tamano y fecha, para no cargar memoria);
+	 *        true agrega creado y descripcion, que usa el correo a asegurados para elegir los adjuntos.
+	 * @return Id del registro -> archivos.
+	 */
+	public static Map<Id, List<Map<String, Object>>> archivosDe(Set<Id> ids, Boolean completo) {
 		Map<Id, List<Map<String, Object>>> r = new Map<Id, List<Map<String, Object>>>();
 		ids.remove(null);
-		if (ids.isEmpty()) { return r; }
-		for (ContentDocumentLink l : [
-			SELECT LinkedEntityId, ContentDocumentId, ContentDocument.Title, ContentDocument.FileExtension,
-				ContentDocument.ContentSize, ContentDocument.LastModifiedDate, ContentDocument.CreatedDate, ContentDocument.Description
-			FROM ContentDocumentLink WHERE LinkedEntityId IN :ids
-			ORDER BY ContentDocument.LastModifiedDate DESC LIMIT 2000
-		]) {
-			if (!r.containsKey(l.LinkedEntityId)) { r.put(l.LinkedEntityId, new List<Map<String, Object>>()); }
-			r.get(l.LinkedEntityId).add(new Map<String, Object>{
-				'id' => l.ContentDocumentId, 'titulo' => l.ContentDocument.Title, 'tipo' => l.ContentDocument.FileExtension,
-				'tamano' => l.ContentDocument.ContentSize, 'creado' => l.ContentDocument.CreatedDate, 'descripcion' => l.ContentDocument.Description,
-				'fecha' => l.ContentDocument.LastModifiedDate == null ? null : l.ContentDocument.LastModifiedDate.date()
-			});
+		List<Id> lista = new List<Id>(ids);
+		for (Integer i = 0; i < lista.size(); i += BLOQUE_ENLACES) {
+			List<Id> bloque = new List<Id>();
+			for (Integer k = i; k < Math.min(i + BLOQUE_ENLACES, lista.size()); k++) { bloque.add(lista[k]); }
+			for (ContentDocumentLink l : [
+				SELECT LinkedEntityId, ContentDocumentId, ContentDocument.Title, ContentDocument.FileExtension,
+					ContentDocument.ContentSize, ContentDocument.LastModifiedDate, ContentDocument.CreatedDate, ContentDocument.Description
+				FROM ContentDocumentLink WHERE LinkedEntityId IN :bloque
+				ORDER BY ContentDocument.LastModifiedDate DESC
+			]) {
+				if (!r.containsKey(l.LinkedEntityId)) { r.put(l.LinkedEntityId, new List<Map<String, Object>>()); }
+				Map<String, Object> a = new Map<String, Object>{
+					'id' => l.ContentDocumentId, 'titulo' => l.ContentDocument.Title, 'tipo' => l.ContentDocument.FileExtension,
+					'tamano' => l.ContentDocument.ContentSize,
+					'fecha' => l.ContentDocument.LastModifiedDate == null ? null : l.ContentDocument.LastModifiedDate.date()
+				};
+				if (completo == true) {
+					a.put('creado', l.ContentDocument.CreatedDate);
+					a.put('descripcion', l.ContentDocument.Description);
+				}
+				r.get(l.LinkedEntityId).add(a);
+			}
 		}
 		return r;
 	}
