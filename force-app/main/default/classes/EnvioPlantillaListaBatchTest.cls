@@ -12,7 +12,7 @@ private class EnvioPlantillaListaBatchTest {
 		insert a;
 		List<String> correos = new List<String>{ 'uno@ejemplo.com', 'UNO@ejemplo.com ', '', null, 'dos@ejemplo.com' };
 		EnvioPlantillaListaBatch b = new EnvioPlantillaListaBatch(a.Id, 'Derecho_Conversion_Luxoft_ES', 'Derecho_Conversion_Luxoft',
-			'info@avanzaseguro.com', correos, 'Sin correo en el listado: Persona Uno');
+			'info@avanzaseguro.com', correos, 'Sin correo en el listado: Persona Uno').conAviso('aviso@ejemplo.com', 'copia@ejemplo.com; otra@ejemplo.com');
 		Test.startTest();
 		Database.executeBatch(b, EnvioPlantillaListaBatch.LOTE);
 		Test.stopTest();
@@ -39,5 +39,7 @@ private class EnvioPlantillaListaBatchTest {
 		b.execute(null, new List<String>{ 'c@ejemplo.com' });
 		Test.stopTest();
 		System.assertEquals(3, b.errores.size() + b.enviadosA.size(), 'El correo del lote queda contado');
+		System.assertEquals(new List<String>{ 'x@ejemplo.com', 'y@ejemplo.com' }, EnvioPlantillaListaBatch.direcciones(' x@ejemplo.com; y@ejemplo.com '));
+		System.assertEquals(0, EnvioPlantillaListaBatch.direcciones(null).size());
 	}
 }

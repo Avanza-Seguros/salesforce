@@ -18,6 +18,9 @@ public with sharing class EnvioPlantillaListaBatch implements Database.Batchable
 	private String remitente;
 	private List<String> correos;
 	private String nota;
+	// A quién le llega el aviso con el resumen (si no se indica, a quien lanzó el envío).
+	private String avisoPara;
+	private String avisoCopia;
 
 	// Resumen de todos los lotes.
 	@TestVisible private List<String> enviadosA = new List<String>();
@@ -46,6 +49,20 @@ public with sharing class EnvioPlantillaListaBatch implements Database.Batchable
 			if (String.isBlank(c) || !vistos.add(c.trim().toLowerCase())) { continue; }
 			this.correos.add(c.trim());
 		}
+	}
+
+	/**
+	 * @creation date: 07/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Manda el aviso con el resumen a estos correos, desde el remitente del envío, en lugar de a quien lo lanzó.
+	 * @param para: correos separados por coma.
+	 * @param copia: correos en copia, separados por coma (opcional).
+	 * @return el mismo envío.
+	 */
+	public EnvioPlantillaListaBatch conAviso(String para, String copia) {
+		this.avisoPara = para;
+		this.avisoCopia = copia;
+		return this;
 	}
 
 	public Iterable<String> start(Database.BatchableContext bc) {
@@ -81,10 +98,21 @@ public with sharing class EnvioPlantillaListaBatch implements Database.Batchable
 			Subject = asunto, Description = detalle.left(32000));
 		if (registroId != null) { t.WhatId = registroId; }
 		Database.insert(t, false);
-		// Aviso a quien lanzó el envío (a un usuario: no cuenta en el límite diario de correos).
+		// Aviso con el resumen: a los correos indicados o, si no hay, a quien lanzó el envío (a un usuario no cuenta en el
+		// límite diario de correos).
 		try {
 			Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
-			m.setTargetObjectId(UserInfo.getUserId());
+			List<String> para = direcciones(avisoPara);
+			if (para.isEmpty()) {
+				m.setTargetObjectId(UserInfo.getUserId());
+			} else {
+				m.setToAddresses(para);
+				List<String> copias = direcciones(avisoCopia);
+				if (!copias.isEmpty()) { m.setCcAddresses(copias); }
+				if (String.isNotBlank(remitente)) {
+					for (OrgWideEmailAddress o : [SELECT Id FROM OrgWideEmailAddress WHERE Address = :remitente LIMIT 1]) { m.setOrgWideEmailAddressId(o.Id); }
+				}
+			}
 			m.setSaveAsActivity(false);
 			m.setSubject(asunto);
 			m.setPlainTextBody(detalle.left(30000));
@@ -92,6 +120,17 @@ public with sharing class EnvioPlantillaListaBatch implements Database.Batchable
 		} catch (Exception e) {
 			System.debug(LoggingLevel.WARN, 'No se envió el aviso del envío de correos: ' + e.getMessage());
 		}
+	}
+
+	// Correos separados por coma, punto y coma o espacios.
+	@TestVisible
+	private static List<String> direcciones(String texto) {
+		List<String> r = new List<String>();
+		if (String.isBlank(texto)) { return r; }
+		for (String d : texto.split('[,;\\s]+')) {
+			if (String.isNotBlank(d)) { r.add(d.trim()); }
+		}
+		return r;
 	}
 
 	// Líneas del resumen: totales, los que no se enviaron (con el motivo), la nota y a quiénes se envió.
