@@ -39,7 +39,7 @@ private class MovimientosFlotillaControllerTest {
 		opp.put('Tipo_Contratacion__c', 'Colectiva');
 		insert opp;
 		Datetime inicio = Datetime.now().addDays(-365);
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-FLOT-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 30000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-FLOT-1', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 30000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -106,9 +106,15 @@ private class MovimientosFlotillaControllerTest {
 		Inciso_Flotilla__c b = [SELECT Fecha_Baja__c, Motivo_Baja__c, Vehiculo__c FROM Inciso_Flotilla__c WHERE Id = :inc1];
 		System.assertEquals(hoy, b.Fecha_Baja__c);
 		System.assertEquals(motivo(), b.Motivo_Baja__c);
-		InsurancePolicyAsset a = [SELECT IsActive, EffectiveToDate FROM InsurancePolicyAsset WHERE InsurancePolicyId = :pol.Id AND CustomerPropertyId = :b.Vehiculo__c];
+		InsurancePolicyAsset a = [SELECT IsActive, EffectiveToDate, Fecha_Baja__c, Motivo_Baja__c FROM InsurancePolicyAsset
+			WHERE InsurancePolicyId = :pol.Id AND CustomerPropertyId = :b.Vehiculo__c];
 		System.assertEquals(false, a.IsActive);
 		System.assertEquals(hoy, a.EffectiveToDate);
+		System.assertEquals(hoy, a.Fecha_Baja__c, 'El bien de póliza guarda la fecha de baja');
+		System.assertNotEquals(null, a.Motivo_Baja__c, 'El bien de póliza guarda el motivo de baja');
+		System.assertEquals(MovimientosFlotillaController.motivoBien(motivo()), a.Motivo_Baja__c);
+		System.assertEquals(null, MovimientosFlotillaController.motivoBien(null));
+		System.assertEquals('Otro', MovimientosFlotillaController.motivoBien('no existe'));
 
 		Inciso_Flotilla__c c = [SELECT Placas__c, Prima__c, Vehiculo__c FROM Inciso_Flotilla__c WHERE Id = :inc2];
 		System.assertEquals('NEW0001', c.Placas__c);
@@ -130,6 +136,10 @@ private class MovimientosFlotillaControllerTest {
 		b = [SELECT Fecha_Baja__c, Fecha_Alta__c, Prima__c FROM Inciso_Flotilla__c WHERE Id = :inc1];
 		System.assertEquals(null, b.Fecha_Baja__c);
 		System.assertEquals(9500, b.Prima__c);
+		InsurancePolicyAsset reingreso = [SELECT IsActive, Fecha_Baja__c, Motivo_Baja__c FROM InsurancePolicyAsset WHERE Id = :a.Id];
+		System.assertEquals(true, reingreso.IsActive);
+		System.assertEquals(null, reingreso.Fecha_Baja__c, 'Al reingresar se limpia la baja');
+		System.assertEquals(null, reingreso.Motivo_Baja__c);
 
 		Map<String, Object> d = MovimientosFlotillaController.getDatos(pol.Id);
 		System.assertEquals(true, d.get('aplica'));
@@ -159,12 +169,187 @@ private class MovimientosFlotillaControllerTest {
 		System.assertEquals(1, ((List<Object>) r.get('altas')).size());
 		System.assertEquals(1, ((List<Object>) r.get('cambios')).size());
 		System.assertEquals(1, ((List<Object>) r.get('bajas')).size(), 'El AVEO no viene en el censo completo');
+		System.assertEquals(true, ((Map<String, Object>) ((List<Object>) r.get('bajas'))[0]).get('faltante'), 'Se propone desmarcada');
 		System.assertEquals(1, r.get('sinCambios'));
 		Map<String, Object> c = (Map<String, Object>) ((List<Object>) r.get('cambios'))[0];
 		System.assertEquals(1, ((List<Object>) c.get('diferencias')).size(), 'Solo la prima: el tipo de vehículo no cuenta');
 		// Solo movimientos: no propone bajas.
 		r = MovimientosFlotillaController.compararArchivo(pol.Id, JSON.serialize(archivo), false);
 		System.assertEquals(0, ((List<Object>) r.get('bajas')).size());
+	}
+
+	/**
+	 * @creation date: 14/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Archivo de movimientos con un vehículo que ya está igual en la póliza y otro repetido en el mismo
+	 *               archivo: ninguno se propone como alta y los dos se avisan como duplicados.
+	 * @return void
+	 */
+	@isTest
+	static void testCompararArchivoDuplicados() {
+		InsurancePolicy pol = poliza();
+		Inciso_Flotilla__c ya = [SELECT Numero_Inciso__c, Serie__c, Descripcion__c, Modelo__c, Placas__c, Prima__c FROM Inciso_Flotilla__c
+			WHERE Id = :inciso(pol.Id, SERIE_1)];
+		List<Object> archivo = new List<Object>{
+			// Ya está en la póliza con los mismos datos.
+			new Map<String, Object>{ 'serie' => ya.Serie__c },
+			// Nuevo, pero viene dos veces.
+			new Map<String, Object>{ 'serie' => SERIE_4, 'descripcion' => 'TOYOTA HILUX', 'modelo' => 2024 },
+			new Map<String, Object>{ 'serie' => SERIE_4.toLowerCase(), 'descripcion' => 'TOYOTA HILUX', 'modelo' => 2024 }
+		};
+		Map<String, Object> r = MovimientosFlotillaController.compararArchivo(pol.Id, JSON.serialize(archivo), false);
+		System.assertEquals(1, ((List<Object>) r.get('altas')).size(), 'La serie repetida se toma una sola vez');
+		List<Object> dups = (List<Object>) r.get('duplicados');
+		System.assertEquals(2, dups.size());
+		Map<String, Object> d0 = (Map<String, Object>) dups[0];
+		Map<String, Object> d1 = (Map<String, Object>) dups[1];
+		System.assertEquals(false, d0.get('repetidoEnArchivo'), 'El primero ya está en la póliza');
+		System.assertEquals(true, d1.get('repetidoEnArchivo'));
+		System.assertEquals(3, d1.get('fila'));
+		System.assertEquals(2, d1.get('filaOriginal'));
+		// Censo completo: los que ya están son esperados y no se avisan; el repetido sí.
+		r = MovimientosFlotillaController.compararArchivo(pol.Id, JSON.serialize(archivo), true);
+		System.assertEquals(1, ((List<Object>) r.get('duplicados')).size());
+	}
+
+	/**
+	 * @creation date: 14/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Endoso de la póliza (transacción de FSC): número, fecha y prima de la aseguradora, un detalle por
+	 *               vehículo ligado a su bien, movimientos ligados; el mismo número completa el endoso y, al cerrar
+	 *               todos sus movimientos, pasa a Aprobado.
+	 * @return void
+	 */
+	@isTest
+	static void testEndosoComoTransaccion() {
+		MovimientosFlotillaController.conTramiteEnPrueba = true;
+		InsurancePolicy pol = poliza();
+		Date hoy = Date.today();
+		Id inc2 = inciso(pol.Id, SERIE_2);
+		Map<String, Object> primero = mov('cambio', inc2, new Map<String, Object>{ 'prima' => 12500 }, hoy);
+		primero.put('endoso', 'END-77');
+		Test.startTest();
+		Map<String, Object> r = MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ primero },
+			'endoso' => new Map<String, Object>{ 'primaNeta' => 1000, 'derechos' => 50, 'iva' => 168 }
+		}));
+		Id transId = (Id) r.get('transaccionId');
+		System.assertNotEquals(null, transId, 'Se registra el endoso');
+		// Mismo número de endoso: se completa el mismo endoso (alta de otro vehículo).
+		Map<String, Object> segundo = mov('alta', null, new Map<String, Object>{ 'serie' => SERIE_4, 'descripcion' => 'TOYOTA HILUX',
+			'modelo' => 2024, 'prima' => 15000 }, hoy);
+		segundo.put('endoso', 'END-77');
+		Map<String, Object> r2 = MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ segundo }, 'endoso' => null }));
+		Test.stopTest();
+		System.assertEquals(transId, r2.get('transaccionId'), 'El mismo número completa el endoso');
+
+		InsurancePolicyTransaction t = [SELECT TransactionNumber, Category, Status, TransactionAmount, TransactionFeeAmount,
+			TransactionTaxAmount, EffectiveFromDate, PriorTransactionId FROM InsurancePolicyTransaction WHERE Id = :transId];
+		System.assertEquals('END-77', t.TransactionNumber);
+		System.assertEquals(1000, t.TransactionAmount, 'Prima neta de la aseguradora');
+		System.assertEquals(50, t.TransactionFeeAmount);
+		System.assertEquals(168, t.TransactionTaxAmount);
+		System.assertEquals(hoy, t.EffectiveFromDate);
+		List<InsPolicyTransactionDetail> det = [SELECT Name, ReferenceObjectId, Premium FROM InsPolicyTransactionDetail
+			WHERE InsurancePolicyTransactionId = :transId ORDER BY CreatedDate, Id];
+		System.assertEquals(2, det.size(), 'Un detalle por vehículo');
+		for (InsPolicyTransactionDetail d : det) {
+			System.assertNotEquals(null, d.ReferenceObjectId, 'Ligado al bien de la póliza: ' + d.Name);
+		}
+		System.assertEquals(12500, det[0].Premium);
+		List<Movimiento_Poliza__c> movs = [SELECT Id, Transaccion__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		System.assertEquals(2, movs.size());
+		for (Movimiento_Poliza__c m : movs) { System.assertEquals(transId, m.Transaccion__c); }
+
+		// Al cerrar todos sus movimientos el endoso queda aprobado.
+		MovimientosColectivoController.cerrarMovimiento(movs[0].Id);
+		String pendiente = [SELECT Status FROM InsurancePolicyTransaction WHERE Id = :transId].Status;
+		MovimientosColectivoController.cerrarMovimiento(movs[1].Id);
+		String aprobado = [SELECT Status FROM InsurancePolicyTransaction WHERE Id = :transId].Status;
+		System.assertNotEquals(pendiente, aprobado, 'Cambia al cerrar el último movimiento');
+		System.assertEquals('Aprobado', aprobado);
+	}
+
+	/**
+	 * @creation date: 15/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Endoso de la aseguradora sin datos del vehículo que cambiar (ej. cambio de observaciones): el
+	 *               cambio sin datos se registra con su número de endoso y queda en la transacción; sin número de
+	 *               endoso no es válido.
+	 * @return void
+	 */
+	@isTest
+	static void testEndosoSinCambioDeDatos() {
+		MovimientosFlotillaController.conTramiteEnPrueba = true;
+		InsurancePolicy pol = poliza();
+		Id inc2 = inciso(pol.Id, SERIE_2);
+		Map<String, Object> m = new Map<String, Object>{ 'tipo' => 'cambio', 'id' => inc2, 'fecha' => String.valueOf(Date.today()),
+			'endoso' => '38', 'comentario' => 'CAMBIO DE DATOS: se modifican las observaciones' };
+		Test.startTest();
+		Map<String, Object> r = MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ m },
+			'endoso' => new Map<String, Object>{ 'primaNeta' => 0, 'derechos' => 0, 'iva' => 0, 'total' => 0 }
+		}));
+		Boolean error = false;
+		m.remove('endoso');
+		try {
+			MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new List<Object>{ m }));
+		} catch (AuraHandledException e) {
+			error = true;
+		}
+		Test.stopTest();
+		System.assertNotEquals(null, r.get('transaccionId'), 'Se registra el endoso');
+		Movimiento_Poliza__c mov = [SELECT Tipo__c, Numero_Endoso__c, Detalle__c, Transaccion__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		System.assertEquals('38', mov.Numero_Endoso__c);
+		System.assertEquals(r.get('transaccionId'), mov.Transaccion__c);
+		System.assert(mov.Detalle__c.contains('sin cambio'), mov.Detalle__c);
+		System.assert(error, 'Un cambio sin datos ni endoso no es válido');
+
+		// Endosos para la pantalla: el endoso con su prima, su movimiento y sus documentos.
+		insert new ContentVersion(Title = 'endoso_38', PathOnClient = 'endoso_38.pdf', VersionData = Blob.valueOf('pdf'),
+			FirstPublishLocationId = (Id) r.get('transaccionId'));
+		List<Map<String, Object>> endosos = EndosoPoliza.getEndosos(pol.Id);
+		System.assertEquals(1, endosos.size());
+		System.assertEquals('38', endosos[0].get('numero'));
+		System.assertEquals(1, ((List<Object>) endosos[0].get('movimientos')).size());
+		System.assertEquals(1, ((List<Object>) endosos[0].get('documentos')).size());
+		System.assertEquals(1, endosos[0].get('abiertos'));
+		System.assertEquals(0, EndosoPoliza.getEndosos(null).size());
+	}
+
+	/**
+	 * @creation date: 14/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Cada vehículo trae su último movimiento (estado, fecha de movimiento, creación y cierre) y el
+	 *               movimiento se puede cerrar una sola vez.
+	 * @return void
+	 */
+	@isTest
+	static void testEstadoYCierreDelMovimiento() {
+		MovimientosFlotillaController.conTramiteEnPrueba = true;
+		InsurancePolicy pol = poliza();
+		Id inc2 = inciso(pol.Id, SERIE_2);
+		MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new List<Object>{
+			mov('cambio', inc2, new Map<String, Object>{ 'prima' => 12500 }, Date.today())
+		}));
+		Map<String, Object> v2;
+		for (Object o : (List<Object>) MovimientosFlotillaController.getDatos(pol.Id).get('vehiculos')) {
+			Map<String, Object> v = (Map<String, Object>) o;
+			System.assertNotEquals(null, v.get('tipoMovimiento'), 'Todo vehículo tiene estado');
+			if (v.get('id') == inc2) { v2 = v; }
+		}
+		System.assertEquals('Cambio', v2.get('tipoMovimiento'));
+		System.assertEquals('SOL-0001', v2.get('solicitud'), 'El movimiento queda en la solicitud');
+		System.assertEquals(1, ((List<Object>) MovimientosFlotillaController.getDatos(pol.Id).get('solicitudes')).size());
+		System.assertEquals(Date.today(), v2.get('fechaMovimiento'));
+		System.assertNotEquals(null, v2.get('fechaCreacion'));
+		System.assertEquals(null, v2.get('fechaCierre'));
+		Test.startTest();
+		Datetime cierre = MovimientosColectivoController.cerrarMovimiento((Id) v2.get('movimientoId'));
+		System.assertEquals(cierre, MovimientosColectivoController.cerrarMovimiento((Id) v2.get('movimientoId')), 'Cerrar dos veces no cambia la fecha');
+		Test.stopTest();
+		System.assertEquals(cierre, [SELECT Fecha_Cierre__c FROM Movimiento_Poliza__c WHERE Inciso__c = :inc2].Fecha_Cierre__c);
 	}
 
 	/**
@@ -217,7 +402,7 @@ private class MovimientosFlotillaControllerTest {
 		InsurancePolicy pol = poliza();
 		Opportunity opp = [SELECT Id FROM Opportunity WHERE Name = 'Opp Renovacion Flotilla' LIMIT 1];
 		MovimientosFlotillaController.traerDePoliza(opp.Id, true);
-		InsurancePolicy nueva = new InsurancePolicy(Name = 'POL-FLOT-2', NameInsuredId = pol.NameInsuredId, Status = 'Inicial', PremiumAmount = 32000,
+		InsurancePolicy nueva = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-FLOT-2', NameInsuredId = pol.NameInsuredId, Status = 'Inicial', PremiumAmount = 32000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = Datetime.now(), ExpirationDate = Datetime.now().addDays(365), SourceOpportunityId = opp.Id);
 		nueva.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -247,7 +432,6 @@ private class MovimientosFlotillaControllerTest {
 		Map<String, Object> sinFecha = mov('baja', inc1, null, Date.today());
 		sinFecha.remove('fecha');
 		List<List<Object>> casos = new List<List<Object>>{
-			new List<Object>{ sinMotivo },
 			new List<Object>{ sinFecha },
 			new List<Object>{ mov('alta', null, new Map<String, Object>{ 'serie' => SERIE_2, 'descripcion' => 'X' }, Date.today()) },
 			new List<Object>{ mov('alta', null, new Map<String, Object>{ 'descripcion' => 'Sin serie' }, Date.today()) },
@@ -263,7 +447,8 @@ private class MovimientosFlotillaControllerTest {
 			}
 		}
 		System.assertEquals(casos.size(), errores);
-		MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new List<Object>{ mov('baja', inc1, null, Date.today()) }));
+		// El motivo de baja es opcional.
+		MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new List<Object>{ sinMotivo }));
 		try {
 			MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new List<Object>{ mov('baja', inc1, null, Date.today()) }));
 			System.assert(false, 'La baja repetida debe fallar');
@@ -286,14 +471,16 @@ private class MovimientosFlotillaControllerTest {
 	/**
 	 * @creation date: 01/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Póliza individual de autos (sin incisos): el vehículo sale del bien ligado a la póliza, solo consulta.
+	 * @description: Póliza de autos sin incisos: el vehículo sale del bien ligado a la póliza. Si el contratante es una
+	 *               empresa (sin oportunidad) el bien pasa a ser un inciso y se pueden cargar sus vehículos; si es
+	 *               individual, solo se consulta.
 	 * @return void
 	 */
 	@isTest
 	static void testPolizaIndividual() {
 		Account acc = [SELECT Id FROM Account WHERE Name = 'Empresa Flotilla Test' LIMIT 1];
 		Datetime inicio = Datetime.now();
-		InsurancePolicy pol = new InsurancePolicy(Name = 'POL-AUTO-IND', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 10414.71,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-AUTO-IND', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 10414.71,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365));
 		pol.put('Ramo__c', 'Automoviles');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -310,7 +497,12 @@ private class MovimientosFlotillaControllerTest {
 		Test.startTest();
 		Map<String, Object> d = MovimientosFlotillaController.getDatos(pol.Id);
 		Test.stopTest();
-		System.assertEquals(true, d.get('soloLectura'));
+		System.assertEquals(false, d.get('soloLectura'), 'Empresarial: se cargan sus vehículos');
+		System.assertEquals(false, d.get('deBienes'), 'El vehículo de la emisión ya es un inciso');
+		System.assertEquals(1, [SELECT COUNT() FROM Inciso_Flotilla__c WHERE Poliza__c = :pol.Id]);
+		// Otra lectura no lo vuelve a crear.
+		MovimientosFlotillaController.getDatos(pol.Id);
+		System.assertEquals(1, [SELECT COUNT() FROM Inciso_Flotilla__c WHERE Poliza__c = :pol.Id]);
 		List<Object> vs = (List<Object>) d.get('vehiculos');
 		System.assertEquals(1, vs.size());
 		Map<String, Object> v = (Map<String, Object>) vs[0];
@@ -319,5 +511,84 @@ private class MovimientosFlotillaControllerTest {
 		System.assertEquals(2019, v.get('modelo'));
 		System.assertEquals(true, v.get('activo'));
 		System.assertEquals(false, MovimientosFlotillaController.getDatos(poliza().Id).get('soloLectura'), 'La flotilla con incisos se edita');
+	}
+
+	/**
+	 * @creation date: 26/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Póliza individual de autos (de una oportunidad Individual): el vehículo del bien solo se consulta y no
+	 *               se vuelve inciso.
+	 * @return void
+	 */
+	@isTest
+	static void testFlotillaIndividual() {
+		Account acc = [SELECT Id FROM Account WHERE Name = 'Empresa Flotilla Test' LIMIT 1];
+		Opportunity opp = [SELECT Id FROM Opportunity WHERE Name = 'Opp Renovacion Flotilla' LIMIT 1];
+		opp.Tipo_Contratacion__c = 'Individual';
+		update opp;
+		Datetime inicio = Datetime.now();
+		InsurancePolicy ind = new InsurancePolicy(Moneda__c = 'MXN', Name = 'POL-AUTO-IND-2', NameInsuredId = acc.Id, Status = 'Inicial', PremiumAmount = 1000,
+			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365), SourceOpportunityId = opp.Id);
+		ind.put('Ramo__c', 'Automoviles');
+		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
+			if (pe.isActive()) { ind.PremiumFrequency = pe.getValue(); break; }
+		}
+		insert ind;
+		CustomerProperty cp = new CustomerProperty(PrimaryOwnerId = acc.Id, Make = 'KIA', MakeYear = 2019, Description = 'RIO');
+		insert cp;
+		insert new InsurancePolicyAsset(InsurancePolicyId = ind.Id, AssetName = 'RIO', CustomerPropertyId = cp.Id, IsActive = true,
+			StandardPremiumAmount = 1000, EffectiveFromDate = Date.today());
+		Test.startTest();
+		Map<String, Object> d = MovimientosFlotillaController.getDatos(ind.Id);
+		Test.stopTest();
+		System.assertEquals(true, d.get('soloLectura'), 'Individual: solo consulta');
+		System.assertEquals(0, [SELECT COUNT() FROM Inciso_Flotilla__c WHERE Poliza__c = :ind.Id], 'La individual no crea incisos');
+	}
+
+	/**
+	 * @creation date: 26/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Flotilla en Salesforce sin el trámite de GMM: el movimiento no lleva solicitud y queda cerrado.
+	 * @return void
+	 */
+	@isTest
+	static void testFlotillaSinTramite() {
+		InsurancePolicy pol = poliza();
+		Id inc2 = inciso(pol.Id, SERIE_2);
+		Test.startTest();
+		Map<String, Object> r = MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new List<Object>{
+			mov('cambio', inc2, new Map<String, Object>{ 'prima' => 12500 }, Date.today())
+		}));
+		Test.stopTest();
+		System.assertEquals(null, r.get('solicitud'), 'Sin solicitud');
+		System.assertEquals('Aprobado', [SELECT Status FROM InsurancePolicyTransaction WHERE TransactionNumber = 'END-V1' AND InsurancePolicyId = :pol.Id LIMIT 1].Status,
+			'Con sus movimientos cerrados el endoso nace Aprobado');
+		Movimiento_Poliza__c m = [SELECT Solicitud__c, Fecha_Cierre__c FROM Movimiento_Poliza__c WHERE Inciso__c = :inc2 ORDER BY CreatedDate DESC LIMIT 1];
+		System.assertEquals(null, m.Solicitud__c);
+		System.assertNotEquals(null, m.Fecha_Cierre__c, 'Queda cerrado');
+	}
+
+	/**
+	 * @creation date: 24/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Corregir un registro no crea otro movimiento: queda en el detalle del que sigue abierto.
+	 * @return void
+	 */
+	@isTest
+	static void testCorregirSinMovimiento() {
+		InsurancePolicy pol = poliza();
+		Id reg = inciso(pol.Id, SERIE_2);
+		Movimiento_Poliza__c alta = new Movimiento_Poliza__c(Poliza__c = pol.Id, Inciso__c = reg, Tipo__c = 'Alta', Fecha_Movimiento__c = Date.today(),
+			Solicitud__c = 'SOL-0001', Contexto__c = 'Endoso');
+		insert alta;
+		Test.startTest();
+		Map<String, Object> r = MovimientosFlotillaController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ new Map<String, Object>{ 'tipo' => 'cambio', 'id' => reg, 'fecha' => String.valueOf(Date.today()),
+				'datos' => new Map<String, Object>{ 'placas' => 'NVA123' }, 'sinMovimiento' => true, 'movimientoId' => alta.Id } } }));
+		Test.stopTest();
+		System.assertEquals(1, r.get('cambios'));
+		List<Movimiento_Poliza__c> movs = [SELECT Tipo__c, Detalle__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		System.assertEquals(1, movs.size(), 'No se crea otro movimiento');
+		System.assert(String.isNotBlank(movs[0].Detalle__c), 'La corrección queda en el alta');
 	}
 }

@@ -2,7 +2,9 @@
 <ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Validate_Otherphone</fullName>
     <active>true</active>
+    <description>Valida el formato solo cuando el teléfono se captura o se cambia, para que los contactos con teléfonos anteriores se puedan seguir actualizando (por ejemplo, el conteo de folios del titular desde Control de Folios).</description>
     <errorConditionFormula>AND(
+OR(ISNEW(), ISCHANGED(MobilePhone)),
 NOT(ISBLANK(MobilePhone)),
 NOT(
 REGEX(

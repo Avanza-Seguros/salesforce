@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>Cambio de datos de asegurados (Enviar correo de la póliza). Marcadores: {{NOMBRE}}, {{NUMERO_MOVIMIENTO}}, {{POLIZA}}, {{ASEGURADORA}}, {{FECHA_CIERRE}}, {{TOTAL_CAMBIOS}}; la fila &lt;!-- REPETIR:CAMBIO --&gt; se repite por dato cambiado con {{DATO}}, {{ANTES}}, {{AHORA}} y {{FECHA_CAMBIO}}. Ningún dato del cliente ni del asegurado va escrito en la plantilla: los marcadores {{...}} se llenan al enviar (ver la clase PlantillaCorreo). Las imágenes {{IMG_X}} son los documentos públicos Correo_GMM_X de la carpeta Correos Avanza y las ligas {{LINK_X}} los documentos de tipo liga Correo_GMM_Liga_X; una sección &lt;!-- SI:X --&gt; solo aparece si X tiene valor.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>Cambio GMM</name>
+    <style>none</style>
+    <subject>{{NOMBRE}}, confirmación de cambio de datos en tu Seguro de Gastos Médicos Mayores</subject>
+    <type>custom</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>

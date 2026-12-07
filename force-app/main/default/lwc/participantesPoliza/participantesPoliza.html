@@ -1,5 +1,5 @@
 <template>
-    <div class="part">
+    <div class={claseRaiz}>
         <template if:true={cargando}>
             <div class="part-cargando"><lightning-spinner alternative-text="Cargando" size="small"></lightning-spinner></div>
         </template>
@@ -9,6 +9,16 @@
                 <h3 class="part-titulo">Participantes de la póliza</h3>
                 <p class="part-subtitulo">{subtitulo}</p>
             </div>
+            <!-- En Salesforce los indicadores van en el mismo renglón del título. -->
+            <template lwc:if={interno}>
+                <template if:true={hayDatos}>
+                    <div class="part-stats">
+                        <template for:each={stats} for:item="s">
+                            <div key={s.key} class={s.clase}><span class="stat-num">{s.num}</span><span class="stat-lbl">{s.lbl}</span></div>
+                        </template>
+                    </div>
+                </template>
+            </template>
             <lightning-button-icon icon-name="utility:refresh" alternative-text="Actualizar" title="Actualizar" onclick={cargar}></lightning-button-icon>
         </div>
 
@@ -27,7 +37,9 @@
                     <div class="contratante-cuerpo">
                         <div class="contratante-titulo">
                             <span class="etiqueta">Contratante</span>
-                            <a data-id={contratante.id} onclick={abrirRegistro}>{contratante.nombre}</a>
+                            <a lwc:if={interno} data-id={contratante.id} onclick={abrirRegistro}>{contratante.nombre}</a>
+                            <!-- En el sitio no hay registro de Salesforce que abrir: mismo aspecto, sin liga. -->
+                            <span lwc:else class="contratante-nombre">{contratante.nombre}</span>
                         </div>
                         <dl class="datos datos-linea">
                             <template for:each={datosContratante} for:item="d">
@@ -45,11 +57,14 @@
                 </div>
             </template>
 
-            <div class="part-stats">
-                <template for:each={stats} for:item="s">
-                    <div key={s.key} class={s.clase}><span class="stat-num">{s.num}</span><span class="stat-lbl">{s.lbl}</span></div>
-                </template>
-            </div>
+            <!-- En el sitio los indicadores van aquí, como tarjetas. -->
+            <template lwc:if={portal}>
+                <div class="part-stats">
+                    <template for:each={stats} for:item="s">
+                        <div key={s.key} class={s.clase}><span class="stat-num">{s.num}</span><span class="stat-lbl">{s.lbl}</span></div>
+                    </template>
+                </div>
+            </template>
 
             <!-- ====================== BARRA ====================== -->
             <div class="part-barra">
@@ -81,14 +96,17 @@
                             <thead>
                                 <tr class="slds-line-height_reset">
                                     <th scope="col" class="col-abrir"></th>
-                                    <th scope="col">Cert.</th>
-                                    <th scope="col">Asegurado</th>
-                                    <template if:true={conParentesco}><th scope="col">Parentesco</th></template>
-                                    <template if:true={conCategoria}><th scope="col">Categoría</th></template>
-                                    <th scope="col">Nacimiento</th>
-                                    <template if:true={conSuma}><th scope="col" class="num">Suma asegurada</th></template>
-                                    <template if:true={conPrima}><th scope="col" class="num">Prima</th></template>
-                                    <th scope="col">Estado</th>
+                                    <th scope="col" class="col-orden" data-campo="certificado" onclick={ordenar}>Cert. <span class="flecha">{flechas.certificado}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="nombre" onclick={ordenar}>Titular <span class="flecha">{flechas.nombre}</span></th>
+                                    <template if:true={conParentesco}><th scope="col" class="col-orden" data-campo="parentesco" onclick={ordenar}>Parentesco <span class="flecha">{flechas.parentesco}</span></th></template>
+                                    <template if:true={conCategoria}><th scope="col" class="col-orden" data-campo="categoria" onclick={ordenar}>Categoría <span class="flecha">{flechas.categoria}</span></th></template>
+                                    <th scope="col" class="col-orden" data-campo="nacimiento" onclick={ordenar}>Nacimiento <span class="flecha">{flechas.nacimiento}</span></th>
+                                    <template if:true={conPrima}><th scope="col" class="num col-orden" data-campo="prima" onclick={ordenar}>Prima <span class="flecha">{flechas.prima}</span></th></template>
+                                    <template lwc:if={conAntiguedad}><th scope="col" class="col-orden" data-campo="antiguedad" onclick={ordenar}>Antigüedad <span class="flecha">{flechas.antiguedad}</span></th></template>
+                                    <th scope="col" class="col-orden" data-campo="fechaMovimiento" onclick={ordenar}>Fecha de movimiento <span class="flecha">{flechas.fechaMovimiento}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="estado" onclick={ordenar}>Estado <span class="flecha">{flechas.estado}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="envio" onclick={ordenar}>Envío de correo <span class="flecha">{flechas.envio}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="correo" onclick={ordenar}>Correo <span class="flecha">{flechas.correo}</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -98,20 +116,23 @@
                                             <lightning-button-icon icon-name={p.iconoAbrir} variant="bare" alternative-text={p.textoAbrir} title={p.textoAbrir}
                                                 data-id={p.id} onclick={toggleDetalle}></lightning-button-icon>
                                         </td>
-                                        <td>{p.certificado}</td>
-                                        <td>
-                                            <div class={p.claseNombre}>{p.nombre}</div>
-                                            <div class="sub">{p.contactoTxt}</div>
-                                        </td>
+                                        <td>{p.certificadoTxt}</td>
+                                        <td><div class={p.claseNombre}>{p.nombre}</div></td>
                                         <template if:true={conParentesco}><td>{p.parentescoTxt}</td></template>
                                         <template if:true={conCategoria}><td>{p.categoria}</td></template>
                                         <td>{p.nacimientoTxt}</td>
-                                        <template if:true={conSuma}><td class="num">{p.sumaTxt}</td></template>
                                         <template if:true={conPrima}><td class="num">{p.primaTxt}</td></template>
+                                        <template lwc:if={conAntiguedad}><td>{p.antiguedadTxt}</td></template>
+                                        <td>{p.fechaMovimientoTxt}</td>
                                         <td>
                                             <span class={p.claseEstado}>{p.estado}</span>
                                             <template if:true={p.motivoBaja}><div class="sub">{p.motivoBaja}</div></template>
                                         </td>
+                                        <td>
+                                            <span class={p.claseCorreo} title={p.tituloCorreo}>{p.correoTxt}</span>
+                                            <template if:true={p.fechaCorreoTxt}><div class="sub">{p.fechaCorreoTxt}</div></template>
+                                        </td>
+                                        <td class="col-correo" title={p.correoDir}>{p.correoDir}</td>
                                     </tr>
                                     <template if:true={p.abierto}>
                                         <tr key={p.keyDetalle} class="fila-detalle">
@@ -125,7 +146,7 @@
                                                                     <div key={d.key} class="dato"><dt>{d.etiqueta}</dt><dd>{d.valor}</dd></div>
                                                                 </template>
                                                             </dl>
-                                                            <lightning-button label="Abrir registro" variant="base" icon-name="utility:new_window"
+                                                            <lightning-button lwc:if={interno} label="Abrir registro" variant="base" icon-name="utility:new_window"
                                                                 data-id={p.personaId} onclick={abrirRegistro}></lightning-button>
                                                         </template>
                                                         <template if:false={p.hayPersona}>
@@ -139,20 +160,42 @@
                                                                 <div key={d.key} class="dato"><dt>{d.etiqueta}</dt><dd>{d.valor}</dd></div>
                                                             </template>
                                                         </dl>
-                                                        <lightning-button label="Ver participante" variant="base" icon-name="utility:new_window"
+                                                        <lightning-button lwc:if={interno} label="Ver participante" variant="base" icon-name="utility:new_window"
                                                             data-id={p.id} onclick={abrirRegistro}></lightning-button>
+                                                        <template lwc:if={p.hayAntiguedad}>
+                                                            <h4 class="slds-m-top_small">Antigüedad</h4>
+                                                            <dl class="datos">
+                                                                <template for:each={p.datosAntiguedad} for:item="d">
+                                                                    <div key={d.key} class="dato"><dt>{d.etiqueta}</dt><dd>{d.valor}</dd></div>
+                                                                </template>
+                                                            </dl>
+                                                        </template>
                                                     </div>
                                                     <div class="detalle-bloque">
-                                                        <h4>Coberturas</h4>
-                                                        <template if:true={p.hayCoberturas}>
+                                                        <h4>Archivos adjuntos</h4>
+                                                        <template if:true={p.hayArchivos}>
                                                             <ul class="lista">
-                                                                <template for:each={p.coberturasTxt} for:item="c">
-                                                                    <li key={c.key}><strong>{c.nombre}</strong><div class="sub">{c.detalle}</div></li>
+                                                                <template for:each={p.archivosTxt} for:item="a">
+                                                                    <li key={a.key} class="archivo">
+                                                                        <lightning-icon icon-name={a.icono} size="x-small" alternative-text={a.tipo}></lightning-icon>
+                                                                        <div class="archivo-cuerpo">
+                                                                            <a href="#" data-id={a.id} data-participante={a.participanteId} onclick={verArchivo} title="Ver archivo">{a.titulo}</a>
+                                                                            <div class="sub">{a.detalle}</div>
+                                                                        </div>
+                                                                    </li>
                                                                 </template>
                                                             </ul>
                                                         </template>
-                                                        <template if:false={p.hayCoberturas}>
-                                                            <p class="sub">Sin coberturas individuales: aplican las de la póliza.</p>
+                                                        <template if:false={p.hayArchivos}>
+                                                            <p class="sub">No hay archivos adjuntos.</p>
+                                                        </template>
+                                                        <template if:true={p.hayDependientes}>
+                                                            <h4 class="slds-m-top_small">Dependientes</h4>
+                                                            <ul class="lista">
+                                                                <template for:each={p.dependientes} for:item="d">
+                                                                    <li key={d.id}>{d.texto}</li>
+                                                                </template>
+                                                            </ul>
                                                         </template>
                                                         <template if:true={p.hayBeneficiarios}>
                                                             <h4 class="slds-m-top_small">Beneficiarios</h4>
@@ -174,7 +217,7 @@
                 </template>
             </template>
 
-            <!-- ====================== BENEFICIARIOS Y OTROS ROLES ====================== -->
+            <!-- ====================== DEPENDIENTES (Y BENEFICIARIOS) ====================== -->
             <template if:false={enAsegurados}>
                 <template if:false={sinFilas}>
                     <div class="part-scroll">
@@ -182,12 +225,14 @@
                             <thead>
                                 <tr class="slds-line-height_reset">
                                     <th scope="col" class="col-abrir"></th>
-                                    <th scope="col">Nombre</th>
-                                    <th scope="col">Rol</th>
-                                    <th scope="col">Parentesco</th>
-                                    <template if:true={enBeneficiarios}><th scope="col" class="num">Porcentaje</th></template>
-                                    <th scope="col">Contacto</th>
-                                    <th scope="col">Estado</th>
+                                    <th scope="col" class="col-orden" data-campo="nombre" onclick={ordenar}>Nombre <span class="flecha">{flechas.nombre}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="parentesco" onclick={ordenar}>Parentesco <span class="flecha">{flechas.parentesco}</span></th>
+                                    <template if:true={enBeneficiarios}><th scope="col" class="num col-orden" data-campo="porcentaje" onclick={ordenar}>Porcentaje <span class="flecha">{flechas.porcentaje}</span></th></template>
+                                    <template lwc:if={conAntiguedadLista}><th scope="col" class="col-orden" data-campo="antiguedad" onclick={ordenar}>Antigüedad <span class="flecha">{flechas.antiguedad}</span></th></template>
+                                    <th scope="col" class="col-orden" data-campo="fechaMovimiento" onclick={ordenar}>Fecha de movimiento <span class="flecha">{flechas.fechaMovimiento}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="estado" onclick={ordenar}>Estado <span class="flecha">{flechas.estado}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="envio" onclick={ordenar}>Envío de correo <span class="flecha">{flechas.envio}</span></th>
+                                    <th scope="col" class="col-orden" data-campo="correo" onclick={ordenar}>Correo <span class="flecha">{flechas.correo}</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -201,15 +246,20 @@
                                             <div class="nombre">{p.nombre}</div>
                                             <div class="sub">{p.deTxt}</div>
                                         </td>
-                                        <td>{p.rolesTexto}</td>
                                         <td>{p.parentesco}</td>
                                         <template if:true={enBeneficiarios}><td class="num">{p.porcentajeTxt}</td></template>
-                                        <td>{p.contactoTxt}</td>
+                                        <template lwc:if={conAntiguedadLista}><td>{p.antiguedadTxt}</td></template>
+                                        <td>{p.fechaMovimientoTxt}</td>
                                         <td><span class={p.claseEstado}>{p.estado}</span></td>
+                                        <td>
+                                            <span class={p.claseCorreo} title={p.tituloCorreo}>{p.correoTxt}</span>
+                                            <template if:true={p.fechaCorreoTxt}><div class="sub">{p.fechaCorreoTxt}</div></template>
+                                        </td>
+                                        <td class="col-correo" title={p.correoDir}>{p.correoDir}</td>
                                     </tr>
                                     <template if:true={p.abierto}>
                                         <tr key={p.keyDetalle} class="fila-detalle">
-                                            <td colspan="7">
+                                            <td colspan={columnasLista}>
                                                 <div class="detalle">
                                                     <div class="detalle-bloque">
                                                         <h4>{p.personaTitulo}</h4>
@@ -219,7 +269,7 @@
                                                                     <div key={d.key} class="dato"><dt>{d.etiqueta}</dt><dd>{d.valor}</dd></div>
                                                                 </template>
                                                             </dl>
-                                                            <lightning-button label="Abrir registro" variant="base" icon-name="utility:new_window"
+                                                            <lightning-button lwc:if={interno} label="Abrir registro" variant="base" icon-name="utility:new_window"
                                                                 data-id={p.personaId} onclick={abrirRegistro}></lightning-button>
                                                         </template>
                                                         <template if:false={p.hayPersona}>
@@ -233,8 +283,35 @@
                                                                 <div key={d.key} class="dato"><dt>{d.etiqueta}</dt><dd>{d.valor}</dd></div>
                                                             </template>
                                                         </dl>
-                                                        <lightning-button label="Ver participante" variant="base" icon-name="utility:new_window"
+                                                        <lightning-button lwc:if={interno} label="Ver participante" variant="base" icon-name="utility:new_window"
                                                             data-id={p.id} onclick={abrirRegistro}></lightning-button>
+                                                        <template lwc:if={p.hayAntiguedad}>
+                                                            <h4 class="slds-m-top_small">Antigüedad</h4>
+                                                            <dl class="datos">
+                                                                <template for:each={p.datosAntiguedad} for:item="d">
+                                                                    <div key={d.key} class="dato"><dt>{d.etiqueta}</dt><dd>{d.valor}</dd></div>
+                                                                </template>
+                                                            </dl>
+                                                        </template>
+                                                    </div>
+                                                    <div class="detalle-bloque">
+                                                        <h4>Archivos adjuntos</h4>
+                                                        <template if:true={p.hayArchivos}>
+                                                            <ul class="lista">
+                                                                <template for:each={p.archivosTxt} for:item="a">
+                                                                    <li key={a.key} class="archivo">
+                                                                        <lightning-icon icon-name={a.icono} size="x-small" alternative-text={a.tipo}></lightning-icon>
+                                                                        <div class="archivo-cuerpo">
+                                                                            <a href="#" data-id={a.id} data-participante={a.participanteId} onclick={verArchivo} title="Ver archivo">{a.titulo}</a>
+                                                                            <div class="sub">{a.detalle}</div>
+                                                                        </div>
+                                                                    </li>
+                                                                </template>
+                                                            </ul>
+                                                        </template>
+                                                        <template if:false={p.hayArchivos}>
+                                                            <p class="sub">No hay archivos adjuntos.</p>
+                                                        </template>
                                                     </div>
                                                 </div>
                                             </td>

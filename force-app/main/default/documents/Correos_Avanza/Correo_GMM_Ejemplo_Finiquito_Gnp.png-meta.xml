@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Ejemplo del número de reclamación en un finiquito de GNP (correo Carta remanente GMM FOXCONN)</description>
+    <internalUseOnly>false</internalUseOnly>
+    <name>Correo GMM Ejemplo Finiquito Gnp</name>
+    <public>true</public>
+</Document>

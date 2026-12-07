@@ -94,6 +94,22 @@ export function fecha(v) {
     return iso ? { iso } : { iso: '', invalida: true };
 }
 
+/**
+ * Tiempo entre dos fechas con hora, en sus dos unidades mayores: «3 días 4 h», «2 h 15 min» o «17 min». Vacío si falta alguna.
+ */
+export function tiempoEntre(desde, hasta) {
+    const a = desde ? new Date(desde).getTime() : NaN;
+    const b = hasta ? new Date(hasta).getTime() : NaN;
+    if (Number.isNaN(a) || Number.isNaN(b) || b < a) { return ''; }
+    const min = Math.floor((b - a) / 60000);
+    if (min < 1) { return 'Menos de 1 min'; }
+    const d = Math.floor(min / 1440);
+    const h = Math.floor((min % 1440) / 60);
+    const m = min % 60;
+    const partes = [d ? `${d} ${d === 1 ? 'día' : 'días'}` : '', h ? `${h} h` : '', !d && m ? `${m} min` : ''];
+    return partes.filter((x) => x).join(' ');
+}
+
 export function fechaVisible(iso) {
     if (!iso) { return ''; }
     const [a, m, d] = String(iso).substring(0, 10).split('-');
@@ -243,7 +259,16 @@ async function abrirXlsx(buffer) {
     if (!hojas.length) { throw new Error('El Excel no tiene hojas.'); }
     const compartidos = tags(xml(await leer('xl/sharedStrings.xml')), 'si')
         .map((si) => tags(si, 't').map((t) => t.textContent).join(''));
-    return { hojas, leer, xml, tags, compartidos };
+    // Estilos con formato de ceros a la izquierda («00»): el 0 se lee como «00», igual que se ve en Excel.
+    const estilos = xml(await leer('xl/styles.xml'));
+    const formatos = {};
+    tags(estilos, 'numFmt').forEach((f) => { formatos[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || ''; });
+    const xfs = tags(estilos, 'cellXfs')[0];
+    const ceros = (xfs ? tags(xfs, 'xf') : []).map((f) => {
+        const codigo = formatos[f.getAttribute('numFmtId')] || '';
+        return /^0{2,}$/.test(codigo) ? codigo.length : 0;
+    });
+    return { hojas, leer, xml, tags, compartidos, ceros };
 }
 
 async function leerHojaXlsx(x, nombre) {
@@ -263,7 +288,10 @@ async function leerHojaXlsx(x, nombre) {
             if (tipo === 's') { valor = x.compartidos[Number(valor)] ?? ''; }
             else if (tipo === 'inlineStr') { valor = x.tags(c, 't').map((t) => t.textContent).join(''); }
             else if (tipo === 'b') { valor = valor === '1' ? 'VERDADERO' : 'FALSO'; }
-            else if (tipo !== 'str' && tipo !== 'e' && valor !== '' && !isNaN(Number(valor))) { valor = Number(valor); }
+            else if (tipo !== 'str' && tipo !== 'e' && valor !== '' && !isNaN(Number(valor))) {
+                const largo = /^\d+$/.test(valor) ? x.ceros[Number(c.getAttribute('s') || 0)] : 0;
+                valor = largo ? valor.padStart(largo, '0') : Number(valor);
+            }
             if (tipo === 'e') { valor = ''; }
             fila[col] = repararTexto(valor);
         });
@@ -624,10 +652,25 @@ function textoPorRenglones(items) {
         const y = it.transform[5];
         let fila = filas.find((f) => Math.abs(f.y - y) <= 3);
         if (!fila) { fila = { y, partes: [] }; filas.push(fila); }
-        fila.partes.push({ x, s: it.str.trim() });
+        const ancho = Number(it.width) || 0;
+        fila.partes.push({ x, fin: x + ancho, s: it.str.trim(), alto: Math.abs(it.transform[3]) || 8 });
     });
     filas.sort((a, b) => b.y - a.y);
-    return filas.map((f) => f.partes.sort((a, b) => a.x - b.x).map((p) => p.s).join(' ').replace(/\s+/g, ' ').trim()).join('\n');
+    return filas.map((f) => juntarPartes(f.partes.sort((a, b) => a.x - b.x))).join('\n');
+}
+
+// Junta las partes de un renglón. Algunos PDF (p. ej. los endosos de Afirme Vida) traen cada letra por separado: las
+// letras pegadas (sin hueco entre una y otra) forman una palabra; un hueco del ancho de un espacio separa palabras.
+function juntarPartes(partes) {
+    let texto = '';
+    let anterior = null;
+    partes.forEach((p) => {
+        const pegada = anterior && p.s.length === 1 && anterior.letra
+            && p.x - anterior.fin < Math.max(0.6, 0.12 * p.alto);
+        texto += (texto && !pegada ? ' ' : '') + p.s;
+        anterior = { fin: Math.max(p.fin, anterior && pegada ? anterior.fin : 0), letra: p.s.length === 1 };
+    });
+    return texto.replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -768,4 +811,147 @@ export function tablaATexto(filas, maxCaracteres) {
         largo += linea.length + 1;
     }
     return lineas.join('\n');
+}
+
+// ============================================================
+// Excel de salida (.xlsx): ZIP sin compresión con el XML mínimo de una hoja.
+// ============================================================
+const TABLA_CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) { c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; }
+        t[n] = c >>> 0;
+    }
+    return t;
+})();
+function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) { c = TABLA_CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); }
+    return (c ^ 0xffffffff) >>> 0;
+}
+function xmlTexto(v) {
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+        // Caracteres de control que Excel no acepta.
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+}
+function zipSinCompresion(archivos) {
+    const enc = new TextEncoder();
+    const partes = [];
+    const central = [];
+    let offset = 0;
+    const u16 = (v) => [v & 0xff, (v >>> 8) & 0xff];
+    const u32 = (v) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+    archivos.forEach(({ nombre, contenido }) => {
+        const n = enc.encode(nombre);
+        const d = enc.encode(contenido);
+        const crc = crc32(d);
+        // Versión 2.0, bandera UTF-8, sin compresión, fecha fija (1980-01-01).
+        const comun = [...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(d.length), ...u32(d.length), ...u16(n.length)];
+        const local = Uint8Array.from([...u32(0x04034b50), ...u16(20), ...comun, ...u16(0)]);
+        partes.push(local, n, d);
+        central.push(Uint8Array.from([...u32(0x02014b50), ...u16(20), ...u16(20), ...comun, ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+            ...u32(0), ...u32(offset)]), n);
+        offset += local.length + n.length + d.length;
+    });
+    const tamCentral = central.reduce((s, p) => s + p.length, 0);
+    const fin = Uint8Array.from([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(archivos.length), ...u16(archivos.length),
+        ...u32(tamCentral), ...u32(offset), ...u16(0)]);
+    const todo = [...partes, ...central, fin];
+    const r = new Uint8Array(todo.reduce((s, p) => s + p.length, 0));
+    let pos = 0;
+    todo.forEach((p) => { r.set(p, pos); pos += p.length; });
+    return r;
+}
+
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+/**
+ * Arma un .xlsx de una hoja. columnas: textos del encabezado; filas: arreglos de valores (texto, número o vacío).
+ * El encabezado va en negritas y fijo al desplazarse.
+ * @return bytes del archivo (Uint8Array).
+ */
+export function generarXlsx(hoja, columnas, filas) {
+    const celda = (v, r, c) => {
+        if (v === null || v === undefined || v === '') { return ''; }
+        const ref = letraColumna(c) + r;
+        if (typeof v === 'number' && isFinite(v)) { return `<c r="${ref}"><v>${v}</v></c>`; }
+        return `<c r="${ref}" t="inlineStr"${r === 1 ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlTexto(v)}</t></is></c>`;
+    };
+    const renglones = [columnas, ...filas].map((f, i) => `<row r="${i + 1}">${f.map((v, c) => celda(v, i + 1, c)).join('')}</row>`);
+    const anchos = columnas.map((c, i) => {
+        const largo = Math.max(String(c).length, ...filas.map((f) => String(f[i] == null ? '' : f[i]).length));
+        return `<col min="${i + 1}" max="${i + 1}" width="${Math.min(60, Math.max(10, largo + 2))}" customWidth="1"/>`;
+    });
+    const nombreHoja = xmlTexto(String(hoja || 'Hoja1').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
+    return zipSinCompresion([
+        { nombre: '[Content_Types].xml', contenido: XML
+            + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            + '<Default Extension="xml" ContentType="application/xml"/>'
+            + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            + '</Types>' },
+        { nombre: '_rels/.rels', contenido: XML
+            + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + `<Relationship Id="rId1" Type="${NS_REL}/officeDocument" Target="xl/workbook.xml"/>`
+            + '</Relationships>' },
+        { nombre: 'xl/workbook.xml', contenido: XML
+            + `<workbook xmlns="${NS_MAIN}" xmlns:r="${NS_REL}">`
+            + `<sheets><sheet name="${nombreHoja}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+        { nombre: 'xl/_rels/workbook.xml.rels', contenido: XML
+            + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + `<Relationship Id="rId1" Type="${NS_REL}/worksheet" Target="worksheets/sheet1.xml"/>`
+            + `<Relationship Id="rId2" Type="${NS_REL}/styles" Target="styles.xml"/>`
+            + '</Relationships>' },
+        { nombre: 'xl/styles.xml', contenido: XML
+            + `<styleSheet xmlns="${NS_MAIN}">`
+            + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+            + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+            + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+            + '</styleSheet>' },
+        { nombre: 'xl/worksheets/sheet1.xml', contenido: XML
+            + `<worksheet xmlns="${NS_MAIN}">`
+            + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+            + `<cols>${anchos.join('')}</cols><sheetData>${renglones.join('')}</sheetData></worksheet>` }
+    ]);
+}
+
+/**
+ * Descarga un .xlsx de una hoja (ver generarXlsx).
+ */
+export function descargarExcel(nombreArchivo, hoja, columnas, filas) {
+    const bytes = generarXlsx(hoja, columnas, filas);
+    descargarArchivo(/\.xlsx$/i.test(nombreArchivo) ? nombreArchivo : nombreArchivo + '.xlsx', bytes,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+
+// Descarga un archivo generado en el navegador. Usa un Blob (las ligas «data:» las bloquea el sitio de
+// empresas y algunos navegadores) y, si no se puede, la liga «data:» de siempre.
+export function descargarArchivo(nombre, contenido, tipo) {
+    const a = document.createElement('a');
+    a.download = nombre;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    let url;
+    try {
+        url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+        a.href = url;
+    } catch (e) {
+        const bytes = typeof contenido === 'string' ? new TextEncoder().encode(contenido) : contenido;
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) { bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); }
+        a.href = 'data:' + tipo + ';base64,' + btoa(bin);
+    }
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (url) { setTimeout(() => URL.revokeObjectURL(url), 60000); }
 }

@@ -3,7 +3,8 @@
  * @author: Sergio Uribe Toledo - Volestra
  * @description: Regla de pólizas (InsurancePolicy): no puede haber dos pólizas con el mismo número y la misma
  * vigencia (fecha de inicio). Una renovación que conserva el número pero tiene otra vigencia sí se permite. La
- * llave numeroPolizaUnico__c (campo único) guarda "NÚMERO|AAAA-MM-DD" con el número normalizado.
+ * llave numeroPolizaUnico__c (campo único) guarda "NÚMERO|AAAA-MM-DD" con el número normalizado (sin espacios ni
+ * ceros a la izquierda).
  */
 public with sharing class PolizaNumeroUnico {
 
@@ -73,6 +74,90 @@ public with sharing class PolizaNumeroUnico {
 	}
 
 	/**
+	 * @creation date: 10/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Emisión de colectivos: localiza la póliza que ya tiene el número y la vigencia leídos de la
+	 * carátula para complementarla en lugar de crear otra. Solo la devuelve si el usuario puede editarla; si existe
+	 * pero no tiene acceso, devuelve el mensaje de póliza repetida.
+	 * @param numero: Número de póliza leído del PDF
+	 * @param vigenciaDesde: Inicio de vigencia (AAAA-MM-DD); puede venir vacío
+	 * @param policyId: Id de la póliza que se está editando (se excluye de la búsqueda; puede ser null)
+	 * @return Mapa con "policyId" (póliza a complementar), "nombre" y "oportunidadId", o "error"; vacío si no existe
+	 */
+	@AuraEnabled
+	public static Map<String, Object> polizaExistente(String numero, String vigenciaDesde, Id policyId) {
+		Map<String, Object> res = new Map<String, Object>();
+		Date inicio = null;
+		if (String.isNotBlank(vigenciaDesde)) {
+			try { inicio = Date.valueOf(vigenciaDesde.left(10)); } catch (Exception e) { inicio = null; }
+		}
+		String llave = llave(numero, inicio);
+		if (llave == null) { return res; }
+		for (InsurancePolicy ex : new SinCompartir().existentes(new Set<String>{ llave })) {
+			if (ex.Id == policyId) { continue; }
+			List<UserRecordAccess> acceso = [
+				SELECT RecordId, HasEditAccess FROM UserRecordAccess
+				WHERE UserId = :UserInfo.getUserId() AND RecordId = :ex.Id LIMIT 1
+			];
+			if (acceso.isEmpty() || !acceso[0].HasEditAccess) {
+				res.put('error', mensaje(numero, inicio, ex));
+				return res;
+			}
+			res.put('policyId', ex.Id);
+			res.put('nombre', ex.Name);
+			res.put('oportunidadId', ex.SourceOpportunityId);
+			return res;
+		}
+		return res;
+	}
+
+	/**
+	 * @creation date: 26/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Crear Póliza con el PDF de un endoso (ej. Quálitas, que lo imprime como la póliza con su número de
+	 * endoso): localiza la póliza del endoso, la del mismo número vigente en la fecha del endoso, para registrarlo ahí en
+	 * lugar de crear otra póliza. Si hay varias (una repetida), la que empezó primero.
+	 * @param numero: Número de póliza leído del PDF
+	 * @param fechaEndoso: Fecha en que surte efecto el endoso (AAAA-MM-DD); vacía toma la vigencia más reciente
+	 * @return Mapa con "policyId", "nombre" y "vigencia" (texto), o "error" si no tiene acceso; vacío si no existe
+	 */
+	@AuraEnabled
+	public static Map<String, Object> polizaDeEndoso(String numero, String fechaEndoso) {
+		Map<String, Object> res = new Map<String, Object>();
+		String n = normalizar(numero);
+		if (n == null) { return res; }
+		Date fecha = null;
+		if (String.isNotBlank(fechaEndoso)) {
+			try { fecha = Date.valueOf(fechaEndoso.left(10)); } catch (Exception e) { fecha = null; }
+		}
+		InsurancePolicy elegida = null;
+		for (InsurancePolicy p : new SinCompartir().porNumero(n)) {
+			Date ini = fecha(p.EffectiveDate);
+			Date fin = p.ExpirationDate == null ? null : p.ExpirationDate.dateGmt();
+			if (fecha != null && ((ini != null && ini > fecha) || (fin != null && fin < fecha))) { continue; }
+			Boolean mejor = elegida == null
+				|| (fecha != null ? ini != null && (fecha(elegida.EffectiveDate) == null || ini < fecha(elegida.EffectiveDate))
+					: ini != null && (fecha(elegida.EffectiveDate) == null || ini > fecha(elegida.EffectiveDate)));
+			if (mejor) { elegida = p; }
+		}
+		if (elegida == null) { return res; }
+		List<UserRecordAccess> acceso = [
+			SELECT RecordId, HasEditAccess FROM UserRecordAccess
+			WHERE UserId = :UserInfo.getUserId() AND RecordId = :elegida.Id LIMIT 1
+		];
+		if (acceso.isEmpty() || !acceso[0].HasEditAccess) {
+			res.put('error', 'La póliza ' + elegida.Name + ' del endoso existe, pero no tienes permiso para modificarla.');
+			return res;
+		}
+		Date ini = fecha(elegida.EffectiveDate);
+		Date fin = elegida.ExpirationDate == null ? null : elegida.ExpirationDate.dateGmt();
+		res.put('policyId', elegida.Id);
+		res.put('nombre', elegida.Name);
+		res.put('vigencia', (ini == null ? '' : ini.format()) + (fin == null ? '' : ' al ' + fin.format()));
+		return res;
+	}
+
+	/**
 	 * @creation date: 09/10/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Arma la llave única de la póliza: número normalizado y fecha de inicio de vigencia
@@ -111,7 +196,9 @@ public with sharing class PolizaNumeroUnico {
 	@TestVisible
 	private static String normalizar(String numero) {
 		if (String.isBlank(numero)) { return null; }
-		return numero.replaceAll('\\s+', '').toUpperCase().left(240);
+		// Sin ceros a la izquierda: GNP escribe el mismo número como "00000536096571" o "536096571".
+		String n = numero.replaceAll('\\s+', '').toUpperCase().replaceFirst('^0+(?=.)', '');
+		return n.left(240);
 	}
 
 	/**
@@ -138,6 +225,27 @@ public with sharing class PolizaNumeroUnico {
 	 */
 	private without sharing class SinCompartir {
 		/**
+		 * @creation date: 26/11/2026
+		 * @author: Sergio Uribe Toledo - Volestra
+		 * @description: Pólizas con el número (normalizado): por su llave o por su nombre (que puede traer ceros a la
+		 * izquierda o espacios).
+		 * @param n: Número normalizado
+		 * @return Pólizas con ese número
+		 */
+		List<InsurancePolicy> porNumero(String n) {
+			String llave = n + '|%';
+			String parte = '%' + n.right(6) + '%';
+			List<InsurancePolicy> res = new List<InsurancePolicy>();
+			for (InsurancePolicy p : [
+				SELECT Id, Name, EffectiveDate, ExpirationDate FROM InsurancePolicy
+				WHERE numeroPolizaUnico__c LIKE :llave OR Name LIKE :parte LIMIT 500
+			]) {
+				if (normalizar(p.Name) == n) { res.add(p); }
+			}
+			return res;
+		}
+
+		/**
 		 * @creation date: 02/10/2026
 		 * @author: Sergio Uribe Toledo - Volestra
 		 * @description: Busca las pólizas que ya tienen alguna de las llaves.
@@ -145,10 +253,38 @@ public with sharing class PolizaNumeroUnico {
 		 * @return Pólizas encontradas
 		 */
 		List<InsurancePolicy> existentes(Set<String> llaves) {
-			return [
-				SELECT Id, Name, numeroPolizaUnico__c, NameInsured.Name
+			Map<Id, InsurancePolicy> res = new Map<Id, InsurancePolicy>([
+				SELECT Id, Name, numeroPolizaUnico__c, NameInsured.Name, SourceOpportunityId
 				FROM InsurancePolicy WHERE numeroPolizaUnico__c IN :llaves
-			];
+			]);
+			// Pólizas sin llave (registradas antes de la regla) o con una llave armada con otra normalización (con
+			// ceros a la izquierda): se buscan por su inicio de vigencia y se compara su llave recalculada. Por número
+			// no se pueden buscar porque el nombre guardado puede llevar espacios o ceros que la llave no tiene.
+			List<String> rangos = new List<String>();
+			Map<String, Object> binds = new Map<String, Object>();
+			Boolean sinVigencia = false;
+			for (String l : llaves) {
+				String f = l.substringAfter('|');
+				if (String.isBlank(f)) { sinVigencia = true; continue; }
+				Date d = Date.valueOf(f);
+				Integer i = rangos.size();
+				binds.put('ini' + i, Datetime.newInstanceGmt(d, Time.newInstance(0, 0, 0, 0)));
+				binds.put('fin' + i, Datetime.newInstanceGmt(d.addDays(1), Time.newInstance(0, 0, 0, 0)));
+				rangos.add('(EffectiveDate >= :ini' + i + ' AND EffectiveDate < :fin' + i + ')');
+			}
+			if (sinVigencia) { rangos.add('EffectiveDate = null'); }
+			if (rangos.isEmpty()) { return res.values(); }
+			String soql = 'SELECT Id, Name, numeroPolizaUnico__c, NameInsured.Name, SourceOpportunityId, EffectiveDate '
+				+ 'FROM InsurancePolicy WHERE ' + String.join(rangos, ' OR ') + ' LIMIT 20000';
+			for (InsurancePolicy p : (List<InsurancePolicy>) Database.queryWithBinds(soql, binds, AccessLevel.SYSTEM_MODE)) {
+				String k = llave(p.Name, fecha(p.EffectiveDate));
+				if (k != null && llaves.contains(k)) {
+					// La llave con la que se encontró, para que quien llama la empate con la póliza que se guarda.
+					p.numeroPolizaUnico__c = k;
+					res.put(p.Id, p);
+				}
+			}
+			return res.values();
 		}
 	}
 }

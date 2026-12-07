@@ -178,6 +178,25 @@ private class OpportunityControllerTest {
         }
     }
 
+    /**
+     * @creation date: 15/11/2026
+     * @author: Sergio Uribe Toledo - Volestra
+     * @description: La cotización trae "UST GLOBAL DE MEXICO" y la cuenta es "UST Global de México, S.A. de C.V.":
+     *               la búsqueda la encuentra aunque falten los acentos y la razón social.
+     */
+    @isTest
+    static void testSearchAccountsSinAcentos() {
+        Account acc = new Account(Name = 'UST Global de México, S.A. de C.V.');
+        insert acc;
+        Test.startTest();
+        List<OpportunityController.AccountResult> res = OpportunityController.searchAccounts('UST GLOBAL DE MEXICO');
+        List<OpportunityController.AccountResult> conRazon = OpportunityController.searchAccounts('UST GLOBAL DE MEXICO S.A. DE C.V.');
+        Test.stopTest();
+        System.assertEquals(1, res.size(), 'Encuentra la cuenta sin acentos');
+        System.assertEquals(acc.Id, res[0].Id);
+        System.assertEquals(acc.Id, conRazon[0].Id, 'Con la razón social escrita de otra forma');
+    }
+
     @isTest
     static void testSearchContactsWithData() {
         Account acc = [SELECT Id FROM Account LIMIT 1];
@@ -468,13 +487,16 @@ private class OpportunityControllerTest {
         Account acc = [SELECT Id FROM Account LIMIT 1];
         Contact c = new Contact(LastName = 'Viniegra', FirstName = 'Arturo', Email = 'arturo@test.com', AccountId = acc.Id);
         insert c;
-        Producer p = new Producer(Name = 'Arturo Viniegra Lopez', ContactId = c.Id);
-        insert p;
+        Producer p = new Producer(Name = 'Arturo Viniegra Lopez', ContactId = c.Id, Estatus_Agente__c = 'Definitivo');
+        Producer inactivo = new Producer(Name = 'Arturo Viniegra Inactivo', Estatus_Agente__c = 'Inactivo');
+        Producer sinEstatus = new Producer(Name = 'Arturo Viniegra Sin Estatus');
+        insert new List<Producer>{ p, inactivo, sinEstatus };
         Test.startTest();
         List<OpportunityController.ProducerResult> res = OpportunityController.searchAgentsProspectors('viniegra arturo');
         String correo = OpportunityController.getProducerEmail(p.Id);
         Test.stopTest();
-        System.assert(!res.isEmpty(), 'Debe encontrar al productor sin importar el orden de las palabras');
+        System.assertEquals(1, res.size(), 'Solo el agente activo; los inactivos o sin estatus no se pueden elegir');
+        System.assertEquals(p.Id, res[0].Id, 'Debe encontrar al productor sin importar el orden de las palabras');
         System.assertEquals('arturo@test.com', correo);
         System.assertEquals(null, OpportunityController.getProducerEmail(null));
     }
@@ -618,20 +640,27 @@ private class OpportunityControllerTest {
     }
 
     /**
-     * @creation date: 15/10/2026
+     * @creation date: 24/11/2026
      * @author: Sergio Uribe Toledo - Volestra
-     * @description: Valida el tipo de cliente de una cuenta: empresa sin razón social sigue siendo Empresa y una
-     *               persona capturada como empresa se muestra como Persona.
+     * @description: El tipo de cliente de una cuenta es el de Salesforce; una persona registrada como empresa es Persona.
      */
     @isTest
     static void testTipoDeCuenta() {
-        System.assertEquals('Empresa', OpportunityController.tipoDeCuenta('Publicidad y Creatividad Viva', false));
-        System.assertEquals('Empresa', OpportunityController.tipoDeCuenta('Grupo Industrial Monterrey', false));
-        System.assertEquals('Empresa', OpportunityController.tipoDeCuenta('Avanza SA de CV', false));
-        System.assertEquals('Persona', OpportunityController.tipoDeCuenta('ABEL PEREZ QUIJANO', false));
-        System.assertEquals('Persona', OpportunityController.tipoDeCuenta('María de la Luz Núñez', false));
-        System.assertEquals('Persona', OpportunityController.tipoDeCuenta('Cualquier Nombre', true));
-        System.assertEquals('Empresa', OpportunityController.tipoDeCuenta('Avanza', false));
+        System.assertEquals('Persona', OpportunityController.tipoDeCuenta('Cualquier Nombre SA de CV', true, 'PersonAccount'));
+        System.assertEquals('Persona', OpportunityController.tipoDeCuenta('Familia Pérez', false, 'Default_Account'), 'Grupo familiar');
+        for (String n : new List<String>{ 'Diego Huerta Hurtado', 'ABEL PEREZ QUIJANO', 'María de la Luz Núñez', 'Mariana Rubi De Anda De La Cruz' }) {
+            System.assertEquals('Persona', OpportunityController.tipoDeCuenta(n, false, 'Business_Account'), n);
+        }
+        for (String n : new List<String>{ 'MATERIALES SUSTENTABLES PEÑA', 'Publicidad y Creatividad Viva', 'Grupo Industrial Monterrey', 'Avanza SA de CV', 'Avanza', 'Supplant Mexico', 'Indoor Cycling', 'Polisolution SAS de CV' }) {
+            System.assertEquals('Empresa', OpportunityController.tipoDeCuenta(n, false, 'Business_Account'), n);
+        }
+        System.assertEquals('Empresa', OpportunityController.tipoDeCuenta('Avanza', false, null));
+        Account empresa = new Account(Name = 'MATERIALES SUSTENTABLES PRUEBA');
+        Schema.RecordTypeInfo rt = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName().get('Business_Account');
+        if (rt != null) { empresa.RecordTypeId = rt.getRecordTypeId(); }
+        insert empresa;
+        System.assertEquals('Empresa', OpportunityController.searchAccounts('MATERIALES SUSTENTABLES PRUEBA')[0].typeLabel);
+        System.assertEquals('Empresa', OpportunityController.getAccountById(empresa.Id).typeLabel);
     }
 
     @isTest
@@ -642,5 +671,19 @@ private class OpportunityControllerTest {
         Contact c = new Contact(AccountId = acc.Id, LastName = 'Contacto Prueba');
         insert c;
         System.assertEquals(c.Id, OpportunityController.contactoDeCuenta(acc.Id), 'Toma el contacto de la cuenta');
+    }
+
+    /**
+     * @creation date: 23/11/2026
+     * @author: Sergio Uribe Toledo - Volestra
+     * @description: El nombre completo se separa en nombre(s) y apellidos; con dos palabras no hay apellido materno.
+     * @return void
+     */
+    @isTest
+    static void nombreCompletoSeparado() {
+        Assert.areEqual(new List<String>{ 'VALENTINA', 'MEDINA', null }, OpportunityController.separarNombre(' VALENTINA  MEDINA '));
+        Assert.areEqual(new List<String>{ 'ANA MARIA', 'LOPEZ', 'RUIZ' }, OpportunityController.separarNombre('ANA MARIA LOPEZ RUIZ'));
+        Assert.areEqual(new List<String>{ 'ANA', null, null }, OpportunityController.separarNombre('ANA'));
+        Assert.areEqual(new List<String>{ null, null, null }, OpportunityController.separarNombre(null));
     }
 }

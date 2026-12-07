@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8"?>
 <Layout xmlns="http://soap.sforce.com/2006/04/metadata">
     <layoutSections>
         <customLabel>true</customLabel>
@@ -179,9 +179,9 @@
         <customLabel>false</customLabel>
         <detailHeading>false</detailHeading>
         <editHeading>true</editHeading>
-        <layoutColumns />
-        <layoutColumns />
-        <layoutColumns />
+        <layoutColumns/>
+        <layoutColumns/>
+        <layoutColumns/>
         <style>CustomLinks</style>
     </layoutSections>
     <miniLayout>
@@ -195,16 +195,14 @@
         <fields>receiptDate__c</fields>
         <fields>receiptAmount__c</fields>
         <fields>receiptStatus__c</fields>
-        <relatedList
-		>PolicyPaymentReceipt__c.paymentPlanInstallment__c</relatedList>
+        <relatedList>PolicyPaymentReceipt__c.paymentPlanInstallment__c</relatedList>
     </relatedLists>
     <relatedLists>
         <fields>NAME</fields>
         <fields>reconciliationStatus__c</fields>
         <fields>matchMethod__c</fields>
         <fields>confidenceScore__c</fields>
-        <relatedList
-		>PaymentReconciliation__c.paymentPlanInstallment__c</relatedList>
+        <relatedList>PaymentReconciliation__c.paymentPlanInstallment__c</relatedList>
     </relatedLists>
     <relatedLists>
         <fields>NAME</fields>
@@ -216,8 +214,7 @@
         <fields>scheduledChargeMismatch__c</fields>
         <fields>sourcePaymentDate__c</fields>
         <fields>inboundStatus__c</fields>
-        <relatedList
-		>InboundInsurancePayment__c.candidateInstallment__c</relatedList>
+        <relatedList>InboundInsurancePayment__c.candidateInstallment__c</relatedList>
     </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>

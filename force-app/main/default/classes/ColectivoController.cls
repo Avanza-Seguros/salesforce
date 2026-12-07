@@ -7,7 +7,7 @@
  *               (dirección, valor asegurado, prima y coberturas). Cada cotización (PDF o Excel, leída con IA en el LWC
  *               colectivoPersonas) es un Quote de la oportunidad. Alimenta el comparativo en pantalla y en PDF.
  */
-public with sharing class ColectivoController {
+public inherited sharing class ColectivoController {
 
 	// Prompt Template (Prompt Builder) que lee cotizaciones colectivas de personas y su variable de entrada.
 	private static final String PROMPT_TEMPLATE_API_NAME = 'Extractor_Colectivo_Personas';
@@ -97,6 +97,7 @@ public with sharing class ColectivoController {
 	public class CotizacionEntrada {
 		public Id aseguradoraId;
 		public String numeroCotizacion;
+		public String plan;
 		public String vigenciaDesde;
 		public String vigenciaHasta;
 		public String formaPago;
@@ -185,7 +186,7 @@ public with sharing class ColectivoController {
 	/**
 	 * @creation date: 14/10/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Guarda la cotización colectiva de una aseguradora: Quote (primas, formas de pago) y una
+	 * @description: Guarda la cotización empresarial de una aseguradora: Quote (primas, formas de pago) y una
 	 *               Categoria_Colectiva__c por categoría. Sin categorías se guarda solo la cotización con sus primas
 	 *               y no se genera comparativo. La prima total es la del archivo o, si no viene,
 	 *               prima neta + derechos + recargo + IVA. Todo o nada.
@@ -244,13 +245,14 @@ public with sharing class ColectivoController {
 			if (String.isNotBlank(datos.formaPago)) { q.put('Forma_de_pago__c', datos.formaPago.left(40)); }
 			q.put('Frecuencia_de_prima__c', valorPicklist(Quote.Frecuencia_de_prima__c, frecuencia(datos.formaPago), 'Anual'));
 			if (String.isNotBlank(datos.numeroCotizacion)) { q.put('NumeroCotizacion__c', datos.numeroCotizacion.left(60)); }
+			if (String.isNotBlank(datos.plan)) { q.put('Plan__c', datos.plan.left(100)); }
 			if (total != null) { q.put('Prima_Total__c', total); q.put('PrimaAnual__c', total); }
 			if (neta != null) { q.put('Prima_Neta__c', neta); }
 			if (datos.derechos != null) { q.put('Derechos_Poliza__c', datos.derechos); }
 			if (datos.recargo != null) { q.put('Recargo_Fraccionado__c', datos.recargo); }
 			if (datos.iva != null) { q.put('IVA__c', datos.iva); }
 			if (datos.formasPago != null && !datos.formasPago.isEmpty()) { q.put('Opciones_Pago__c', JSON.serialize(datos.formasPago, true)); }
-			if (String.isNotBlank(datos.archivo)) { q.Description = ('Cotización colectiva cargada de: ' + datos.archivo).left(32000); }
+			if (String.isNotBlank(datos.archivo)) { q.Description = ('Cotización empresarial cargada de: ' + datos.archivo).left(32000); }
 			insert q;
 
 			List<Categoria_Colectiva__c> categorias = new List<Categoria_Colectiva__c>();
@@ -294,14 +296,14 @@ public with sharing class ColectivoController {
 			throw ahe;
 		} catch (Exception e) {
 			Database.rollback(sp);
-			throw error('No se pudo guardar la cotización colectiva: ' + e.getMessage());
+			throw error('No se pudo guardar la cotización empresarial: ' + e.getMessage());
 		}
 	}
 
 	/**
 	 * @creation date: 14/10/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Elimina una cotización colectiva con sus categorías.
+	 * @description: Elimina una cotización empresarial con sus categorías.
 	 * @param quoteId: Quote a eliminar.
 	 */
 	@AuraEnabled(cacheable=false)
@@ -373,7 +375,7 @@ public with sharing class ColectivoController {
 		for (Categoria_Colectiva__c c : [SELECT Cotizacion__c FROM Categoria_Colectiva__c WHERE Oportunidad__c = :opportunityId AND Cotizacion__c != null LIMIT 2000]) {
 			quoteIds.add(c.Cotizacion__c);
 		}
-		if (quoteIds.isEmpty()) { throw error('Agrega al menos una cotización colectiva para generar el comparativo.'); }
+		if (quoteIds.isEmpty()) { throw error('Agrega al menos una cotización empresarial para generar el comparativo.'); }
 		try {
 			Blob pdf;
 			if (Test.isRunningTest()) {
@@ -764,7 +766,7 @@ public with sharing class ColectivoController {
 		if (String.isBlank(raw)) { return '{"categorias":[]}'; }
 		Integer ini = raw.indexOf('{');
 		Integer fin = raw.lastIndexOf('}');
-		return (ini >= 0 && fin > ini) ? raw.substring(ini, fin + 1) : '{"categorias":[]}';
+		return (ini >= 0 && fin > ini) ? JsonIa.repararTextos(raw.substring(ini, fin + 1)) : '{"categorias":[]}';
 	}
 
 	/**

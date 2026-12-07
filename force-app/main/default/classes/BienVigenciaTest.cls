@@ -16,7 +16,7 @@ private class BienVigenciaTest {
 	 * @return Póliza insertada
 	 */
 	static InsurancePolicy poliza(Id cuenta, String numero, Date vence) {
-		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30),
 			EffectiveDate = Datetime.newInstance(Date.today().addDays(-10), Time.newInstance(12, 0, 0, 0)),
 			ExpirationDate = Datetime.newInstance(vence, Time.newInstance(12, 0, 0, 0)));

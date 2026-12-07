@@ -1,0 +1,115 @@
+/*
+ * Página Mi empresa del sitio de empresas: estilo del diseño de referencia (banda azul con tarjetas de vidrio, tarjeta
+ * blanca de radio 20px, buscador redondo, tabla con encabezado gris en mayúsculas, chip de iniciales y etiquetas de color).
+ * Los estilos no salen del shadow DOM: aquí van solo las clases que usa este componente.
+ */
+:host {
+    display: block;
+    color: #0b1f44;
+    font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+*, *::before, *::after { box-sizing: border-box; }
+
+.wrap { margin: 0 auto; padding: 24px 32px 64px; display: flex; flex-direction: column; gap: 24px; font-variant-numeric: tabular-nums; }
+
+/* ===== Banda azul ===== */
+.hero {
+    border-radius: 24px; padding: 36px 40px; color: #fff; display: flex; gap: 28px; flex-wrap: wrap; align-items: center;
+    background: radial-gradient(circle at 78% 18%, rgba(96, 165, 250, 0.55), rgba(96, 165, 250, 0) 42%),
+        radial-gradient(circle at 60% 110%, rgba(56, 189, 248, 0.35), rgba(56, 189, 248, 0) 45%),
+        linear-gradient(115deg, #0a1f5c 0%, #13389a 55%, #2160e8 100%);
+    box-shadow: 0 18px 40px rgba(19, 56, 154, 0.25);
+}
+.hero-main { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.hero-row { display: flex; gap: 16px; align-items: center; }
+.hero-ic {
+    width: 56px; height: 56px; border-radius: 16px; background: linear-gradient(135deg, #ffb547, #ff6a3d);
+    display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 8px 20px rgba(255, 106, 61, 0.35);
+}
+.eyebrow { font-size: 12px; letter-spacing: 0.12em; font-weight: 700; color: #c9d9ff; text-transform: uppercase; }
+.h1 { font-size: 36px; font-weight: 800; margin: 0; line-height: 1.1; letter-spacing: -0.01em; color: #fff; }
+.hero p { margin: 0; color: #dbe6ff; font-size: 16px; line-height: 1.5; max-width: 620px; }
+.hero-side { flex: 1 1 420px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.glass {
+    background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 16px;
+    padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+}
+.glass .l { font-size: 11px; letter-spacing: 0.1em; font-weight: 700; color: #c9d9ff; text-transform: uppercase; }
+.glass .n { font-size: 30px; font-weight: 800; line-height: 1.15; }
+.glass .n_texto { font-size: 22px; overflow-wrap: anywhere; }
+.glass .s { font-size: 13px; color: #dbe6ff; }
+
+/* ===== Tarjeta ===== */
+.card {
+    background: #fff; border-radius: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(30, 64, 175, 0.06);
+    padding: 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0;
+}
+.empty { border: 1px dashed #d5dcea; border-radius: 16px; padding: 28px; text-align: center; color: #64748b; font-size: 14px; background: #fbfcfe; }
+.aviso_error { padding: 12px 16px; border-radius: 12px; background: #fde8e8; border: 1px solid #f8c9c5; color: #b42318; }
+.cargando { position: relative; min-height: 8rem; }
+
+/* Buscador */
+.toolbar { display: flex; gap: 12px 20px; align-items: center; flex-wrap: wrap; }
+.search {
+    flex: 1 1 280px; max-width: 520px; display: flex; align-items: center; gap: 10px; border: 1px solid #e3e8f2; border-radius: 999px;
+    padding: 12px 18px; color: #64748b; font-size: 14px; background: #fff; min-width: 0; min-height: 44px;
+}
+.search:focus-within { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18); }
+.search input { border: 0; outline: 0; font: inherit; color: #0b1f44; background: transparent; width: 100%; min-width: 0; }
+.conteo { font-size: 14px; color: #64748b; }
+
+/* Tabla */
+.tbox { border: 1px solid #eef1f6; border-radius: 16px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; font-weight: 700; text-align: left;
+    padding: 13px 14px; background: #f7f9fc; white-space: nowrap;
+}
+tbody th, td {
+    padding: 13px 14px; border-top: 1px solid #eef1f6; white-space: nowrap; font-size: 14px; color: #0b1f44;
+    vertical-align: middle; text-align: left; font-weight: 400;
+}
+tr.dep th, tr.dep td { background: #fbfcfe; }
+tr.dep th { padding-left: 34px; }
+tbody tr:hover th, tbody tr:hover td { background: #f7f9fc; }
+.r { text-align: right; }
+.money { font-weight: 800; }
+.who { display: flex; align-items: center; gap: 12px; }
+.chip {
+    width: 32px; height: 32px; border-radius: 9px; background: #f1f4f9; border: 1px solid #e3e8f2; font-size: 12px;
+    font-weight: 700; color: #475569; display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.nm { font-weight: 700; color: #0b1f44; }
+tr.dep .nm { font-weight: 600; }
+.sb { font-size: 12px; color: #64748b; margin-top: 2px; }
+
+/* Etiquetas de color */
+.badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 12px;
+    font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+}
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.b-blue { background: #e8efff; color: #1d4ed8; border-color: #c7d7fe; }
+.b-green { background: #e7f6ee; color: #15703d; border-color: #bfe6cf; }
+.b-purple { background: #f1eafe; color: #6d28d9; border-color: #ddd0fb; }
+
+/* Ver más */
+.pager { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.pill {
+    display: inline-flex; align-items: center; gap: 8px; border: 1px solid #e3e8f2; border-radius: 999px; padding: 10px 18px;
+    background: #fff; font: inherit; font-weight: 600; font-size: 14px; color: #0b1f44; cursor: pointer; min-height: 44px;
+}
+.pill:hover { background: #f7f9fc; }
+.pill:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+
+.solo_lector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 760px) {
+    .wrap { padding: 16px 16px 48px; gap: 16px; }
+    .hero { padding: 24px 20px; border-radius: 20px; }
+    .h1 { font-size: 28px; }
+    .hero-side { grid-template-columns: 1fr; }
+    .card { padding: 18px; }
+    .search { max-width: none; }
+}

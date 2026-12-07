@@ -1,0 +1,157 @@
+<template>
+    <div class="end">
+        <span class="descargas"></span>
+        <template if:true={cargando}>
+            <div class="end-cargando"><lightning-spinner alternative-text="Cargando endosos" size="small"></lightning-spinner></div>
+        </template>
+        <template if:true={errorMensaje}>
+            <div class="end-error">{errorMensaje}</div>
+        </template>
+        <template if:true={puedeEditar}>
+            <div class="end-acciones">
+                <lightning-button label="Registrar endoso" icon-name="utility:add" onclick={abrirRegistro}
+                    title="Endoso de la aseguradora que no mueve registros (p. ej. una cláusula o beneficio adicional)"></lightning-button>
+            </div>
+        </template>
+        <template if:true={sinEndosos}>
+            <div class="end-vacio">
+                <lightning-icon icon-name="utility:file" size="small"></lightning-icon>
+                <p>La póliza todavía no tiene endosos. Se registran al aplicar altas, bajas o cambios, o al cargar el PDF del endoso de la aseguradora.</p>
+            </div>
+        </template>
+
+        <template if:true={hayEndosos}>
+            <div class="end-barra">
+                <lightning-input type="search" label="Buscar endoso" variant="label-hidden" class="end-buscar"
+                    placeholder="Buscar por número, fecha, estado, registro o detalle" value={busqueda} onchange={handleBusqueda}></lightning-input>
+                <span class="sub">{textoTotal}</span>
+            </div>
+            <template if:true={sinResultados}>
+                <div class="end-vacio"><p>Ningún endoso coincide con la búsqueda.</p></div>
+            </template>
+            <div class="end-scroll">
+                <table class="slds-table slds-table_bordered slds-table_cell-buffer end-tabla">
+                    <thead><tr>
+                        <th class="col-abrir"></th>
+                        <th>Endoso</th>
+                        <th>Surte efecto</th>
+                        <th>Estado</th>
+                        <th>Movimientos</th>
+                        <th class="num">Prima neta</th>
+                        <th class="num">Derechos</th>
+                        <th class="num">IVA</th>
+                        <th class="num">Prima total</th>
+                        <th>Documento</th>
+                    </tr></thead>
+                    <tbody>
+                        <template for:each={filas} for:item="x">
+                            <tr key={x.id} class="end-fila">
+                                <td class="col-abrir">
+                                    <lightning-button-icon icon-name={x.iconoAbrir} variant="bare" alternative-text={x.textoAbrir} title={x.textoAbrir}
+                                        data-id={x.id} onclick={toggle}></lightning-button-icon>
+                                </td>
+                                <td>
+                                    <template lwc:if={interno}><a href="#" class="nombre" data-id={x.id} onclick={verEndoso}>{x.numeroTxt}</a></template>
+                                    <template lwc:else><span class="nombre">{x.numeroTxt}</span></template>
+                                    <div class="sub nombre-endoso">{x.nombre}</div>
+                                    <div class="sub">{x.creadoTxt}<template if:true={x.usuario}> · {x.usuario}</template></div>
+                                </td>
+                                <td>{x.fechaTxt}</td>
+                                <td><span class={x.claseEstado}>{x.estado}</span></td>
+                                <td>
+                                    {x.movimientosTxt}
+                                    <template if:true={x.pendientesTxt}><div class="sub">{x.pendientesTxt}</div></template>
+                                </td>
+                                <td class="num">{x.primaNetaTxt}</td>
+                                <td class="num">{x.derechosTxt}</td>
+                                <td class="num">{x.ivaTxt}</td>
+                                <td class="num"><strong>{x.totalTxt}</strong></td>
+                                <td>
+                                    <template if:true={x.hayDocumentos}>
+                                        <template for:each={x.documentos} for:item="d">
+                                            <div key={d.id}>
+                                                <a href="#" data-id={d.id} onclick={verDocumento} title="Ver documento">
+                                                    <lightning-icon icon-name="doctype:pdf" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>{d.titulo}
+                                                </a>
+                                            </div>
+                                        </template>
+                                    </template>
+                                    <template if:false={x.hayDocumentos}><span class="sub">Sin documento</span></template>
+                                </td>
+                            </tr>
+                            <template if:true={x.abierto}>
+                                <tr key={x.keyDetalle} class="end-detalle">
+                                    <td></td>
+                                    <td colspan="9">
+                                        <table class="slds-table slds-table_cell-buffer end-movs">
+                                            <thead><tr>
+                                                <th>Movimiento</th><th>Tipo</th><th>Registro</th><th>Fecha</th><th>Cierre</th><th>Detalle</th>
+                                            </tr></thead>
+                                            <tbody>
+                                                <template for:each={x.movs} for:item="m">
+                                                    <tr key={m.id}>
+                                                        <td>{m.nombre}</td>
+                                                        <td><span class={m.claseTipo}>{m.tipo}</span></td>
+                                                        <td>
+                                                            <div>{m.registro}</div>
+                                                            <template if:true={m.certificado}><div class="sub">{m.certificado}</div></template>
+                                                        </td>
+                                                        <td>{m.fechaTxt}</td>
+                                                        <td>{m.cierreTxt}</td>
+                                                        <td class="detalle">{m.detalleTxt}</td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </template>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </template>
+
+        <template if:true={enRegistro}>
+            <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="reg-titulo" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header">
+                        <h2 id="reg-titulo" class="slds-text-heading_medium">Registrar endoso</h2>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <p class="sub slds-m-bottom_small">Para endosos de la aseguradora que no dan de alta, baja ni cambian registros
+                            (p. ej. una cláusula o beneficio adicional).<template lwc:if={interno}> Si eliges el PDF se proponen sus datos.</template></p>
+                        <template lwc:if={interno}>
+                        <div class="slds-m-bottom_small">
+                            <input type="file" class="reg-pdf slds-hide" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange={handlePdf} />
+                            <lightning-button label="Elegir documento del endoso" icon-name="utility:upload" onclick={elegirPdf}></lightning-button>
+                            <span class="sub slds-m-left_small">{textoArchivoReg}</span>
+                            <template if:true={leyendo}><lightning-spinner alternative-text="Leyendo PDF" size="small"></lightning-spinner></template>
+                        </div>
+                        </template>
+                        <template if:true={regAviso}><div class="end-aviso">{regAviso}</div></template>
+                        <div class="slds-grid slds-wrap slds-gutters_x-small reg-form">
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-input label="Número de endoso" value={reg.numero} data-campo="numero" onchange={handleReg}></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2">
+                                <lightning-input type="date" label="Surte efecto" value={reg.fecha} data-campo="fecha" onchange={handleReg} required></lightning-input>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1">
+                                <lightning-textarea label="Descripción" value={reg.descripcion} data-campo="descripcion" onchange={handleReg}
+                                    max-length="200" required></lightning-textarea>
+                            </div>
+                        </div>
+                        <c-datos-endoso valores-iniciales={regValores} archivo-inicial={regArchivo}></c-datos-endoso>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Cancelar" onclick={cerrarRegistro}></lightning-button>
+                        <lightning-button label="Registrar endoso" variant="brand" class="slds-m-left_x-small" onclick={guardarRegistro}
+                            disabled={cargando}></lightning-button>
+                    </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

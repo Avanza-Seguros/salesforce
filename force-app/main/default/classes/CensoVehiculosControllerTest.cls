@@ -94,7 +94,7 @@ private class CensoVehiculosControllerTest {
 
 		// Un vehículo ya en una póliza no se modifica ni se borra al reemplazar o eliminar.
 		Account acc = [SELECT Id FROM Account LIMIT 1];
-		InsurancePolicy pol = new InsurancePolicy(Name = 'FLOT-001', NameInsuredId = acc.Id, Status = 'Inicial',
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'FLOT-001', NameInsuredId = acc.Id, Status = 'Inicial',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30),
 			EffectiveDate = Datetime.newInstance(Date.today(), Time.newInstance(12, 0, 0, 0)),
 			ExpirationDate = Datetime.newInstance(Date.today().addYears(1), Time.newInstance(12, 0, 0, 0)));

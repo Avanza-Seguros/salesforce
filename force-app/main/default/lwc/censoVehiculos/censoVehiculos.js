@@ -13,12 +13,14 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import LightningConfirm from 'lightning/confirm';
 import {
     fold, tieneDatos, numero, moneda, abrirTabla, detectarEncabezado,
-    mapeoAutomatico, opcionesColumnas, opcionesEncabezado, bloquesPdf, inicioDatos
+    mapeoAutomatico, opcionesColumnas, opcionesEncabezado, paginasPdf, inicioDatos, descargarArchivo
 } from 'c/lectorArchivos';
+import { incisosDeCaratulas, unirIncisosIa, bloquesPorInciso, corregirIncisos, endosoDeTexto } from 'c/clasificadorArchivos';
 import getCensoVehiculos from '@salesforce/apex/CensoVehiculosController.getCensoVehiculos';
 import guardarCensoVehiculos from '@salesforce/apex/CensoVehiculosController.guardarCensoVehiculos';
 import eliminarCensoVehiculos from '@salesforce/apex/CensoVehiculosController.eliminarCensoVehiculos';
 import analizarFlotillaPdf from '@salesforce/apex/FlotillaController.analizarFlotillaPdf';
+import { llamar } from 'c/portalContexto';
 
 // Campos del vehículo (la clave es la misma que devuelve la IA) y encabezados con que suelen venir.
 const CAMPOS = [
@@ -51,6 +53,9 @@ export default class CensoVehiculos extends LightningElement {
     @api readOnly = false;
     // 'lector': solo lee el archivo y lo entrega en el evento `leido` (no guarda ni muestra el censo).
     @api modo;
+    /** En el sitio de empresas: número de registro en lugar de la fila del archivo. */
+    @api portal = false;
+    get etiquetaFila() { return this.portal ? 'Núm. de registro' : 'Fila'; }
 
     @track censo = null;
     @track mapeo = {};
@@ -71,6 +76,15 @@ export default class CensoVehiculos extends LightningElement {
     verVehiculos = false;
     _opportunityId;
     _tabla = null;
+    _cola = [];
+    _totalArchivos = 0;
+    _acumulado = [];
+    _rangos = [];
+    _archivoActual = '';
+    // Número del endoso de alta que se está leyendo (sus renglones van a ese endoso).
+    _endosoActual = null;
+    // Endosos de la aseguradora leídos (en el lector de la póliza): número, tipo, incisos, primas y el documento.
+    _endosos = [];
 
     @api
     get opportunityId() { return this._opportunityId; }
@@ -173,40 +187,108 @@ export default class CensoVehiculos extends LightningElement {
             '1,3GCEC14X38M114075,CHEVROLET,SILVERADO 1500 CABINA REGULAR,2008,JAL1234,Carga,Pick-up de carga,Amplia,Comercial,180000',
             '2,3N1CN7AD5KL800001,NISSAN,VERSA SENSE,2019,JAL5678,Particular,Automóviles,Amplia,Comercial,190000'
         ];
-        const a = document.createElement('a');
-        a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + filas.join('\r\n'));
-        a.download = 'Plantilla_censo_vehiculos.csv';
-        a.click();
+        descargarArchivo('Plantilla_censo_vehiculos.csv', '\ufeff' + filas.join('\r\n'), 'text/csv;charset=utf-8');
     }
 
     // ============================================================
     // Lectura del archivo
     // ============================================================
+    // Zona de carga propia (la del componente estándar es muy pequeña): clic o arrastrar y soltar.
+    arrastrando = false;
+    get claseZona() { return 'censo-zona' + (this.arrastrando ? ' censo-zona-activa' : ''); }
+    elegirArchivo() {
+        const input = this.template.querySelector('input.censo-input');
+        if (input) { input.click(); }
+    }
+    sobreZona(e) { e.preventDefault(); this.arrastrando = true; }
+    fueraZona() { this.arrastrando = false; }
+    soltarArchivo(e) {
+        e.preventDefault();
+        this.arrastrando = false;
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        if (files.length) { this.handleArchivo({ target: { files, value: null } }); }
+    }
+
+    // Uno o varios archivos: cada Excel pasa por el mapeo de columnas y cada PDF se lee solo; al final se revisan todos
+    // juntos. Las filas se numeran seguidas entre archivos (las del segundo archivo continúan después del primero).
     async handleArchivo(event) {
-        const file = event.target.files && event.target.files[0];
+        const files = Array.from((event.target && event.target.files) || []);
         event.target.value = null;
-        if (!file) { return; }
-        const ext = file.name.toLowerCase().split('.').pop();
-        this.archivoNombre = file.name;
+        if (!files.length) { return; }
+        this._cola = files;
+        this._totalArchivos = files.length;
+        this._acumulado = [];
+        this._rangos = [];
+        this._endosos = [];
         this.errorMensaje = '';
+        await this.siguienteArchivo();
+    }
+    async siguienteArchivo() {
+        if (!this._cola.length) {
+            if (this._acumulado.length) {
+                this.archivoNombre = this._rangos.map((r) => r.nombre).join(', ');
+                this.validar(this._acumulado);
+            } else if (this._endosos.length) {
+                // Solo endosos (cambio de datos, baja…): pasan directo a la revisión de movimientos.
+                const endosos = this._endosos;
+                this.cancelar();
+                this.dispatchEvent(new CustomEvent('leido', { detail: {
+                    incisos: [], endosos, archivo: endosos.map((x) => x.archivo).join(', ') } }));
+            } else if (this.paso === 'mapeo') {
+                this.cancelar();
+            }
+            return;
+        }
+        const file = this._cola.shift();
+        const n = this._totalArchivos - this._cola.length;
+        this._archivoActual = file.name;
+        this._endosoActual = null;
+        this.archivoNombre = this._totalArchivos > 1 ? `${file.name} (archivo ${n} de ${this._totalArchivos})` : file.name;
+        const ext = file.name.toLowerCase().split('.').pop();
         this.cargando = true;
         this.progreso = 'Leyendo archivo…';
+        let enMapeo = false;
         try {
             if (ext === 'pdf') {
                 await this.procesarPdf(file);
-                return;
+            } else {
+                this._tabla = await abrirTabla(file);
+                this.hojas = this._tabla.hojas.map((h) => ({ label: h, value: h }));
+                this.hojaActual = this._tabla.hojas.length ? this._tabla.hojas[0] : '';
+                this.filasCrudas = await this._tabla.leerHoja(this.hojaActual);
+                this.prepararMapeo();
+                enMapeo = true;
             }
-            this._tabla = await abrirTabla(file);
-            this.hojas = this._tabla.hojas.map((h) => ({ label: h, value: h }));
-            this.hojaActual = this._tabla.hojas.length ? this._tabla.hojas[0] : '';
-            this.filasCrudas = await this._tabla.leerHoja(this.hojaActual);
-            this.prepararMapeo();
         } catch (e) {
-            this.toast('Censo de vehículos', this.mensaje(e), 'error');
+            this.toast('Censo de vehículos', this._totalArchivos > 1 ? `${file.name}: ${this.mensaje(e)}` : this.mensaje(e), 'error');
         } finally {
             this.cargando = false;
             this.progreso = '';
         }
+        // Un Excel espera a que se confirme su mapeo (aplicarMapeo sigue con el siguiente archivo).
+        if (!enMapeo) { await this.siguienteArchivo(); }
+    }
+    // Junta los renglones leídos de un archivo; las filas siguen la numeración del archivo anterior.
+    agregarArchivo(datos) {
+        const base = this._rangos.length ? this._rangos[this._rangos.length - 1].hasta : 0;
+        let hasta = base;
+        datos.forEach((d) => { d.fila = base + Number(d.fila || 0); hasta = Math.max(hasta, d.fila); });
+        this._rangos.push({ nombre: this._archivoActual, desde: base + 1, hasta, endoso: this._endosoActual });
+        this._acumulado.push(...datos);
+    }
+    endososPorFila(renglones) {
+        const res = {};
+        renglones.forEach((r) => {
+            const x = this._rangos.find((y) => r.fila >= y.desde && r.fila <= y.hasta);
+            if (x && x.endoso) { res[r.fila] = x.endoso; }
+        });
+        return res;
+    }
+    // Archivo de donde viene una fila (solo cuando se cargó más de uno).
+    archivoDe(fila) {
+        if (this._rangos.length < 2) { return ''; }
+        const r = this._rangos.find((x) => fila >= x.desde && fila <= x.hasta);
+        return r ? r.nombre : '';
     }
 
     get hayVariasHojas() { return this.hojas.length > 1; }
@@ -285,7 +367,8 @@ export default class CensoVehiculos extends LightningElement {
             Object.keys(m).forEach((k) => { o[k] = f[Number(m[k])]; });
             datos.push(o);
         });
-        this.validar(datos);
+        this.agregarArchivo(datos);
+        this.siguienteArchivo();
     }
 
     cancelar() {
@@ -294,32 +377,63 @@ export default class CensoVehiculos extends LightningElement {
         this.renglones = [];
         this.filasCrudas = [];
         this._tabla = null;
+        this._cola = [];
+        this._acumulado = [];
+        this._rangos = [];
+        this._endosos = [];
     }
     volverAMapeo() {
-        if (this.filasCrudas.length) { this.paso = 'mapeo'; } else { this.cancelar(); }
+        // Con un solo Excel se puede volver a su mapeo; con varios archivos se empieza de nuevo.
+        if (this._totalArchivos === 1 && this.filasCrudas.length) {
+            this._acumulado = [];
+            this._rangos = [];
+            this.paso = 'mapeo';
+        } else {
+            this.cancelar();
+        }
     }
 
     // ============================================================
     // PDF (pdf.js + IA)
     // ============================================================
     async procesarPdf(file) {
-        const bloques = await bloquesPdf(this, file, BLOQUE_PDF, (m) => { this.progreso = m; });
-        if (!bloques.length) {
+        const paginas = await paginasPdf(this, file, (m) => { this.progreso = m; });
+        if (!paginas.some((p) => p.trim())) {
             throw new Error('No se pudo leer texto del PDF (¿está escaneado?). Pide el listado en Excel.');
         }
-        const datos = [];
+        // Endoso de la aseguradora: un alta trae la carátula del inciso nuevo (se lee abajo); los demás (cambio de datos,
+        // baja) solo traen el inciso, el detalle y la prima, y pasan así a la revisión de movimientos.
+        const endoso = this.esLector ? endosoDeTexto(paginas.join('\n'), file.name) : null;
+        if (endoso) {
+            this._endosos.push({ ...endoso, archivo: file.name, documento: file });
+            if (endoso.movimiento !== 'alta') { return; }
+            this._endosoActual = endoso.numero || null;
+        }
+        // Póliza con una carátula por inciso (ej. Afirme): se lee directo del texto, sin IA. Por bloques, un inciso
+        // queda partido entre dos bloques y la IA lo repetía o le cruzaba los datos del inciso vecino.
+        const caratulas = incisosDeCaratulas(paginas.join('\n'));
+        if (caratulas.length) {
+            this.filasCrudas = [];
+            this.agregarArchivo(caratulas.map((x, i) => ({ ...x, fila: i + 1 })));
+            return;
+        }
+        // Sin carátulas, la IA lee bloques con incisos completos (un inciso nunca queda partido entre dos bloques).
+        const bloques = bloquesPorInciso(paginas, BLOQUE_PDF);
+        const leidos = [];
         for (let i = 0; i < bloques.length; i++) {
             this.progreso = `Analizando con IA: bloque ${i + 1} de ${bloques.length}…`;
-            const json = await analizarFlotillaPdf({ textoCotizacion: bloques[i] });
+            const json = await llamar('Flotilla.analizarFlotillaPdf', { textoCotizacion: bloques[i] }, analizarFlotillaPdf);
             let r = {};
             try { r = JSON.parse(json || '{}'); } catch (e) { r = {}; }
-            (r.incisos || []).forEach((x) => datos.push({ ...x, fila: datos.length + 1 }));
+            leidos.push(...(r.incisos || []));
         }
+        // Número de inciso según la página donde está la serie y, después, sin repetir por serie / número de inciso.
+        const datos = unirIncisosIa(corregirIncisos(unirIncisosIa(leidos), paginas)).map((x, i) => ({ ...x, fila: i + 1 }));
         if (!datos.length) {
             throw new Error('La IA no encontró vehículos en el PDF.');
         }
         this.filasCrudas = [];
-        this.validar(datos);
+        this.agregarArchivo(datos);
     }
 
     // ============================================================
@@ -332,8 +446,16 @@ export default class CensoVehiculos extends LightningElement {
             .filter((r) => r.serie || /[a-z]/i.test(r.descripcion))
             .filter((r) => !/^(sub)?total(es)?\b/.test(fold(r.descripcion)));
         const series = {};
+        const numeros = {};
         renglones.forEach((r, i) => {
             r.idx = i;
+            if (r.inciso !== null) {
+                if (numeros[r.inciso] !== undefined) {
+                    r.avisos.push(`Inciso repetido (fila ${renglones[numeros[r.inciso]].fila})`);
+                } else {
+                    numeros[r.inciso] = i;
+                }
+            }
             if (r.serie) {
                 if (series[r.serie] !== undefined) {
                     r.errores.push(`Serie repetida (fila ${renglones[series[r.serie]].fila})`);
@@ -421,7 +543,7 @@ export default class CensoVehiculos extends LightningElement {
     get conAviso() { return this.renglones.filter((r) => !r.errores.length && r.avisos.length).length; }
     get hayErrores() { return this.conError > 0; }
     get sinValidos() { return this.totalValidos === 0 || this.cargando; }
-    get textoGuardar() { return this.esLector ? `Comparar ${this.totalValidos} vehículos` : `Guardar ${this.totalValidos} vehículos`; }
+    get textoGuardar() { return this.esLector ? `Procesar registros (${this.totalValidos})` : `Guardar ${this.totalValidos} vehículos`; }
 
     get resumenVista() {
         const mapa = {};
@@ -450,9 +572,10 @@ export default class CensoVehiculos extends LightningElement {
     }
     get renglonesVista() {
         const ini = (this.pagina - 1) * POR_PAGINA;
-        return this.filtrados.slice(ini, ini + POR_PAGINA).map((r) => ({
+        return this.filtrados.slice(ini, ini + POR_PAGINA).map((r, i) => ({
             key: 'r' + r.idx,
-            fila: r.fila,
+            fila: this.portal ? ini + i + 1 : r.fila,
+            archivo: this.portal ? '' : this.archivoDe(r.fila),
             inciso: r.inciso === null ? '' : r.inciso,
             serie: r.serie,
             descripcion: r.descripcion || '(sin descripción)',
@@ -507,7 +630,10 @@ export default class CensoVehiculos extends LightningElement {
         const validos = this.validos;
         if (!validos.length) { return; }
         if (this.esLector) {
-            this.dispatchEvent(new CustomEvent('leido', { detail: { incisos: validos.map((r) => this.payload(r)), archivo: this.archivoNombre } }));
+            this.dispatchEvent(new CustomEvent('leido', { detail: {
+                incisos: validos.map((r) => this.payload(r)), endosos: this._endosos, archivo: this.archivoNombre,
+                // Renglones que vienen de un endoso de alta: fila -> número de endoso.
+                endososPorFila: this.endososPorFila(validos) } }));
             this.cancelar();
             return;
         }
