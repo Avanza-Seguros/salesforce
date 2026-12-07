@@ -1,0 +1,52 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirm your answer</title>
+<style type="text/css">
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:Gilroy, Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Click to record your answer.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+<tr><td bgcolor="#022843" style="background:#022843;padding:30px 40px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="150" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:150px;height:auto;">
+  <div style="font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;padding-top:22px;">Confirm your answer</div>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;">{{SALUDO}}</div>
+  <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">We received your answer to the <strong style="color:#6C6C6B;">{{TITULO}}</strong> email:</p>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:14px;" bgcolor="#EEEEEE"><tr>
+    <td align="center" style="padding:18px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;font-weight:800;color:#005AB4;">{{RESPUESTA}}</td>
+  </tr></table>
+  <p style="margin:18px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">To record it, click the button and then <strong style="color:#6C6C6B;">Confirm</strong>.</p>
+</td></tr>
+<tr><td align="center" style="padding:26px 40px 0 40px;">
+  <table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+    <td style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="{{LINK_CONFIRMAR}}" style="display:inline-block;padding:15px 44px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;font-weight:800;color:#022843;text-decoration:none;border-radius:40px;">Confirm my answer</a></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:26px 40px 38px 40px;">
+  <p style="margin:0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;line-height:1.6;color:#6C6C6B;">If you did not send this answer, ignore this email: nothing will be recorded.</p>
+  <p style="margin:10px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;line-height:1.6;color:#6C6C6B;">If you change your mind, open the {{TITULO}} email again and choose the other option.</p>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:32px 32px 30px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:0 0 18px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a></div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Read our <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Privacy Notice</a></div>
+  <div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">This email and its attachments may contain confidential information and are intended only for the person to whom they are addressed. If you received it by mistake, let us know by replying to this message and delete it.</div>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

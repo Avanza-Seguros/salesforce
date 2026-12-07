@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Correos que el cliente reenvía tal cual a sus empleados (sin personalizar) y cuyos botones llevan a la liga general de la página RespuestaCorreo (?c=NombreAPI&amp;o=Opcion). Quien responde escribe su correo y su nombre, y le llega un correo para confirmar su respuesta: así solo el dueño del correo puede responder. Las respuestas quedan en Respuestas a correos con Plantilla = el nombre API de la campaña.</description>
+    <label>Campaña de respuesta</label>
+    <pluralLabel>Campañas de respuesta</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -11,10 +11,10 @@
         <members>AvisoRenovacionPolizaTest</members>
         <members>AvisoSolicitudSitio</members>
         <members>AvisoSolicitudSitioTest</members>
-        <members>BienvenidaPolizaTest</members>
-        <members>BienvenidasPoliza</members>
         <members>BienVigencia</members>
         <members>BienVigenciaTest</members>
+        <members>BienvenidaPolizaTest</members>
+        <members>BienvenidasPoliza</members>
         <members>CensoColectivoController</members>
         <members>CensoColectivoControllerTest</members>
         <members>CensoVehiculosController</members>
@@ -67,6 +67,7 @@
         <members>PdfProcessorController</members>
         <members>PlantillaCorreo</members>
         <members>PlantillaCorreoTest</members>
+        <members>PlantillaRespuestaGeneral</members>
         <members>PolicyController</members>
         <members>PolicyControllerTest</members>
         <members>PolizaNumeroUnico</members>
@@ -101,6 +102,7 @@
         <members>FlotillaComparativoPdf</members>
         <members>OpportunityComparisonPdf</members>
         <members>RespuestaCorreo</members>
+        <members>RespuestaCorreoPlantilla</members>
         <name>ApexPage</name>
     </types>
     <types>
@@ -152,6 +154,12 @@
         <members>Account.PersonTitle</members>
         <members>Aseguradora__c.Logo_URL__c</members>
         <members>Asset.Oportunidad__c</members>
+        <members>Campana_Respuesta__mdt.Activa__c</members>
+        <members>Campana_Respuesta__mdt.Cliente__c</members>
+        <members>Campana_Respuesta__mdt.Dominios__c</members>
+        <members>Campana_Respuesta__mdt.Remitente__c</members>
+        <members>Campana_Respuesta__mdt.Titulo_EN__c</members>
+        <members>Campana_Respuesta__mdt.Titulo_ES__c</members>
         <members>Case.Folio_Aseguradora__c</members>
         <members>Case.InsurancePolicy__c</members>
         <members>Case.Solicitud__c</members>
@@ -499,7 +507,9 @@
         <members>Respuesta_Correo__c.Cuenta__c</members>
         <members>Respuesta_Correo__c.Fecha_Envio__c</members>
         <members>Respuesta_Correo__c.Fecha_Respuesta__c</members>
+        <members>Respuesta_Correo__c.Fecha_Solicitud__c</members>
         <members>Respuesta_Correo__c.Historial__c</members>
+        <members>Respuesta_Correo__c.Nombre_Indicado__c</members>
         <members>Respuesta_Correo__c.Plantilla__c</members>
         <members>Respuesta_Correo__c.Poliza__c</members>
         <members>Respuesta_Correo__c.Respuesta__c</members>
@@ -507,6 +517,11 @@
         <name>CustomField</name>
     </types>
     <types>
+        <members>Campana_Respuesta.Derecho_Conversion_Luxoft</members>
+        <name>CustomMetadata</name>
+    </types>
+    <types>
+        <members>Campana_Respuesta__mdt</members>
         <members>Categoria_Colectiva__c</members>
         <members>Inciso_Flotilla__c</members>
         <members>InsurancePolicy</members>
@@ -577,6 +592,8 @@
         <members>Empresas/Bienvenida_GMM_Foxconn</members>
         <members>Empresas/Cambio_GMM</members>
         <members>Empresas/Carta_Remanente_GMM_Foxconn</members>
+        <members>Empresas/Confirmar_Respuesta_EN</members>
+        <members>Empresas/Confirmar_Respuesta_ES</members>
         <members>Empresas/Cotizacion_Auto_Comparativo</members>
         <members>Empresas/Cotizacion_Auto_Una_Opcion</members>
         <members>Empresas/Derecho_Conversion_Luxoft_EN</members>
@@ -707,6 +724,7 @@
         <members>Product2.Bundled_Products_List_View</members>
         <members>ProductCoverage.All_ProductCoverages</members>
         <members>Quote_Coverage__c.All</members>
+        <members>Respuesta_Correo__c.Derecho_Conversion_Luxoft</members>
         <members>Respuesta_Correo__c.Quieren_cancelar</members>
         <members>Respuesta_Correo__c.Quieren_contratar</members>
         <members>Respuesta_Correo__c.Sin_respuesta</members>

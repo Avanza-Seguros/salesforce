@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <availableInTouch>false</availableInTouch>
+    <confirmationTokenRequired>false</confirmationTokenRequired>
+    <description>Descarga la versión de una plantilla con botones de respuesta para que el cliente la reenvíe a sus empleados: /apex/RespuestaCorreoPlantilla?p=Derecho_Conversion_Luxoft_ES&amp;c=Derecho_Conversion_Luxoft. Ver PlantillaRespuestaGeneral.</description>
+    <label>Plantilla para el cliente (liga general)</label>
+</ApexPage>

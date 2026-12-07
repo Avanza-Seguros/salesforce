@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>Lo envía la página RespuestaCorreo cuando alguien responde desde la liga general de una campaña (Campaña de respuesta): lleva el botón para confirmar su respuesta. Marcadores: {{SALUDO}}, {{TITULO}} (título de la campaña), {{RESPUESTA}} y {{LINK_CONFIRMAR}}.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>Confirmar respuesta (inglés)</name>
+    <style>none</style>
+    <subject>Confirm your answer · {{TITULO}}</subject>
+    <type>custom</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>

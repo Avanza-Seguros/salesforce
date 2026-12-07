@@ -29,6 +29,10 @@
                 <field>Contacto__c</field>
             </layoutItems>
             <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Nombre_Indicado__c</field>
+            </layoutItems>
+            <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Correo__c</field>
             </layoutItems>
@@ -60,6 +64,10 @@
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Fecha_Envio__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Fecha_Solicitud__c</field>
             </layoutItems>
         </layoutColumns>
         <layoutColumns>

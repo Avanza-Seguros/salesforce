@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 04/12/2026 tiene 706 (`validar-uat.xml`, 700): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, y el flujo `Envio_Derecho_Conversion_Luxoft`.
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 07/12/2026 tiene 721 (`validar-uat.xml`, 715): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, el flujo `Envio_Derecho_Conversion_Luxoft` y 15 de «Liga general para correos que reenvía el cliente» (**todavía no en PROD**).
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -361,3 +361,31 @@ Hecho el 04/12/2026. Luxoft (`Luxoft Mexico, S.A. de C.V.`, cuenta `0018a00001u6
 - **DEV** (`0AfVE00000Qn2kr0AB`) **y UAT** (`0AfcU00000CVZIlSAP`): desplegados la acción, su prueba y el flujo, con 9 de 9 pruebas. Ahí la prueba conserva `CollectionsTestDataFactory` en lugar de `DatosPruebaPolizas`, como ya la tenían.
 - **PROD:** desplegado el 04/12/2026 (validación `0AfUn000001SNIrKAO`, Quick Deploy `0AfUn000001SNKTKA4`), con 9 de 9 pruebas. El flujo quedó sin activar (versión `301Un00000uDwCQIA0`). Antes, PROD tenía `EnvioCorreoPlantilla` y su prueba iguales a la rama; respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-04-antes-de-flujo-luxoft`.
 
+## Liga general para correos que reenvía el cliente
+
+Hecho el 07/12/2026. **Desplegado en DEV** (`0AfVE00000Qon0A0AR`) **y en UAT** (`0AfcU00000CZrtnSAD`), con 10 de 10 pruebas en cada uno, más dos ajustes de la página y del controlador desplegados después en los dos. **No está en PROD.**
+
+Cambió la logística: Luxoft reenvía el derecho de conversión a sus empleados, así que el correo ya no lleva una liga personal. Además, Luxoft no tiene pólizas en Salesforce, así que no hay lista de empleados contra la cual comparar.
+
+- **Campaña de respuesta** (`Campana_Respuesta__mdt`, metadatos personalizados editables en PROD sin desplegar). Registro `Derecho_Conversion_Luxoft`: títulos «Derecho de conversión» / «Conversion right», cliente `Luxoft Mexico, S.A. de C.V.`, remitente info@avanzaseguro.com, sin dominios restringidos y con «Recibe respuestas» encendido. Si se apaga, la liga dice que ya no se reciben respuestas.
+- **Liga general:** `https://…/empresas/RespuestaCorreo?c=Derecho_Conversion_Luxoft&o=Contratar` (o `Cancelar`; `&l=en` en inglés).
+  - La página pide el correo y el nombre completo.
+  - Crea un registro de Respuesta a correo por correo y campaña (`Plantilla__c` = campaña, ligado a la cuenta del cliente), o reutiliza el que ya existe.
+  - A ese correo le manda la plantilla `Empresas/Confirmar_Respuesta_ES` o `_EN` con su liga personal. La respuesta solo queda al dar **Confirmar** desde esa liga, así que nadie puede responder por otro.
+- **Historial:** anota cada «Pidió confirmar X desde la liga general (nombre)» y cada respuesta confirmada.
+- **Campos nuevos:** «Nombre que escribió» (`Nombre_Indicado__c`) y «Último correo de confirmación» (`Fecha_Solicitud__c`).
+- **Vistas:** nueva «Derecho de conversión Luxoft»; a las otras cuatro se les agregaron el nombre y el correo.
+- **Frenos contra abusos:**
+  - No reenvía la confirmación al mismo correo antes de 2 minutos.
+  - Máximo 2,000 registros nuevos por campaña al día.
+  - Hay un campo oculto que solo llenan los robots, y sus envíos no se guardan.
+  - Dominios permitidos opcionales en la campaña, por ejemplo `luxoft.com`.
+- **Plantilla para Luxoft:** la página interna `/apex/RespuestaCorreoPlantilla?p=Derecho_Conversion_Luxoft_ES&c=Derecho_Conversion_Luxoft` (o `_EN`) descarga el HTML listo para reenviar (`PlantillaRespuestaGeneral`): sin el nombre del asegurado («Hola:»), con los botones a la liga general y las imágenes públicas de esa org. **Hay que descargarlo en PROD**, porque las ligas e imágenes son de cada org. Asunto sugerido: «Conoce tu derecho de conversión» / «Learn about your conversion right».
+- **Arreglo de la página:** el recuadro gris de «respuesta anterior» salía vacío. Ahora la página decide con `hayPrevia`, `hayNota` y `hayError` del controlador.
+- **Probado en el sitio de UAT** como invitado: formulario → correo de confirmación → Confirmar → respuesta e historial guardados. Los registros de prueba se borraron.
+- **DEV:** el correo de confirmación no sale porque el dominio de info@avanzaseguro.com no está verificado en ese sandbox («email address domain isn't verified»). Tampoco sale como administrador. En UAT sí sale.
+- **Permisos:** `Respuestas_Correo` da lectura a los dos campos nuevos y acceso a `RespuestaCorreoPlantilla` y a su clase. El usuario invitado no necesita nada nuevo: usa la misma página y la misma clase.
+- **Para PROD:**
+  - Desplegar los 15 componentes nuevos junto con lo que cambió: `RespuestaCorreoController` y su prueba, la página `RespuestaCorreo`, el formato, las vistas y el conjunto de permisos.
+  - Revisar que en PROD salgan correos desde el sitio con info@avanzaseguro.com.
+  - Descargar las dos plantillas y mandárselas a Luxoft.

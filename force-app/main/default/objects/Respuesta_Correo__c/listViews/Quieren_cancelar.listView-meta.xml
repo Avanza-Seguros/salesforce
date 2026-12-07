@@ -3,6 +3,8 @@
     <fullName>Quieren_cancelar</fullName>
     <columns>NAME</columns>
     <columns>Contacto__c</columns>
+    <columns>Nombre_Indicado__c</columns>
+    <columns>Correo__c</columns>
     <columns>Certificado__c</columns>
     <columns>Cuenta__c</columns>
     <columns>Respuesta__c</columns>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nombre_Indicado__c</fullName>
+    <description>Nombre que escribió la persona al responder desde la liga general (correos que el cliente reenvía sin personalizar).</description>
+    <label>Nombre que escribió</label>
+    <length>120</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,2 @@
+<apex:page controller="PlantillaRespuestaGeneral" contentType="{!tipo}" showHeader="false" sidebar="false"
+    standardStylesheets="false" applyHtmlTag="false" applyBodyTag="false" cache="false"><apex:outputText value="{!html}" escape="false"/></apex:page>
