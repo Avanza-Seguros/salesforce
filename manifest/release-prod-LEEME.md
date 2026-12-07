@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 07/12/2026 tiene 721 (`validar-uat.xml`, 715): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, el flujo `Envio_Derecho_Conversion_Luxoft` y 15 de «Liga general para correos que reenvía el cliente», desplegado en PROD el 07/12/2026.
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 07/12/2026 tiene 721 (`validar-uat.xml`, 715): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, el flujo `Envio_Derecho_Conversion_Luxoft` y 15 de «Liga general para correos que reenvía el cliente», desplegado en PROD el 07/12/2026 (con el cambio sin correo de confirmación).
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -363,6 +363,11 @@ Hecho el 04/12/2026. Luxoft (`Luxoft Mexico, S.A. de C.V.`, cuenta `0018a00001u6
   - Busca al usuario con el correo de Abraham para el nombre del saludo. En DEV y UAT no lo encuentra y el correo sale sin nombre.
   - Envía `Derecho_Conversion_Luxoft_ES` y luego `Derecho_Conversion_Luxoft_EN` con la acción «Enviar correo con plantilla» (`EnvioCorreoPlantilla`), desde info@avanzaseguro.com.
   - Cada correo lleva sus propias ligas de respuesta y crea su registro en «Respuestas a correos». La copia recibe el mismo correo, así que una respuesta de Abraham o de Sergio queda en el mismo registro.
+  - **Cambio del 07/12/2026 (versión general):** en PROD alguien cambió el borrador para enviar a norma.herrera.lima@dxc.com con copia a abraham.gonzalez@avanzaseguro.com. El flujo toma esos destinatarios y ahora manda la versión general de las dos plantillas, para que Luxoft la reenvíe a sus empleados (ver «Liga general para correos que reenvía el cliente»).
+    - La acción `EnvioCorreoPlantilla` tiene un dato nuevo, «Campaña de respuesta (liga general)» (`campana`). Con `Derecho_Conversion_Luxoft`, el correo va sin nombre y con los botones a la liga general, y no crea registro de respuesta. Cada empleado deja el suyo al confirmar.
+    - Ya no busca al usuario del saludo (`Obtener_destinatario`). Sigue en borrador y con el inicio del 05/12/2026: hay que cambiar la fecha antes de activarlo.
+    - **DEV** (`0AfVE00000QotYb0AJ`) **y UAT** (`0AfcU00000CaArZSAV`): 20 de 20 pruebas (`EnvioCorreoPlantillaTest` y `RespuestaCorreoControllerTest`). En UAT se probó la acción con los mismos datos, pero a abraham.gonzalez con copia a sergio.uribe: salieron los dos correos y no se creó ningún registro de respuesta.
+    - **PROD:** desplegado junto con el cambio sin correo de confirmación (ver abajo). El flujo queda en borrador, versión 3.
 - **Cambios en `EnvioCorreoPlantilla`:**
   - Campo nuevo «Copia (opcional)», con correos separados por coma.
   - Si la plantilla tiene `{{LINK_RESPUESTA_<OPCION>}}`, crea el registro de Respuesta a correo y llena las ligas, igual que `EnvioPlantillaClienteBatch`. Si el correo no sale, el registro se borra.
@@ -399,3 +404,10 @@ Cambió la logística: Luxoft reenvía el derecho de conversión a sus empleados
   - **Revisado:** `PlantillaRespuestaGeneral` arma las dos plantillas con los botones a `https://avanzaseguro.my.site.com/empresas/RespuestaCorreo?c=Derecho_Conversion_Luxoft&o=…` (`&l=en` en inglés), sin marcas pendientes, solo con el costo de $507.81 y con imágenes que abren sin sesión. La página abre como invitado en español y en inglés. info@avanzaseguro.com está permitida para todos los perfiles.
   - **Probado en PROD** el 07/12/2026 como invitado, con sergio.uribe@volestra.com y «Contratar»: formulario → correo de confirmación aceptado → Confirmar → respuesta, fecha e historial guardados, ligado a la cuenta de Luxoft. El registro de prueba se borró (papelera de reciclaje).
   - **Falta:** descargar las dos plantillas en PROD y mandárselas a Luxoft.
+- **Cambio del 07/12/2026: sin correo de confirmación.** Se pidió que, al llenar el formulario, la respuesta quede registrada sin mandar otro correo.
+  - `RespuestaCorreoController.solicitar` guarda la opción, la fecha de respuesta y una línea de historial («Contratar desde la liga general (nombre)»). Si el mismo correo responde otra vez, se queda la última respuesta y el historial guarda las dos.
+  - Dos clics seguidos con la misma opción, en menos de 2 minutos, no repiten la línea del historial. El campo trampa contra robots y el máximo diario siguen igual.
+  - Ya no se usan la plantilla `Confirmar_Respuesta_ES/EN` ni el campo «Último correo de confirmación» (`Fecha_Solicitud__c`); siguen en la org. La vista «Derecho de conversión Luxoft» ya no muestra esa columna.
+  - Con esto, quien conozca el correo de otra persona podría responder por ella. Se aceptó a cambio de quitar el paso del correo.
+  - **DEV** (`0AfVE00000Qotwn0AB`) **y UAT** (`0AfcU00000CaBNpSAN`): 20 de 20 pruebas. Probado en el sitio de UAT como invitado: «Contratar» y luego «Cancelar» (en inglés) con el mismo correo dejaron un solo registro, con la última respuesta y las dos líneas de historial. El registro de prueba se borró.
+  - **PROD** (07/12/2026): validación `0AfUn000001SPpJKAW` y Quick Deploy `0AfUn000001SPqvKAG`, 6 componentes y 20 de 20 pruebas: `EnvioCorreoPlantilla`, `RespuestaCorreoController` y sus pruebas, el flujo y la vista. Antes, las clases de PROD eran iguales a la rama. Respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-07-antes-de-liga-sin-confirmacion`. Probado en el sitio de PROD como invitado: «Contratar» quedó registrado al enviar el formulario, sin correo, ligado a la cuenta de Luxoft. El registro de prueba se borró.

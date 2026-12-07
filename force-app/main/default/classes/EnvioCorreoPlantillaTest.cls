@@ -99,6 +99,37 @@ private class EnvioCorreoPlantillaTest {
 		}
 	}
 
+	// Con Campaña de respuesta: versión general de la plantilla (sin nombre, liga general) y sin registro de respuesta.
+	@isTest
+	static void conCampanaMandaLaVersionGeneral() {
+		RespuestaCorreoController.campanasPrueba = new Map<String, Campana_Respuesta__mdt>{
+			'Prueba' => new Campana_Respuesta__mdt(DeveloperName = 'Prueba', MasterLabel = 'Prueba', Activa__c = true,
+				Titulo_ES__c = 'Derecho de conversión', Titulo_EN__c = 'Conversion right')
+		};
+		EnvioCorreoPlantilla.Solicitud s = new EnvioCorreoPlantilla.Solicitud();
+		s.plantilla = 'Derecho_Conversion_Luxoft_ES';
+		s.campana = 'Prueba';
+		s.correo = 'abraham@ejemplo.com';
+		s.copia = 'sergio@ejemplo.com';
+		s.remitente = 'info@avanzaseguro.com';
+		Test.startTest();
+		EnvioCorreoPlantilla.Resultado r = EnvioCorreoPlantilla.enviar(new List<EnvioCorreoPlantilla.Solicitud>{ s })[0];
+		Test.stopTest();
+		System.assertEquals(0, [SELECT COUNT() FROM Respuesta_Correo__c], 'La liga general no crea respuesta al enviar');
+		if (r.enviado) {
+			System.assert(r.mensaje.contains('versión general con la liga de Prueba'), r.mensaje);
+			System.assert(r.mensaje.contains('con copia a sergio@ejemplo.com'), r.mensaje);
+		} else {
+			System.assert(!r.mensaje.contains('No existe'), r.mensaje);
+		}
+		// Campaña que no existe: no envía y lo dice.
+		s.campana = 'NoExiste';
+		s.correo = 'otro@ejemplo.com';
+		EnvioCorreoPlantilla.Resultado sin = EnvioCorreoPlantilla.enviar(new List<EnvioCorreoPlantilla.Solicitud>{ s })[0];
+		System.assertEquals(false, sin.enviado);
+		System.assert(sin.mensaje.contains('No existe la campaña'), sin.mensaje);
+	}
+
 	@isTest
 	static void respuestaYDirecciones() {
 		Contact c = [SELECT Id FROM Contact LIMIT 1];

@@ -6,7 +6,6 @@
     <columns>Correo__c</columns>
     <columns>Respuesta__c</columns>
     <columns>Fecha_Respuesta__c</columns>
-    <columns>Fecha_Solicitud__c</columns>
     <columns>Contacto__c</columns>
     <filterScope>Everything</filterScope>
     <filters>

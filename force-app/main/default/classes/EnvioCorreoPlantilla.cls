@@ -8,6 +8,8 @@
  *                 del registro adjuntos.
  *                 Puede llevar copia. Si la plantilla tiene botones de respuesta ({{LINK_RESPUESTA_<OPCION>}}), el correo
  *                 lleva su propia liga y se crea su registro de Respuesta a correo (ver RespuestaCorreoController).
+ *                 Con una Campaña de respuesta (07/12/2026) manda la versión general de la plantilla
+ *                 (PlantillaRespuestaGeneral): sin nombre y con los botones a la liga general, para que el cliente la reenvíe.
  */
 public with sharing class EnvioCorreoPlantilla {
 
@@ -33,6 +35,8 @@ public with sharing class EnvioCorreoPlantilla {
 		public String promptIA;
 		@InvocableVariable(label='Copia (opcional)' description='Correos separados por coma.')
 		public String copia;
+		@InvocableVariable(label='Campaña de respuesta (liga general, opcional)' description='Nombre API de la Campaña de respuesta (por ejemplo Derecho_Conversion_Luxoft). Manda la versión general de la plantilla, para que el cliente la reenvíe: sin nombre y con los botones a la liga general. No crea registro de respuesta.')
+		public String campana;
 	}
 
 	public class Resultado {
@@ -101,7 +105,7 @@ public with sharing class EnvioCorreoPlantilla {
 	}
 
 	private static String enviarUno(Solicitud s, String correo) {
-		List<EmailTemplate> tpls = [SELECT Id, HtmlValue FROM EmailTemplate WHERE DeveloperName = :s.plantilla LIMIT 1];
+		List<EmailTemplate> tpls = [SELECT Id, HtmlValue, Subject FROM EmailTemplate WHERE DeveloperName = :s.plantilla LIMIT 1];
 		if (tpls.isEmpty()) { throw new CorreoException('No existe la plantilla ' + s.plantilla + '.'); }
 		String aviso = '';
 		List<Messaging.EmailFileAttachment> adjuntos = new List<Messaging.EmailFileAttachment>();
@@ -120,6 +124,12 @@ public with sharing class EnvioCorreoPlantilla {
 			m.setSubject(deAuto.asunto);
 			m.setHtmlBody(deAuto.html);
 			m.setReplyTo(CorreoCotizacionAuto.RESPUESTA);
+		} else if (String.isNotBlank(s.campana)) {
+			// Versión general para que el cliente la reenvíe: sin nombre y con los botones a la liga general de la campaña.
+			m = new Messaging.SingleEmailMessage();
+			m.setSubject(PlantillaRespuestaGeneral.sinNombre(tpls[0].Subject));
+			m.setHtmlBody(PlantillaRespuestaGeneral.generar(s.plantilla, s.campana.trim()));
+			redaccion = ' (versión general con la liga de ' + s.campana.trim() + ')';
 		} else if (String.isNotBlank(s.promptIA) && s.registroId != null) {
 			try {
 				List<String> nombres = new List<String>();

@@ -13,10 +13,10 @@
  *                   al abrirse (los filtros de correo abren las ligas solos): pide confirmar y guarda al dar clic en
  *                   Confirmar. Si el asegurado cambia de opinión, queda la última respuesta y el historial las guarda todas.
  *                 - Liga general (?c=<campaña>&o=<OPCION>): para correos que el cliente reenvía tal cual a sus empleados,
- *                   sin liga personal (Campana_Respuesta__mdt). La página pide el correo y el nombre, guarda o reutiliza
- *                   la respuesta de ese correo en la campaña (Plantilla__c = campaña) y le manda a ese correo la plantilla
- *                   Confirmar_Respuesta_ES/EN con su liga personal: la respuesta solo queda al confirmar desde ahí, así
- *                   nadie puede responder por otro. El historial anota cada vez que se pidió confirmar.
+ *                   sin liga personal (Campana_Respuesta__mdt). La página pide el correo y el nombre y, al enviar, registra
+ *                   la opción en la respuesta de ese correo en la campaña (Plantilla__c = campaña; la crea o la reutiliza).
+ *                   Desde el 07/12/2026 no manda correo de confirmación: la respuesta queda al llenar el formulario.
+ *                   El historial anota cada respuesta con el nombre que se escribió.
  *                 Sin sharing: la página la usa el usuario invitado del sitio, que solo llega a la respuesta de su código.
  */
 public without sharing class RespuestaCorreoController {
@@ -30,7 +30,7 @@ public without sharing class RespuestaCorreoController {
 	static final String ZONA = 'America/Mexico_City';
 	static final Pattern FORMATO_CLAVE = Pattern.compile('^[A-Za-z][A-Za-z0-9_]{0,39}$');
 	static final Pattern FORMATO_CORREO = Pattern.compile('^[a-z0-9._%+\'-]+@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}$');
-	/** Minutos antes de volver a mandar el correo de confirmación a la misma dirección. */
+	/** Minutos en los que la misma respuesta del mismo correo se toma como doble clic (no se repite en el historial). */
 	@TestVisible static final Integer ESPERA_MINUTOS = 2;
 	/** Respuestas nuevas por campaña y por día desde la liga general (freno contra abusos). */
 	@TestVisible static Integer maximoDiario = 2000;
@@ -40,7 +40,7 @@ public without sharing class RespuestaCorreoController {
 	// Cómo se lee cada opción en inglés (en español se usa la etiqueta del valor).
 	static final Map<String, String> EN = new Map<String, String>{ 'Contratar' => 'Sign up', 'Cancelar' => 'Cancel' };
 
-	/** confirmar, gracias o invalida; con la liga general: identificar, enviado o cerrada. */
+	/** confirmar, gracias o invalida; con la liga general: identificar, gracias o cerrada. */
 	public String estado { get; private set; }
 	public Boolean ingles { get; private set; }
 	/** Textos de la página en el idioma de la liga. */
@@ -117,9 +117,9 @@ public without sharing class RespuestaCorreoController {
 	/**
 	 * @creation date: 07/12/2026
 	 * @author: Sergio Uribe Toledo - Volestra
-	 * @description: Liga general: guarda (o reutiliza) la respuesta del correo que escribió la persona en la campaña y le
-	 *               manda a ese correo su liga para confirmar. Aún no registra la opción: eso pasa al confirmar.
-	 * @return null (la misma página dice que revise su correo o qué corregir).
+	 * @description: Liga general: registra la opción como respuesta del correo que escribió la persona en la campaña
+	 *               (crea o reutiliza su registro) y la agrega al historial con el nombre. Sin correo de confirmación.
+	 * @return null (la misma página da las gracias o dice qué corregir).
 	 */
 	public PageReference solicitar() {
 		error = null;
@@ -134,7 +134,7 @@ public without sharing class RespuestaCorreoController {
 		correo = correo == null ? '' : correo.trim().toLowerCase();
 		nombre = nombre == null ? '' : nombre.normalizeSpace();
 		if (String.isNotBlank(trampa)) {
-			mostrar('enviado', null);
+			mostrar('gracias', null);
 			return null;
 		}
 		if (correo.length() > 80 || !FORMATO_CORREO.matcher(correo).matches()) {
@@ -149,13 +149,13 @@ public without sharing class RespuestaCorreoController {
 		}
 		Datetime ahora = Datetime.now();
 		List<Respuesta_Correo__c> rs = [
-			SELECT Id, Token__c, Correo__c, Historial__c, Fecha_Solicitud__c, Nombre_Indicado__c, Contacto__r.FirstName, Contacto__r.Name
+			SELECT Id, Token__c, Correo__c, Historial__c, Respuesta__c, Fecha_Respuesta__c, Nombre_Indicado__c, Contacto__r.FirstName, Contacto__r.Name
 			FROM Respuesta_Correo__c WHERE Plantilla__c = :clave AND Correo__c = :correo ORDER BY CreatedDate LIMIT 1
 		];
 		Respuesta_Correo__c r = rs.isEmpty() ? null : rs[0];
-		if (r != null && r.Fecha_Solicitud__c != null && r.Fecha_Solicitud__c > ahora.addMinutes(-ESPERA_MINUTOS)) {
-			// Ya va en camino: no se repite el correo por dar clic dos veces.
-			mostrar('enviado', r);
+		if (r != null && r.Respuesta__c == opcion && r.Fecha_Respuesta__c != null && r.Fecha_Respuesta__c > ahora.addMinutes(-ESPERA_MINUTOS)) {
+			// Doble clic: la misma respuesta ya quedó registrada.
+			mostrar('gracias', r);
 			return null;
 		}
 		if (r == null) {
@@ -166,15 +166,11 @@ public without sharing class RespuestaCorreoController {
 			r = new Respuesta_Correo__c(Token__c = nuevoCodigo(), Plantilla__c = clave, Correo__c = correo, Cuenta__c = cuenta(campana.Cliente__c));
 		}
 		r.Nombre_Indicado__c = nombre.left(120);
-		r.Fecha_Solicitud__c = ahora;
-		r.Historial__c = agregar(r.Historial__c, ahora, 'Pidió confirmar ' + opcion + ' desde la liga general (' + nombre.left(80) + ')');
+		r.Respuesta__c = opcion;
+		r.Fecha_Respuesta__c = ahora;
+		r.Historial__c = agregar(r.Historial__c, ahora, opcion + ' desde la liga general (' + nombre.left(80) + ')');
 		upsert r;
-		if (!enviarConfirmacion(r)) {
-			update new Respuesta_Correo__c(Id = r.Id, Fecha_Solicitud__c = null);
-			return corregir('No pudimos enviarte el correo. Intenta de nuevo en unos minutos.',
-				'We could not send you the email. Please try again in a few minutes.');
-		}
-		mostrar('enviado', r);
+		mostrar('gracias', r);
 		return null;
 	}
 
@@ -182,46 +178,6 @@ public without sharing class RespuestaCorreoController {
 		error = ingles ? en : es;
 		mostrar('identificar', null);
 		return null;
-	}
-
-	// Manda la plantilla Confirmar_Respuesta_ES/EN con la liga personal de la respuesta.
-	private Boolean enviarConfirmacion(Respuesta_Correo__c r) {
-		String plantilla = 'Confirmar_Respuesta_' + (ingles ? 'EN' : 'ES');
-		List<EmailTemplate> ts = [SELECT Subject, HtmlValue FROM EmailTemplate WHERE DeveloperName = :plantilla LIMIT 1];
-		if (ts.isEmpty()) {
-			System.debug(LoggingLevel.WARN, 'No se encontró la plantilla ' + plantilla + '.');
-			return false;
-		}
-		String liga = ligaPagina() + '?t=' + r.Token__c + '&o=' + EncodingUtil.urlEncode(opcion, 'UTF-8') + (ingles ? '&l=en' : '');
-		String pila = RenovacionGmmContributoria.nombreVisible(nombre.split(' ')[0]);
-		Map<String, String> v = new Map<String, String>{
-			'SALUDO' => (ingles ? 'Hi' : 'Hola') + (String.isBlank(pila) ? '' : ', ' + pila) + ':',
-			'TITULO' => titulo(),
-			'RESPUESTA' => etiqueta(opcion),
-			'LINK_CONFIRMAR' => liga
-		};
-		Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
-		m.setToAddresses(new List<String>{ r.Correo__c });
-		m.setSubject(PlantillaCorreo.llenar(ts[0].Subject, v, null, false));
-		m.setHtmlBody(PlantillaCorreo.llenar(ts[0].HtmlValue, v, null, true));
-		m.setPlainTextBody(v.get('SALUDO') + '\n\n' + (ingles
-			? 'We received your answer to the ' + v.get('TITULO') + ' email: ' + v.get('RESPUESTA') + '.\nTo record it, open this link and click Confirm:\n'
-			: 'Recibimos tu respuesta al correo de ' + v.get('TITULO') + ': ' + v.get('RESPUESTA') + '.\nPara registrarla, abre esta liga y da clic en Confirmar:\n')
-			+ liga + '\n\n' + (ingles ? 'If you did not send this answer, ignore this email.' : 'Si tú no enviaste esta respuesta, ignora este correo.'));
-		m.setSaveAsActivity(false);
-		if (String.isNotBlank(campana.Remitente__c)) {
-			for (OrgWideEmailAddress o : [SELECT Id FROM OrgWideEmailAddress WHERE Address = :campana.Remitente__c.trim() LIMIT 1]) {
-				m.setOrgWideEmailAddressId(o.Id);
-			}
-		}
-		try {
-			Messaging.SendEmailResult res = Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ m }, false)[0];
-			if (!res.isSuccess()) { System.debug(LoggingLevel.WARN, 'No se envió la confirmación de respuesta: ' + res.getErrors()[0].getMessage()); }
-			return res.isSuccess();
-		} catch (Exception e) {
-			System.debug(LoggingLevel.WARN, 'No se envió la confirmación de respuesta: ' + e.getMessage());
-			return false;
-		}
 	}
 
 	private Boolean dominioPermitido(String c) {
@@ -260,12 +216,6 @@ public without sharing class RespuestaCorreoController {
 		List<Account> cs = Pattern.matches('001[A-Za-z0-9]{12}([A-Za-z0-9]{3})?', c)
 			? [SELECT Id FROM Account WHERE Id = :c LIMIT 1] : [SELECT Id FROM Account WHERE Name = :c ORDER BY CreatedDate LIMIT 1];
 		return cs.isEmpty() ? null : cs[0].Id;
-	}
-
-	// Liga de esta página: la del sitio desde el que se abrió (usuario invitado) o la del sitio Avanza Empresas.
-	private static String ligaPagina() {
-		String b = Site.getBaseSecureUrl();
-		return String.isNotBlank(b) ? b.removeEnd('/') + '/' + PAGINA : ligaBase();
 	}
 
 	/**
@@ -312,22 +262,18 @@ public without sharing class RespuestaCorreoController {
 		String tema = titulo();
 		String contacto = campana != null && String.isNotBlank(campana.Remitente__c) ? campana.Remitente__c.trim() : '';
 		String dominios = campana != null && String.isNotBlank(campana.Dominios__c) ? dominiosVisibles() : '';
-		String dirigido = String.isBlank(correo) ? '' : correo;
 		if (ingles) {
 			t = new Map<String, String>{
 				'titulo' => estado == 'invalida' ? 'This link is not valid'
 					: estado == 'cerrada' ? 'We are no longer receiving answers'
-					: estado == 'enviado' ? 'Check your email'
 					: estado == 'gracias' ? 'Thank you' + saludo + '!' : 'Hi' + saludo,
 				'texto' => estado == 'invalida'
 					? 'Make sure you opened the full link from your email. If the problem continues, reply to the email you received.'
 					: estado == 'cerrada' ? 'This answer period has ended.' + (contacto == '' ? '' : ' If you have questions, write to ' + contacto + '.')
-					: estado == 'identificar' ? 'You chose: ' + elegida + (tema == '' ? '' : ' (' + tema + ')') + '. Enter your email and full name: we will send you an email so you can confirm your answer.'
-					: estado == 'enviado' ? 'We sent ' + (dirigido == '' ? 'you an email' : 'an email to ' + dirigido) + ' with a button to confirm your answer. Your answer is recorded only after you confirm it.'
+					: estado == 'identificar' ? 'You chose: ' + elegida + (tema == '' ? '' : ' (' + tema + ')') + '. Enter your email and full name to record your answer.'
 					: estado == 'gracias' ? 'We recorded your answer: ' + elegida + '.' : 'You chose: ' + elegida + '. Confirm your answer so we can record it.',
 				'previa' => previa,
 				'nota' => estado == 'gracias' ? 'If you change your mind, open the email again and choose the other option.'
-					: estado == 'enviado' ? 'If you do not see it in a few minutes, check your junk or spam folder.'
 					: estado == 'identificar' && dominios != '' ? 'Use your company email (' + dominios + ').' : '',
 				'boton' => estado == 'identificar' ? 'Send' : 'Confirm',
 				'etqCorreo' => 'Your email',
@@ -338,17 +284,14 @@ public without sharing class RespuestaCorreoController {
 			t = new Map<String, String>{
 				'titulo' => estado == 'invalida' ? 'Esta liga no es válida'
 					: estado == 'cerrada' ? 'Ya no recibimos respuestas'
-					: estado == 'enviado' ? 'Revisa tu correo'
 					: estado == 'gracias' ? '¡Gracias' + saludo + '!' : 'Hola' + saludo,
 				'texto' => estado == 'invalida'
 					? 'Revisa que la hayas abierto completa desde tu correo. Si el problema sigue, responde al correo que recibiste.'
 					: estado == 'cerrada' ? 'El periodo para responder ya terminó.' + (contacto == '' ? '' : ' Si tienes dudas, escríbenos a ' + contacto + '.')
-					: estado == 'identificar' ? 'Elegiste: ' + elegida + (tema == '' ? '' : ' (' + tema + ')') + '. Escribe tu correo y tu nombre completo: te enviaremos un correo para que confirmes tu respuesta.'
-					: estado == 'enviado' ? 'Te enviamos un correo' + (dirigido == '' ? '' : ' a ' + dirigido) + ' con un botón para confirmar tu respuesta. Tu respuesta queda registrada solo cuando la confirmas.'
+					: estado == 'identificar' ? 'Elegiste: ' + elegida + (tema == '' ? '' : ' (' + tema + ')') + '. Escribe tu correo y tu nombre completo para registrar tu respuesta.'
 					: estado == 'gracias' ? 'Registramos tu respuesta: ' + elegida + '.' : 'Elegiste: ' + elegida + '. Confirma tu respuesta para que la registremos.',
 				'previa' => previa,
 				'nota' => estado == 'gracias' ? 'Si cambias de opinión, abre de nuevo el correo y elige la otra opción.'
-					: estado == 'enviado' ? 'Si no lo ves en unos minutos, revisa tu carpeta de correo no deseado.'
 					: estado == 'identificar' && dominios != '' ? 'Usa tu correo de la empresa (' + dominios + ').' : '',
 				'boton' => estado == 'identificar' ? 'Enviar' : 'Confirmar',
 				'etqCorreo' => 'Tu correo',

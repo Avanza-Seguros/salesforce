@@ -5,8 +5,8 @@
  *   @author: Sergio Uribe Toledo - Volestra
  *   @description: Pruebas de RespuestaCorreoController: la página no guarda al abrirse, guarda al confirmar, deja el
  *                 historial si el asegurado cambia de opinión, rechaza ligas inválidas y arma las ligas del correo.
- *                 Liga general (07/12/2026): pide correo y nombre, manda la confirmación, no repite el correo, valida
- *                 dominio, robots y campañas cerradas; y la versión general de la plantilla (PlantillaRespuestaGeneral).
+ *                 Liga general (07/12/2026): pide correo y nombre y registra la respuesta sin correo de confirmación,
+ *                 reutiliza el registro del correo, valida dominio, robots y campañas cerradas; y la versión general de la plantilla (PlantillaRespuestaGeneral).
  */
 @isTest
 private class RespuestaCorreoControllerTest {
@@ -123,64 +123,58 @@ private class RespuestaCorreoControllerTest {
 	}
 
 	static List<Respuesta_Correo__c> deCampana(String campana) {
-		return [SELECT Token__c, Correo__c, Nombre_Indicado__c, Fecha_Solicitud__c, Respuesta__c, Historial__c
+		return [SELECT Token__c, Correo__c, Nombre_Indicado__c, Fecha_Solicitud__c, Respuesta__c, Fecha_Respuesta__c, Historial__c
 			FROM Respuesta_Correo__c WHERE Plantilla__c = :campana];
 	}
 
 	@isTest
-	static void generalPideCorreoYMandaConfirmacion() {
+	static void generalRegistraAlEnviarSinCorreo() {
 		RespuestaCorreoController c = general('Prueba', 'Contratar', null);
 		System.assertEquals('identificar', c.estado);
 		System.assert(c.t.get('texto').contains('Contratar') && c.t.get('texto').contains('Derecho de conversión'), c.t.get('texto'));
+		System.assert(c.t.get('texto').contains('para registrar tu respuesta'), c.t.get('texto'));
 		c.correo = '  Ana.Lopez@Luxoft.com ';
 		c.nombre = 'ana   lópez pérez';
 		c.solicitar();
 		System.assertEquals(null, c.error);
-		System.assertEquals('enviado', c.estado);
-		System.assert(c.t.get('texto').contains('ana.lopez@luxoft.com'), c.t.get('texto'));
-		System.assertEquals(1, Limits.getEmailInvocations(), 'Manda el correo de confirmación');
+		System.assertEquals('gracias', c.estado);
+		System.assertEquals('¡Gracias, Ana!', c.t.get('titulo'));
+		System.assert(c.t.get('texto').contains('Contratar'), c.t.get('texto'));
+		System.assertEquals(0, Limits.getEmailInvocations(), 'Ya no manda correo de confirmación');
 
 		List<Respuesta_Correo__c> rs = deCampana('Prueba');
 		System.assertEquals(1, rs.size());
 		System.assertEquals('ana.lopez@luxoft.com', rs[0].Correo__c);
 		System.assertEquals('ana lópez pérez', rs[0].Nombre_Indicado__c);
-		System.assertNotEquals(null, rs[0].Fecha_Solicitud__c);
-		System.assertEquals(null, rs[0].Respuesta__c, 'La respuesta queda hasta confirmar desde el correo');
-		System.assert(rs[0].Historial__c.contains('Pidió confirmar Contratar desde la liga general'), rs[0].Historial__c);
-
-		// La liga del correo de confirmación: la misma página con el código de la respuesta.
-		RespuestaCorreoController conf = abrir(rs[0].Token__c, 'Contratar', null);
-		System.assertEquals('confirmar', conf.estado);
-		System.assertEquals('Hola, Ana', conf.t.get('titulo'));
-		conf.confirmar();
-		Respuesta_Correo__c r = [SELECT Respuesta__c, Historial__c FROM Respuesta_Correo__c WHERE Token__c = :rs[0].Token__c];
-		System.assertEquals('Contratar', r.Respuesta__c);
-		System.assertEquals(2, r.Historial__c.split('\n').size(), r.Historial__c);
+		System.assertEquals('Contratar', rs[0].Respuesta__c, 'La respuesta queda al enviar el formulario');
+		System.assertNotEquals(null, rs[0].Fecha_Respuesta__c);
+		System.assertEquals(null, rs[0].Fecha_Solicitud__c);
+		System.assert(rs[0].Historial__c.endsWith('· Contratar desde la liga general (ana lópez pérez)'), rs[0].Historial__c);
 	}
 
 	@isTest
-	static void generalReutilizaYNoRepiteElCorreo() {
+	static void generalReutilizaYCambiaDeOpinion() {
 		RespuestaCorreoController c = general('Prueba', 'Contratar', null);
 		c.correo = 'ana@luxoft.com';
 		c.nombre = 'Ana López';
 		c.solicitar();
 		c.solicitar();
-		System.assertEquals('enviado', c.estado);
-		System.assertEquals(1, Limits.getEmailInvocations(), 'Dos clics seguidos no mandan dos correos');
-		System.assertEquals(1, deCampana('Prueba').size());
+		System.assertEquals('gracias', c.estado);
+		List<Respuesta_Correo__c> rs = deCampana('Prueba');
+		System.assertEquals(1, rs.size());
+		System.assertEquals(1, rs[0].Historial__c.split('\n').size(), 'Dos clics seguidos no repiten el historial: ' + rs[0].Historial__c);
 
-		Respuesta_Correo__c r = deCampana('Prueba')[0];
-		update new Respuesta_Correo__c(Id = [SELECT Id FROM Respuesta_Correo__c WHERE Token__c = :r.Token__c].Id,
-			Fecha_Solicitud__c = Datetime.now().addMinutes(-RespuestaCorreoController.ESPERA_MINUTOS - 1));
 		RespuestaCorreoController otra = general('Prueba', 'Cancelar', null);
 		otra.correo = 'ANA@luxoft.com';
 		otra.nombre = 'Ana López';
 		otra.solicitar();
-		System.assertEquals(2, Limits.getEmailInvocations());
-		List<Respuesta_Correo__c> rs = deCampana('Prueba');
-		System.assertEquals(1, rs.size(), 'El mismo correo usa la misma respuesta');
-		System.assertEquals(r.Token__c, rs[0].Token__c);
-		System.assertEquals(2, rs[0].Historial__c.split('\n').size(), rs[0].Historial__c);
+		System.assertEquals('gracias', otra.estado);
+		List<Respuesta_Correo__c> despues = deCampana('Prueba');
+		System.assertEquals(1, despues.size(), 'El mismo correo usa la misma respuesta');
+		System.assertEquals(rs[0].Token__c, despues[0].Token__c);
+		System.assertEquals('Cancelar', despues[0].Respuesta__c, 'Queda la última respuesta');
+		System.assertEquals(2, despues[0].Historial__c.split('\n').size(), despues[0].Historial__c);
+		System.assertEquals(0, Limits.getEmailInvocations());
 	}
 
 	@isTest
@@ -206,7 +200,7 @@ private class RespuestaCorreoControllerTest {
 		robot.nombre = 'Ana López';
 		robot.trampa = 'http://spam';
 		robot.solicitar();
-		System.assertEquals('enviado', robot.estado);
+		System.assertEquals('gracias', robot.estado);
 		System.assertEquals(0, deCampana('Empresa').size(), 'Los robots no dejan registros');
 
 		RespuestaCorreoController.maximoDiario = 0;
@@ -242,7 +236,9 @@ private class RespuestaCorreoControllerTest {
 		System.assertEquals('Enter a valid email address.', c.error);
 		c.correo = 'ann@luxoft.com';
 		c.solicitar();
-		System.assertEquals('Check your email', c.t.get('titulo'));
+		System.assertEquals('Thank you, Ann!', c.t.get('titulo'));
+		System.assert(c.t.get('texto').contains('Sign up'), c.t.get('texto'));
+		System.assertEquals('Contratar', [SELECT Respuesta__c FROM Respuesta_Correo__c WHERE Plantilla__c = 'Prueba'].Respuesta__c);
 	}
 
 	@isTest
