@@ -33,12 +33,20 @@ public with sharing class PolicyTermsController {
 		public String status;
 		@AuraEnabled
 		public Decimal premium;
+		// Moneda de la vigencia (MXN, USD o UDI): la de su prima, lo pagado y lo pendiente.
+		@AuraEnabled
+		public String currencyCode;
+		// Solo en una poliza de largo plazo: hasta cuando se pagan primas.
+		@AuraEnabled
+		public Date premiumPaymentEndDate;
 		@AuraEnabled
 		public Decimal paid = 0;
 		@AuraEnabled
 		public Decimal outstanding = 0;
 		@AuraEnabled
 		public Integer documentCount = 0;
+		@AuraEnabled
+		public List<Id> documentIds = new List<Id>();
 		@AuraEnabled
 		public Boolean isCurrent = false;
 		@AuraEnabled
@@ -147,6 +155,8 @@ public with sharing class PolicyTermsController {
 					EffectiveDate,
 					Status,
 					PremiumAmount,
+					Moneda__c,
+					premiumPaymentEndDate__c,
 					PriorPolicyId,
 					PriorPolicy.Name
 				FROM InsurancePolicy
@@ -161,6 +171,8 @@ public with sharing class PolicyTermsController {
 				EffectiveDate,
 				Status,
 				PremiumAmount,
+				Moneda__c,
+				premiumPaymentEndDate__c,
 				PriorPolicyId,
 				PriorPolicy.Name
 			FROM InsurancePolicy
@@ -176,6 +188,8 @@ public with sharing class PolicyTermsController {
 		term.effectiveDate = policy.EffectiveDate;
 		term.status = policy.Status;
 		term.premium = policy.PremiumAmount;
+		term.currencyCode = String.isBlank(policy.Moneda__c) ? 'MXN' : policy.Moneda__c;
+		term.premiumPaymentEndDate = policy.premiumPaymentEndDate__c;
 		term.isCurrent = policy.Id == currentId;
 		term.hasPrevious = policy.PriorPolicyId != null;
 		if (policy.PriorPolicyId != null && policy.PriorPolicy != null) {
@@ -226,11 +240,14 @@ public with sharing class PolicyTermsController {
 
 	private static void addDocumentCounts(Map<Id, Term> terms) {
 		for (ContentDocumentLink link : [
-			SELECT LinkedEntityId
+			SELECT LinkedEntityId, ContentDocumentId
 			FROM ContentDocumentLink
 			WHERE LinkedEntityId IN :terms.keySet()
+			ORDER BY ContentDocument.CreatedDate DESC
 		]) {
-			terms.get(link.LinkedEntityId).documentCount += 1;
+			Term term = terms.get(link.LinkedEntityId);
+			term.documentCount += 1;
+			term.documentIds.add(link.ContentDocumentId);
 		}
 	}
 

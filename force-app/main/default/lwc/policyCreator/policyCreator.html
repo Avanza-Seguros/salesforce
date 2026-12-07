@@ -26,7 +26,7 @@
                     <p class="section-subtitle">{topbarSubtitle}</p>
                 </div>
             </div>
-            <template if:true={isEditable}>
+            <template if:true={mostrarPdfIndividual}>
                 <button class="action-btn secondary pdf-btn" onclick={handleAnalizarPdf} disabled={analizando}>
                     <lightning-icon icon-name="doc:pdf" size="x-small"></lightning-icon>
                     <span>Analizar PDF de Póliza</span>
@@ -34,7 +34,80 @@
                 <input type="file" accept="application/pdf"
                        class="pdf-file-input" onchange={handleFileSelected}></input>
             </template>
+            <!-- Colectivos: varios archivos (carátula, censo, flotilla, ubicaciones) y complemento de la póliza -->
+            <template if:true={mostrarCargaColectiva}>
+                <button class="action-btn secondary pdf-btn" onclick={handleCargarArchivos} disabled={analizando}
+                        title="PDF de la póliza, censo de asegurados, flotilla o ubicaciones (Excel, CSV o PDF)">
+                    <lightning-icon icon-name="utility:upload" size="x-small"></lightning-icon>
+                    <span>{textoBotonArchivos}</span>
+                </button>
+                <input type="file" multiple accept={aceptaColectivo}
+                       class="pdf-file-input colectivo-file-input" onchange={handleArchivosColectivo}></input>
+            </template>
         </div>
+
+        <!-- Zona para arrastrar y soltar el archivo de la póliza (también abre el selector al hacer clic) -->
+        <template if:true={mostrarZonaArrastre}>
+            <div class={claseZonaArrastre} role="button" tabindex="0"
+                 onclick={handleClicZonaArrastre} ondragenter={handleDragOver} ondragover={handleDragOver}
+                 ondragleave={handleDragLeave} ondrop={handleDrop}>
+                <lightning-icon icon-name="utility:upload" size="small"></lightning-icon>
+                <div class="drop-zone__texto">
+                    <strong>{textoZonaArrastre}</strong>
+                    <span>o haz clic para seleccionarlo</span>
+                </div>
+            </div>
+        </template>
+
+        <!-- Revisión de los archivos de un colectivo: tipo detectado (se puede corregir) y qué se hará con cada uno -->
+        <template if:true={mostrarCarga}>
+            <section role="dialog" aria-modal="true" aria-labelledby="carga-titulo" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 id="carga-titulo" class="slds-modal__title slds-hyphenate">Archivos de la póliza</h2>
+                        <p class="slds-m-top_x-small carga-subtitulo">{subtituloCarga}</p>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium carga-contenido">
+                        <table class="slds-table slds-table_bordered slds-table_cell-buffer carga-tabla">
+                            <thead>
+                                <tr class="slds-line-height_reset">
+                                    <th scope="col">Archivo</th>
+                                    <th scope="col" class="carga-col-tipo">Contenido</th>
+                                    <th scope="col">Qué se hará</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={cargaVista} for:item="a">
+                                    <tr key={a.key}>
+                                        <td class="slds-cell-wrap">
+                                            <span class="carga-archivo">{a.etiquetaArchivo}</span>
+                                            <span class="carga-tamano">{a.tamano}</span>
+                                        </td>
+                                        <td>
+                                            <lightning-combobox variant="label-hidden" label="Contenido" options={a.opciones}
+                                                value={a.tipo} data-key={a.key} onchange={handleTipoArchivo}
+                                                dropdown-alignment="auto"></lightning-combobox>
+                                        </td>
+                                        <td class="slds-cell-wrap">{a.detalle}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                        <template if:true={avisoCarga}>
+                            <p class="carga-aviso">
+                                <lightning-icon icon-name="utility:warning" variant="warning" size="xx-small"></lightning-icon>
+                                <span>{avisoCarga}</span>
+                            </p>
+                        </template>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <button class="slds-button slds-button_neutral" onclick={cancelarCarga}>Cancelar</button>
+                        <button class="slds-button slds-button_brand" onclick={procesarCarga} disabled={analizando}>{textoProcesar}</button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
 
         <template if:false={loading}>
 
@@ -358,7 +431,7 @@
                 <template if:true={esNueva}>
                     <div class="policy-state">
                         <lightning-icon icon-name="utility:info" size="small"></lightning-icon>
-                        <p>La póliza se creará al cargar su PDF, con el número real. Los datos de la oportunidad y la cotización, si se abrió desde una, ya están precargados.</p>
+                        <p>{textoPolizaNueva}</p>
                     </div>
                 </template>
                 <template if:true={mostrarFormulario}>
@@ -371,6 +444,20 @@
                         onerror={handleError}>
 
                         <lightning-messages></lightning-messages>
+
+                        <!-- Póliza sin oportunidad: datos que faltan por capturar antes de guardar -->
+                        <template if:true={hayFaltantes}>
+                            <div class="faltantes faltantes--pendiente" role="status">
+                                <lightning-icon icon-name="utility:edit_form" size="x-small"></lightning-icon>
+                                <span><strong>Completa antes de guardar:</strong> {textoFaltantes}.</span>
+                            </div>
+                        </template>
+                        <template if:true={mostrarListoParaGuardar}>
+                            <div class="faltantes faltantes--listo" role="status">
+                                <lightning-icon icon-name="utility:success" size="x-small"></lightning-icon>
+                                <span>Datos completos: revisa y guarda la póliza.</span>
+                            </div>
+                        </template>
 
                         <!-- Datos generales -->
                         <div class="unified-section">
@@ -385,16 +472,39 @@
                                 <div class="section-badge required-badge">Requerido</div>
                             </div>
                             <div class="policy-grid">
-                                <div class="field-card"><lightning-input-field field-name="Name" disabled={isReadOnly}></lightning-input-field></div>
-                                <div class="field-card"><lightning-input-field field-name="NameInsuredId" disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="Name" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="NameInsuredId" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="PolicyType" disabled={isReadOnly}></lightning-input-field></div>
-                                <div class="field-card"><lightning-input-field field-name="Aseguradora__c" disabled={isReadOnly}></lightning-input-field></div>
-                                <div class="field-card"><lightning-input-field field-name="ProductId" disabled={isReadOnly}></lightning-input-field></div>
-                                <div class="field-card"><lightning-input-field field-name="EffectiveDate" disabled={isReadOnly}></lightning-input-field></div>
-                                <div class="field-card"><lightning-input-field field-name="ExpirationDate" disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="Ramo__c" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="Aseguradora__c" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="ProductId" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
+                                <!-- Agente: sin oportunidad se elige a mano (el buscador estándar no admite Producer). -->
+                                <template if:true={agenteEditable}>
+                                    <div class="field-card agente">
+                                        <lightning-input type="search" label="Agente" value={agenteTexto} autocomplete="off"
+                                            placeholder="Busca al agente por nombre" onchange={handleAgenteBuscar}
+                                            onfocus={handleAgenteFoco}></lightning-input>
+                                        <template if:true={agenteId}>
+                                            <button type="button" class="agente_quitar" onclick={handleAgenteQuitar}>Quitar agente</button>
+                                        </template>
+                                        <template if:true={hayAgenteOpciones}>
+                                            <ul class="agente_opciones" role="listbox" aria-label="Agentes">
+                                                <template for:each={agenteOpciones} for:item="a">
+                                                    <li key={a.id} role="option" class="agente_opcion" data-id={a.id} data-nombre={a.nombre}
+                                                        onclick={handleAgenteElegir}>
+                                                        <span>{a.nombre}</span><span class="agente_tipo">{a.tipo}</span>
+                                                    </li>
+                                                </template>
+                                            </ul>
+                                        </template>
+                                    </div>
+                                </template>
+                                <div class="field-card"><lightning-input-field field-name="EffectiveDate" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="ExpirationDate" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="Status" disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="UniversalPolicyNumber" disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="PolicyDescription" disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="Categoria__c" disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="OriginalPolicyId" disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="PriorPolicyId" disabled={isReadOnly}></lightning-input-field></div>
                                 <!-- Cotización y oportunidad de origen: las asigna el flujo al crear la póliza.
@@ -430,7 +540,7 @@
                             </div>
                             <div class="policy-grid">
                                 <div class="field-card"><lightning-input-field field-name="GrossWrittenPremium" onchange={handlePremiumChange} disabled={isReadOnly}></lightning-input-field></div>
-                                <div class="field-card"><lightning-input-field field-name="PremiumAmount" disabled={isReadOnly}></lightning-input-field></div>
+                                <div class="field-card"><lightning-input-field field-name="PremiumAmount" onchange={handleCampoCambio} disabled={isReadOnly}></lightning-input-field></div>
                                 <div class="field-card"><lightning-input-field field-name="PremiumFrequency" onchange={handlePremiumChange} disabled={isReadOnly}></lightning-input-field></div>
                                 <!-- Calculado: prima total anualizada / exhibiciones de la frecuencia -->
                                 <div class="field-card"><lightning-input-field field-name="TermPremiumAmount" disabled={isReadOnly}></lightning-input-field></div>
@@ -458,10 +568,12 @@
                                      texto: el buscador estándar (lightning-lookup) no soporta el objeto Producer
                                      y arrojaba "objectInfos attribute is missing data for Producer". El valor lo
                                      liga vincularProducer en Apex antes de abrir el formulario. -->
-                                <div class="field-card field-card--static">
-                                    <span class="static-label">Agente</span>
-                                    <span class="static-value">{agenteNombre}</span>
-                                </div>
+                                <template if:false={agenteEditable}>
+                                    <div class="field-card field-card--static">
+                                        <span class="static-label">Agente</span>
+                                        <span class="static-value">{agenteNombre}</span>
+                                    </div>
+                                </template>
                             </div>
                         </div>
 

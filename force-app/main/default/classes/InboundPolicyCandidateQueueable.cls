@@ -14,13 +14,16 @@
  *                 integracion. Encadena a InboundInstallmentCandidateQueueable para
  *                 la resolucion de cuota candidata. El cobro de una poliza cancelada
  *                 no se encadena: queda en Revision Manual con su conciliacion en
- *                 revision, para que una persona lo apruebe o lo rechace.
+ *                 revision, para que una persona lo apruebe o lo rechace. Lo mismo un cobro
+ *                 en una moneda distinta a la de su poliza: no se concilia solo.
  */
 public with sharing class InboundPolicyCandidateQueueable implements Queueable {
 	private static final String STATUS_NORMALIZED = 'Normalizado';
 	private static final String STATUS_MANUAL_REVIEW = 'Revision Manual';
 	private static final String POLICY_CANCELLED = 'Cancelado';
 	private static final String REVIEW_REASON_CANCELLED_POLICY = 'La póliza está cancelada según la aseguradora: un cobro sobre ella lo revisa una persona.';
+	// Empieza por «Moneda distinta» para poder filtrar la bandeja por el motivo.
+	private static final String REVIEW_REASON_CURRENCY = 'Moneda distinta: el pago viene en {0} y la póliza está en {1}. Lo revisa una persona antes de conciliarlo.';
 	private static final String REVIEW_REASON_HANDLE_SOURCE = 'Los datos de esta aseguradora se cargan desde Handle: el cobro se guarda sin conciliar para que dos fuentes no escriban sobre la misma póliza.';
 
 	// Identificar la poliza es una cuestion de llave, no de vigencia: si el numero
@@ -128,7 +131,12 @@ public with sharing class InboundPolicyCandidateQueueable implements Queueable {
 		);
 
 		List<InboundInsurancePayment__c> payments = [
-			SELECT Id, sourcePolicyNumber__c, sourceDueDate__c, sourcePaymentDate__c
+			SELECT
+				Id,
+				sourcePolicyNumber__c,
+				sourceDueDate__c,
+				sourcePaymentDate__c,
+				sourceCurrency__c
 			FROM InboundInsurancePayment__c
 			WHERE Id IN :inboundPaymentIds AND inboundStatus__c = :STATUS_NORMALIZED
 		];
@@ -154,8 +162,17 @@ public with sharing class InboundPolicyCandidateQueueable implements Queueable {
 				statusByPolicy.put(policy.Id, policy.Status);
 			}
 		}
+		Map<Id, String> currencyByPolicy = new Map<Id, String>();
+		for (InsurancePolicy policy : [
+			SELECT Id, Moneda__c
+			FROM InsurancePolicy
+			WHERE Id IN :statusByPolicy.keySet()
+		]) {
+			currencyByPolicy.put(policy.Id, policy.Moneda__c);
+		}
 		Set<Id> heldForReview = new Set<Id>();
-		Set<Id> heldOnCancelledPolicy = new Set<Id>();
+		// Retenidos que necesitan su conciliacion en revision para que una persona los apruebe o rechace.
+		Set<Id> heldWithReconciliation = new Set<Id>();
 		Set<Id> handleSourced = CarrierDataSourceService.handleSourcedPolicies(
 			statusByPolicy.keySet()
 		);
@@ -200,11 +217,38 @@ public with sharing class InboundPolicyCandidateQueueable implements Queueable {
 					rec.manualReviewRequired__c = true;
 					rec.manualReviewReason__c = REVIEW_REASON_CANCELLED_POLICY;
 					heldForReview.add(p.Id);
-					heldOnCancelledPolicy.add(p.Id);
+					heldWithReconciliation.add(p.Id);
 					CobranzaLog.info(
 							CobranzaLog.STAGE_POLIZA_CANDIDATA,
 							CobranzaLog.EVENT_PAYMENT_ON_CANCELLED_POLICY,
 							REVIEW_REASON_CANCELLED_POLICY
+						)
+						.onInbound(p.Id);
+				} else if (
+					result.policyId != null &&
+					CurrencyCodeService.differ(
+						p.sourceCurrency__c,
+						currencyByPolicy.get(result.policyId)
+					)
+				) {
+					// Un pago sin moneda se toma en la de la poliza; uno en otra moneda no se concilia
+					// contra cuotas que estan en otra: lo decide una persona.
+					String reason = String.format(
+						REVIEW_REASON_CURRENCY,
+						new List<Object>{
+							p.sourceCurrency__c.trim(),
+							currencyByPolicy.get(result.policyId)
+						}
+					);
+					rec.inboundStatus__c = STATUS_MANUAL_REVIEW;
+					rec.manualReviewRequired__c = true;
+					rec.manualReviewReason__c = reason.left(255);
+					heldForReview.add(p.Id);
+					heldWithReconciliation.add(p.Id);
+					CobranzaLog.info(
+							CobranzaLog.STAGE_POLIZA_CANDIDATA,
+							CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH,
+							reason
 						)
 						.onInbound(p.Id);
 				}
@@ -224,15 +268,15 @@ public with sharing class InboundPolicyCandidateQueueable implements Queueable {
 
 		update toUpdate;
 
-		// El cobro de una poliza cancelada no sigue el circuito, pero necesita su conciliacion en
+		// El cobro retenido (poliza cancelada o moneda distinta) no sigue el circuito, pero necesita su conciliacion en
 		// revision: es donde la persona lo aprueba (eligiendo la cuota) o lo rechaza.
-		if (!heldOnCancelledPolicy.isEmpty()) {
+		if (!heldWithReconciliation.isEmpty()) {
 			try {
 				PaymentReconciliationQueueable.upsertReconciliations(
-					heldOnCancelledPolicy
+					heldWithReconciliation
 				);
 			} catch (Exception e) {
-				for (Id inboundId : heldOnCancelledPolicy) {
+				for (Id inboundId : heldWithReconciliation) {
 					CobranzaLog.error(
 							CobranzaLog.STAGE_POLIZA_CANDIDATA,
 							CobranzaLog.EVENT_RECONCILIATION_BUILD_FAILED,

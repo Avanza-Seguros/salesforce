@@ -48,7 +48,7 @@ private class MovimientosUbicacionesControllerTest {
 	}
 
 	static InsurancePolicy poliza(String nombre, Id accountId, Id oppId, Datetime inicio) {
-		InsurancePolicy pol = new InsurancePolicy(Name = nombre, NameInsuredId = accountId, Status = 'Inicial', PremiumAmount = 70000,
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = nombre, NameInsuredId = accountId, Status = 'Inicial', PremiumAmount = 70000,
 			PaymentDueDate = Date.today().addDays(30), EffectiveDate = inicio, ExpirationDate = inicio.addDays(365), SourceOpportunityId = oppId);
 		pol.put('Ramo__c', 'Danos');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -83,6 +83,52 @@ private class MovimientosUbicacionesControllerTest {
 	}
 
 	/**
+	 * @creation date: 15/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Endoso de aplicación general de la aseguradora: un cambio sin datos en cada ubicación vigente,
+	 *               con su número de endoso, en la misma transacción; sin número de endoso no es válido.
+	 * @return void
+	 */
+	@isTest
+	static void testEndosoGeneral() {
+		MovimientosUbicacionesController.conTramiteEnPrueba = true;
+		InsurancePolicy pol = poliza();
+		Id b1 = bien(pol.Id, 1);
+		Id b2 = bien(pol.Id, 2);
+		List<Object> movs = new List<Object>();
+		for (Id b : new List<Id>{ b1, b2 }) {
+			movs.add(new Map<String, Object>{ 'tipo' => 'cambio', 'id' => b, 'fecha' => String.valueOf(Date.today()), 'endoso' => '16',
+				'comentario' => 'Modificación de Póliza: se reinstala la suma asegurada' });
+		}
+		Test.startTest();
+		Map<String, Object> r = MovimientosUbicacionesController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => movs,
+			'endoso' => new Map<String, Object>{ 'primaNeta' => 694.86, 'derechos' => 350, 'iva' => 167.18, 'total' => 1212.04 }
+		}));
+		Boolean error = false;
+		try {
+			MovimientosUbicacionesController.aplicar(pol.Id, JSON.serialize(new List<Object>{
+				new Map<String, Object>{ 'tipo' => 'cambio', 'id' => b1, 'fecha' => String.valueOf(Date.today()) } }));
+		} catch (AuraHandledException e) {
+			error = true;
+		}
+		Test.stopTest();
+		System.assertEquals(2, r.get('cambios'));
+		System.assertNotEquals(null, r.get('transaccionId'), 'Se registra el endoso');
+		System.assertEquals('SOL-0001', r.get('solicitud'));
+		List<Object> sols = (List<Object>) MovimientosUbicacionesController.getDatos(pol.Id).get('solicitudes');
+		System.assertEquals(1, sols.size());
+		System.assertEquals(2, ((Map<String, Object>) sols[0]).get('total'), 'Los dos cambios en la misma solicitud');
+		for (Movimiento_Poliza__c m : [SELECT Numero_Endoso__c, Detalle__c, Transaccion__c, Solicitud__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id]) {
+			System.assertEquals('SOL-0001', m.Solicitud__c);
+			System.assertEquals('16', m.Numero_Endoso__c);
+			System.assertEquals(r.get('transaccionId'), m.Transaccion__c);
+			System.assert(m.Detalle__c.contains('sin cambio'), m.Detalle__c);
+		}
+		System.assert(error, 'Un cambio sin datos ni endoso no es válido');
+	}
+
+	/**
 	 * @creation date: 01/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Endoso: baja con motivo, cambio de suma, prima y giro, alta de una ubicación nueva y reingreso.
@@ -90,6 +136,7 @@ private class MovimientosUbicacionesControllerTest {
 	 */
 	@isTest
 	static void testEndososPoliza() {
+		MovimientosUbicacionesController.conTramiteEnPrueba = true;
 		InsurancePolicy pol = poliza();
 		Id b1 = bien(pol.Id, 1);
 		Id b2 = bien(pol.Id, 2);
@@ -125,6 +172,24 @@ private class MovimientosUbicacionesControllerTest {
 		Movimiento_Poliza__c baja = [SELECT Motivo_Baja_Ubicacion__c, Certificado__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id AND Tipo__c = 'Baja'];
 		System.assertEquals(motivo(), baja.Motivo_Baja_Ubicacion__c);
 		System.assertEquals('Inciso 1', baja.Certificado__c);
+
+		// Cada ubicación trae su último movimiento (estado, fechas) y se puede cerrar.
+		Map<String, Object> cambiada;
+		for (Object o : (List<Object>) d.get('ubicaciones')) {
+			Map<String, Object> u = (Map<String, Object>) o;
+			System.assertNotEquals(null, u.get('tipoMovimiento'), 'Toda ubicación tiene estado');
+			if (u.get('id') == b2) { cambiada = u; }
+		}
+		System.assertEquals('Cambio', cambiada.get('tipoMovimiento'));
+		System.assertEquals(Date.today(), cambiada.get('fechaMovimiento'));
+		System.assertNotEquals(null, cambiada.get('fechaCreacion'));
+		System.assertEquals(null, cambiada.get('fechaCierre'));
+		Id movId = (Id) cambiada.get('movimientoId');
+		System.assertNotEquals(null, MovimientosColectivoController.cerrarMovimiento(movId));
+		for (Object o : (List<Object>) MovimientosUbicacionesController.getDatos(pol.Id).get('ubicaciones')) {
+			Map<String, Object> u = (Map<String, Object>) o;
+			if (u.get('id') == b2) { System.assertNotEquals(null, u.get('fechaCierre'), 'Movimiento cerrado'); }
+		}
 	}
 
 	/**
@@ -180,7 +245,6 @@ private class MovimientosUbicacionesControllerTest {
 		Map<String, Object> sinMotivo = mov('baja', b1, null, Date.today());
 		sinMotivo.remove('motivo');
 		List<List<Object>> casos = new List<List<Object>>{
-			new List<Object>{ sinMotivo },
 			new List<Object>{ mov('alta', null, new Map<String, Object>{ 'giro' => 'X' }, Date.today()) },
 			new List<Object>{ mov('alta', null, new Map<String, Object>{ 'direccion' => DIR_2 }, Date.today()) },
 			new List<Object>{ mov('cambio', b1, new Map<String, Object>{ 'direccion' => DIR_4 }, Date.today()) },
@@ -206,5 +270,56 @@ private class MovimientosUbicacionesControllerTest {
 		System.assertEquals(casos.size() + 1, errores, 'Todos los casos deben fallar');
 		System.assertEquals(0, [SELECT COUNT() FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id]);
 		System.assertEquals(false, MovimientosUbicacionesController.esUbicaciones('GMM'));
+
+		// El motivo de baja es opcional.
+		MovimientosUbicacionesController.aplicar(pol.Id, JSON.serialize(new List<Object>{ sinMotivo }));
+		System.assertEquals(1, [SELECT COUNT() FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id AND Motivo_Baja_Ubicacion__c = null],
+			'La baja sin motivo se aplica');
+	}
+
+	/**
+	 * @creation date: 24/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Corregir un registro no crea otro movimiento: queda en el detalle del que sigue abierto.
+	 * @return void
+	 */
+	@isTest
+	static void testCorregirSinMovimiento() {
+		InsurancePolicy pol = poliza();
+		Id reg = bien(pol.Id, 1);
+		Movimiento_Poliza__c alta = new Movimiento_Poliza__c(Poliza__c = pol.Id, Tipo__c = 'Alta', Fecha_Movimiento__c = Date.today(),
+			Solicitud__c = 'SOL-0001', Contexto__c = 'Endoso');
+		insert alta;
+		Test.startTest();
+		Map<String, Object> r = MovimientosUbicacionesController.aplicar(pol.Id, JSON.serialize(new Map<String, Object>{
+			'movimientos' => new List<Object>{ new Map<String, Object>{ 'tipo' => 'cambio', 'id' => reg, 'fecha' => String.valueOf(Date.today()),
+				'datos' => new Map<String, Object>{ 'giro' => 'Bodega' }, 'sinMovimiento' => true, 'movimientoId' => alta.Id } } }));
+		Test.stopTest();
+		System.assertEquals(1, r.get('cambios'));
+		List<Movimiento_Poliza__c> movs = [SELECT Tipo__c, Detalle__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		System.assertEquals(1, movs.size(), 'No se crea otro movimiento');
+		System.assert(String.isNotBlank(movs[0].Detalle__c), 'La corrección queda en el alta');
+	}
+
+	/**
+	 * @creation date: 26/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Ubicaciones en Salesforce sin el trámite de GMM: el movimiento no lleva solicitud y queda cerrado.
+	 * @return void
+	 */
+	@isTest
+	static void testUbicacionesSinTramite() {
+		InsurancePolicy pol = poliza();
+		Id reg = bien(pol.Id, 1);
+		Test.startTest();
+		Map<String, Object> r = MovimientosUbicacionesController.aplicar(pol.Id, JSON.serialize(new List<Object>{
+			new Map<String, Object>{ 'tipo' => 'cambio', 'id' => reg, 'fecha' => String.valueOf(Date.today()),
+				'datos' => new Map<String, Object>{ 'giro' => 'Bodega' } } }));
+		Test.stopTest();
+		System.assertEquals(null, r.get('solicitud'), 'Sin solicitud');
+		List<Movimiento_Poliza__c> movs = [SELECT Solicitud__c, Fecha_Cierre__c FROM Movimiento_Poliza__c WHERE Poliza__c = :pol.Id];
+		System.assertEquals(1, movs.size());
+		System.assertEquals(null, movs[0].Solicitud__c);
+		System.assertNotEquals(null, movs[0].Fecha_Cierre__c, 'Queda cerrado');
 	}
 }

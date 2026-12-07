@@ -18,6 +18,7 @@ private class PolicyInstallmentsControllerTest {
 	static void returnsInstallmentsOfThePolicy() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-LWC-001',
 			PolicyName = 'POL-LWC-001',
 			NameInsuredId = accountId,

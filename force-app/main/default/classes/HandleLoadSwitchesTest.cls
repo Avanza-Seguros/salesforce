@@ -103,7 +103,7 @@ private class HandleLoadSwitchesTest {
 		User loader = newUser('carga');
 		User other = newUser('otro');
 		System.runAs(new User(Id = UserInfo.getUserId())) {
-			insert new List<User>{ loader, other };
+			insertUsers(new List<User>{ loader, other });
 			insert new PermissionSetAssignment(
 				AssigneeId = loader.Id,
 				PermissionSetId = [
@@ -136,7 +136,7 @@ private class HandleLoadSwitchesTest {
 	static void otherTestsIgnoreThePermissionOfWhoRunsThem() {
 		User loader = newUser('carga');
 		System.runAs(new User(Id = UserInfo.getUserId())) {
-			insert loader;
+			insertUsers(new List<User>{ loader });
 			insert new PermissionSetAssignment(
 				AssigneeId = loader.Id,
 				PermissionSetId = [
@@ -368,15 +368,52 @@ private class HandleLoadSwitchesTest {
 		return inbound;
 	}
 
+	/**
+	 * La org puede limitar los dominios de correo de sus usuarios, y el del usuario que corre la
+	 * prueba no tiene por que estar entre ellos (puede ser anterior a la restriccion). Se prueba
+	 * con el suyo y, si la org lo rechaza, con el primero de los que dice su mensaje de error
+	 * («Must be in domain(s) a.com, b.com»). Si tampoco vale, falla con el error de la plataforma.
+	 */
+	private static void insertUsers(List<User> users) {
+		String allowed = rejectedEmailAllowedDomain(Database.insert(users, false));
+		if (allowed == null) {
+			return;
+		}
+		for (User user : users) {
+			user.Id = null;
+			user.Email = user.Email.substringBefore('@') + '@' + allowed;
+		}
+		insert users;
+	}
+
+	/** Primer dominio permitido si algun alta fallo por el dominio del correo; null si todas se guardaron. */
+	private static String rejectedEmailAllowedDomain(
+		List<Database.SaveResult> results
+	) {
+		for (Database.SaveResult result : results) {
+			for (Database.Error error : result.getErrors()) {
+				String message = error.getMessage();
+				if (message != null && message.contains('domain(s)')) {
+					return message
+							.substringAfter('domain(s)')
+							.replace(':', '')
+							.split(',')[0]
+						.trim();
+				}
+			}
+			if (!result.isSuccess()) {
+				return UserInfo.getUserEmail().substringAfter('@');
+			}
+		}
+		return null;
+	}
+
 	private static User newUser(String alias) {
 		String unique =
 			alias + String.valueOf(Crypto.getRandomInteger()).replace('-', '');
-		// La org puede limitar los dominios de correo de sus usuarios: se usa el del usuario
-		// que corre la prueba, que por fuerza es uno permitido.
-		String allowedDomain = UserInfo.getUserEmail().substringAfter('@');
 		return new User(
 			Alias = alias,
-			Email = unique + '@' + allowedDomain,
+			Email = unique + '@' + UserInfo.getUserEmail().substringAfter('@'),
 			Username = unique + '@prueba-handle.test',
 			LastName = 'Prueba ' + alias,
 			EmailEncodingKey = 'UTF-8',

@@ -87,6 +87,7 @@ public class CollectionsTestDataFactory {
 		String status
 	) {
 		return new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-TEST-' +
 				String.valueOf(Crypto.getRandomInteger()).replace('-', ''),
 			PolicyName = 'Test policy',

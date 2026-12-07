@@ -12,7 +12,7 @@
  *                 ubicación del listado. Al emitir, si la cotización aceptada no trae ubicaciones, se usa este listado.
  *               Cada movimiento queda en Movimiento_Poliza__c.
  */
-public with sharing class MovimientosUbicacionesController {
+public inherited sharing class MovimientosUbicacionesController {
 
 	private static final String ALTA = 'alta';
 	private static final String BAJA = 'baja';
@@ -53,6 +53,10 @@ public with sharing class MovimientosUbicacionesController {
 		public String motivo;
 		public String endoso;
 		public String comentario;
+		// Cambio en la póliza que solo corrige el dato: no registra otro movimiento. Si el registro tiene un movimiento abierto
+		// (movimientoId), lo que se corrigió queda en el detalle de ese movimiento.
+		public Boolean sinMovimiento;
+		public String movimientoId;
 	}
 
 	/**
@@ -88,9 +92,11 @@ public with sharing class MovimientosUbicacionesController {
 				res.put('contexto', 'poliza');
 				res.put('aplica', esUbicaciones(pol.Ramo__c));
 				res.put('nombre', pol.Name);
+				res.put('tipoContratacion', MovimientosColectivoController.tipoContratacion(recordId));
 				res.put('inicio', pol.EffectiveDate == null ? null : pol.EffectiveDate.date());
 				res.put('fin', pol.ExpirationDate == null ? null : pol.ExpirationDate.date());
-				res.put('ubicaciones', ubicacionesPoliza(bienes(recordId, false, null)));
+				res.put('ubicaciones', conMovimiento(ubicacionesPoliza(bienes(recordId, false, null)), recordId));
+				res.put('solicitudes', EndosoPoliza.solicitudes(recordId, 'ubicaciones'));
 			} else {
 				Opportunity opp = MovimientosColectivoController.oportunidad(recordId);
 				InsurancePolicy anterior = MovimientosColectivoController.polizaAnteriorDe(opp);
@@ -101,7 +107,7 @@ public with sharing class MovimientosUbicacionesController {
 				res.put('polizaAnteriorNombre', anterior == null ? null : anterior.Name);
 				res.put('polizaAnteriorFin', anterior == null || anterior.ExpirationDate == null ? null : anterior.ExpirationDate.date());
 				res.put('ubicacionesAnterior', anterior == null ? 0 : bienes(anterior.Id, true, null).size());
-				res.put('ubicaciones', ubicacionesCenso(censo(recordId, null)));
+				res.put('ubicaciones', conMovimiento(ubicacionesCenso(censo(recordId, null)), recordId));
 			}
 			res.put('movimientos', MovimientosColectivoController.historial(recordId));
 			return res;
@@ -127,7 +133,14 @@ public with sharing class MovimientosUbicacionesController {
 	@AuraEnabled(cacheable=false)
 	public static Map<String, Object> aplicar(Id recordId, String movimientosJson) {
 		List<Movimiento> movs;
+		// Prima del endoso (de la aseguradora) cuando viene { movimientos, endoso }.
+		EndosoPoliza.Prima primaEndoso;
+		// Solicitud del cliente a la que se agregan (null = nueva).
+		String solicitudPedida;
 		try {
+			primaEndoso = EndosoPoliza.prima(movimientosJson);
+			solicitudPedida = EndosoPoliza.solicitud(movimientosJson);
+			movimientosJson = EndosoPoliza.movimientos(movimientosJson);
 			movs = (List<Movimiento>) JSON.deserialize(String.isBlank(movimientosJson) ? '[]' : movimientosJson, List<Movimiento>.class);
 		} catch (Exception e) {
 			throw CensoColectivoController.error('Los movimientos no tienen un formato válido: ' + e.getMessage());
@@ -136,7 +149,17 @@ public with sharing class MovimientosUbicacionesController {
 		validar(movs);
 		Savepoint sp = Database.setSavepoint();
 		try {
-			return MovimientosColectivoController.esPoliza(recordId) ? aplicarPoliza(recordId, movs) : aplicarOportunidad(recordId, movs);
+			if (!MovimientosColectivoController.esPoliza(recordId)) { return aplicarOportunidad(recordId, movs); }
+			Map<String, Object> r = aplicarPoliza(recordId, movs);
+			// Endoso de la póliza (transacción de FSC) con los movimientos aplicados. En Salesforce las ubicaciones no
+			// llevan solicitud ni seguimiento (el trámite es solo de GMM): se agregan, dan de baja o cambian y ya.
+			r.put('solicitud', sinTramite() ? null : EndosoPoliza.asignarSolicitud(recordId, solicitudPedida));
+			r.put('transaccionId', EndosoPoliza.registrar(recordId, primaEndoso));
+			// Registro de cada movimiento, en su orden (el sitio adjunta ahí los documentos del alta).
+			List<String> ids = new List<String>();
+			for (Movimiento m : movs) { ids.add(m.id); }
+			r.put('ids', ids);
+			return r;
 		} catch (AuraHandledException e) {
 			Database.rollback(sp);
 			throw e;
@@ -199,6 +222,22 @@ public with sharing class MovimientosUbicacionesController {
 	// ============================================================
 
 	/**
+	 * @creation date: 26/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Los movimientos de ubicaciones registrados en Salesforce no siguen el trámite de GMM (solicitud,
+	 *               seguimiento, pendientes): se aplican y quedan cerrados. Los del sitio sí llevan su solicitud.
+	 * @return true si quien registra es un usuario de Salesforce.
+	 */
+	@TestVisible
+	static Boolean sinTramite() {
+		return UserInfo.getUserType() == 'Standard' && !conTramiteEnPrueba;
+	}
+
+	// Pruebas del trámite (solicitud y seguimiento) con un usuario de Salesforce.
+	@TestVisible
+	private static Boolean conTramiteEnPrueba = false;
+
+	/**
 	 * @creation date: 01/11/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Endoso: bajas (bien con fecha y motivo, inactivo), cambios (suma asegurada, prima, giro, inciso) y
@@ -245,9 +284,24 @@ public with sharing class MovimientosUbicacionesController {
 			}
 			if (a.Fecha_Baja__c != null) { throw CensoColectivoController.error(nombre(a) + ' está dada de baja: no se puede cambiar.'); }
 			Map<String, Object> antes = ubicacion(a);
-			List<String> detalle = cambiarBien(a, m.datos, propiedades);
-			if (detalle.isEmpty()) { continue; }
+			// Endoso de la aseguradora sin datos que cambiar (ej. de aplicación general): se registra igual.
+			List<String> detalle = m.datos == null ? new List<String>() : cambiarBien(a, m.datos, propiedades);
+			if (detalle.isEmpty() && String.isBlank(m.endoso)) { continue; }
+			if (detalle.isEmpty()) {
+				Movimiento_Poliza__c sinDatos = registro(m, CAMBIO, CONTEXTO_ENDOSO, policyId, null, antes);
+				sinDatos.Detalle__c = 'Endoso de la aseguradora sin cambio en los datos de la ubicación.';
+				registro.add(sinDatos);
+				cambios++;
+				continue;
+			}
 			actualizar.put(a.Id, a);
+			if (m.sinMovimiento == true) {
+				// Con el inciso ya corregido (la dirección no cambia en la póliza).
+				MovimientosColectivoController.corregir(policyId, m.movimientoId, detalle, (String) antes.get('direccion'),
+					m.datos.inciso == null ? null : 'Inciso ' + m.datos.inciso);
+				cambios++;
+				continue;
+			}
 			Movimiento_Poliza__c r = registro(m, CAMBIO, CONTEXTO_ENDOSO, policyId, null, antes);
 			r.Detalle__c = String.join(detalle, '\n');
 			registro.add(r);
@@ -289,6 +343,7 @@ public with sharing class MovimientosUbicacionesController {
 				ya.EffectiveFromDate = f;
 				ya.EffectiveToDate = fin;
 				actualizar.put(ya.Id, ya);
+				m.id = ya.Id;
 				Movimiento_Poliza__c r = registro(m, ALTA, CONTEXTO_ENDOSO, policyId, null, ubicacion(ya));
 				r.Detalle__c = ('Reingreso de la ubicación\n' + detalleAlta(m.datos)).trim();
 				registro.add(r);
@@ -313,6 +368,7 @@ public with sharing class MovimientosUbicacionesController {
 				if (porId.containsKey(a.Id) || a.CustomerProperty == null) { continue; }
 				Movimiento m = nuevas.get(PolicyController.llaveBien(a.CustomerProperty));
 				if (m == null) { continue; }
+				m.id = a.Id;
 				a.EffectiveFromDate = CensoColectivoController.fecha(m.fecha);
 				desde.add(a);
 				Movimiento_Poliza__c r = registro(m, ALTA, CONTEXTO_ENDOSO, policyId, null, ubicacion(a));
@@ -322,7 +378,12 @@ public with sharing class MovimientosUbicacionesController {
 			}
 			if (!desde.isEmpty()) { update desde; }
 		}
+		// En Salesforce el movimiento queda cerrado al aplicarse (solo es el historial de la ubicación, nada por atender).
+		if (sinTramite()) {
+			for (Movimiento_Poliza__c r : registro) { r.Fecha_Cierre__c = Datetime.now(); }
+		}
 		if (!registro.isEmpty()) { insert registro; }
+		EndosoPoliza.agregar(registro);
 		return new Map<String, Object>{ 'altas' => altas, 'bajas' => bajas, 'cambios' => cambios };
 	}
 
@@ -365,7 +426,7 @@ public with sharing class MovimientosUbicacionesController {
 				registro.add(registro(m, BAJA, CONTEXTO_RENOVACION, polizaId, oppId, antes));
 				continue;
 			}
-			List<String> detalle = cambiarRenglon(c, m.datos);
+			List<String> detalle = m.datos == null ? new List<String>() : cambiarRenglon(c, m.datos);
 			if (detalle.isEmpty()) { continue; }
 			actualizar.add(c);
 			Movimiento_Poliza__c r = registro(m, CAMBIO, CONTEXTO_RENOVACION, polizaId, oppId, antes);
@@ -557,6 +618,48 @@ public with sharing class MovimientosUbicacionesController {
 		return res;
 	}
 
+	/**
+	 * @creation date: 14/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Agrega a cada ubicación su último movimiento (fecha de movimiento, creación, cierre y estado), igual
+	 *               que en asegurados. El movimiento se reconoce por el domicilio (se guarda en Asegurado__c).
+	 * @param filas: ubicaciones como mapas.
+	 * @param recordId: póliza u oportunidad.
+	 * @return las mismas filas.
+	 */
+	private static List<Object> conMovimiento(List<Object> filas, Id recordId) {
+		Map<String, Movimiento_Poliza__c> ultimos = new Map<String, Movimiento_Poliza__c>();
+		Map<String, List<Movimiento_Poliza__c>> conSolicitud = new Map<String, List<Movimiento_Poliza__c>>();
+		Boolean esPoliza = MovimientosColectivoController.esPoliza(recordId);
+		for (Movimiento_Poliza__c m : esPoliza
+				? [SELECT Id, Name, Numero_Endoso__c, Solicitud__c, Seguimiento__c, Motivo_Rechazo__c, Prima__c, Asegurado__c, Tipo__c, Fecha_Movimiento__c, Detalle__c, CreatedDate, Fecha_Cierre__c FROM Movimiento_Poliza__c
+					WHERE Poliza__c = :recordId AND Oportunidad__c = null AND Asegurado__c != null ORDER BY CreatedDate DESC, Id DESC LIMIT 10000]
+				: [SELECT Id, Name, Numero_Endoso__c, Solicitud__c, Seguimiento__c, Motivo_Rechazo__c, Prima__c, Asegurado__c, Tipo__c, Fecha_Movimiento__c, Detalle__c, CreatedDate, Fecha_Cierre__c FROM Movimiento_Poliza__c
+					WHERE Oportunidad__c = :recordId AND Asegurado__c != null ORDER BY CreatedDate DESC, Id DESC LIMIT 10000]) {
+			String k = PolicyController.llaveDireccion(m.Asegurado__c);
+			if (String.isNotBlank(k) && !ultimos.containsKey(k)) { ultimos.put(k, m); }
+			if (String.isNotBlank(k) && String.isNotBlank(m.Solicitud__c)) {
+				if (!conSolicitud.containsKey(k)) { conSolicitud.put(k, new List<Movimiento_Poliza__c>()); }
+				conSolicitud.get(k).add(m);
+			}
+		}
+		for (Object o : filas) {
+			Map<String, Object> u = (Map<String, Object>) o;
+			String dir = (String) u.get('direccion');
+			String llave = String.isBlank(dir) ? null : PolicyController.llaveDireccion(dir.left(255));
+			Movimiento_Poliza__c m = llave == null ? null : ultimos.get(llave);
+			if (llave != null) { MovimientosColectivoController.ponerSolicitudes(u, conSolicitud.get(llave)); }
+			MovimientosColectivoController.ponerMovimiento(u, m, u.get('activo') != false, comoFecha(u.get('fechaAlta')), comoFecha(u.get('fechaBaja')));
+		}
+		return filas;
+	}
+
+	private static Date comoFecha(Object v) {
+		if (v == null) { return null; }
+		if (v instanceof Date) { return (Date) v; }
+		return ((Datetime) v).date();
+	}
+
 	private static List<Object> ubicacionesCenso(List<Categoria_Colectiva__c> l) {
 		List<Object> res = new List<Object>();
 		for (Integer i = 0; i < l.size(); i++) { res.add(ubicacion(l[i], i + 1)); }
@@ -656,10 +759,10 @@ public with sharing class MovimientosUbicacionesController {
 			if (m.tipo != ALTA && String.isBlank(m.id)) {
 				throw CensoColectivoController.error('Movimiento ' + (i + 1) + ': falta la ubicación.');
 			}
-			if (m.tipo == BAJA && String.isBlank(m.motivo)) {
-				throw CensoColectivoController.error('Indica el motivo de baja de cada ubicación.');
-			}
-			if (m.tipo != BAJA && m.datos == null) {
+			// El motivo de baja es opcional: si viene vacío se guarda sin motivo.
+			if (String.isBlank(m.motivo)) { m.motivo = null; }
+			// Un cambio sin datos solo es válido como endoso de la aseguradora (se registra sin modificar la ubicación).
+			if (m.tipo != BAJA && m.datos == null && !(m.tipo == CAMBIO && String.isNotBlank(m.endoso))) {
 				throw CensoColectivoController.error('Movimiento ' + (i + 1) + ': faltan los datos de la ubicación.');
 			}
 			if (m.tipo == ALTA && String.isBlank(m.datos.direccion)) {
@@ -706,10 +809,13 @@ public with sharing class MovimientosUbicacionesController {
 		];
 	}
 
+	// Motivos del bien de póliza que solo aplican a vehículos de flotilla.
+	private static final Set<String> SOLO_VEHICULOS = new Set<String>{ 'Venta', 'Robo', 'Sustitucion', 'Fuera_operacion' };
+
 	private static List<Object> motivos() {
 		List<Object> l = new List<Object>();
 		for (Schema.PicklistEntry pe : InsurancePolicyAsset.Motivo_Baja__c.getDescribe().getPicklistValues()) {
-			if (pe.isActive()) { l.add(new Map<String, Object>{ 'label' => pe.getLabel(), 'value' => pe.getValue() }); }
+			if (pe.isActive() && !SOLO_VEHICULOS.contains(pe.getValue())) { l.add(new Map<String, Object>{ 'label' => pe.getLabel(), 'value' => pe.getValue() }); }
 		}
 		return l;
 	}

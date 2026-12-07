@@ -2787,6 +2787,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>InsurancePolicy.nextPolicy__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>IntegrationConfig__mdt.AcceptHeader__c</field>
         <readable>false</readable>
     </fieldPermissions>
@@ -6051,6 +6056,16 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>Producer.Agente_Activo__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Producer.Estatus_Agente__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>Ramo__c.ID__c</field>
         <readable>true</readable>
@@ -7165,6 +7180,14 @@
     <layoutAssignments>
         <layout>CaseClose-Close Case Layout</layout>
         <recordType>Case.Movimiento_sin_editar</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>Case-Siniestro</layout>
+        <recordType>Case.Siniestro</recordType>
+    </layoutAssignments>
+    <layoutAssignments>
+        <layout>CaseClose-Siniestro</layout>
+        <recordType>Case.Siniestro</recordType>
     </layoutAssignments>
     <layoutAssignments>
         <layout>CaseGatewayRequest-Formato de Solicitud de pasarela de casos</layout>

@@ -3,7 +3,7 @@
         <!-- ============================================================ -->
         <!-- HEADER                                                       -->
         <!-- ============================================================ -->
-        <div class="premium-header">
+        <div class="premium-header" if:false={showListView}>
             <div class="header-content">
                 <div class="header-left">
                     <lightning-icon icon-name="standard:opportunity"
@@ -97,209 +97,10 @@
             </div>
         </div>
         <!-- ============================================================ -->
-        <!-- VISTA DE LISTA                                               -->
+        <!-- VISTA PRINCIPAL: Panel de Oportunidades (embudo, metas y lista) -->
         <!-- ============================================================ -->
         <template if:true={showListView}>
-            <div class="list-view-container">
-                <!-- Barra de acciones: búsqueda + filtros + nuevo -->
-                <div class="list-actions-bar">
-                    <div class="search-container">
-                        <lightning-input
-                            label="Buscar oportunidades"
-                            placeholder="Buscar por nombre, etapa, cuenta o propietario..."
-                            onchange={handleSearchChange}
-                            variant="label-hidden"
-                            class="search-input">
-                            <lightning-icon
-                                slot="prefix"
-                                icon-name="utility:search"
-                                size="x-small">
-                            </lightning-icon>
-                        </lightning-input>
-                    </div>
-                    <div class="filter-container">
-                        <lightning-combobox
-                            label="Filtrar por etapa"
-                            variant="label-hidden"
-                            value={stageFilter}
-                            options={stageFilterOptions}
-                            onchange={handleStageFilterChange}
-                            placeholder="Todas las etapas"
-                            class="stage-filter">
-                        </lightning-combobox>
-                        <lightning-input
-                            type="toggle"
-                            label="Sólo vencidas"
-                            checked={showOnlyOverdue}
-                            onchange={handleOverdueToggle}
-                            message-toggle-active="Sí"
-                            message-toggle-inactive="No"
-                            class="overdue-toggle">
-                        </lightning-input>
-                    </div>
-                    <div class="action-buttons">
-                        <button class="action-btn primary" onclick={handleCreateNew}>
-                            <lightning-icon icon-name="utility:add" size="xx-small"></lightning-icon>
-                            Nueva Oportunidad
-                        </button>
-                        <!-- NUEVO -->
-                        <button class="action-btn pdf-action" onclick={handleCreateFromPdf} title="Sube las cotizaciones en PDF y la IA arma la oportunidad, sin capturar a mano">
-                            <lightning-icon icon-name="utility:upload" size="xx-small"></lightning-icon>
-                            Crear desde PDFs (IA)
-                        </button>
-                    </div>
-                </div>
-                <!-- Segmentos: individuales / colectivas -->
-                <div class="segmentos" role="group" aria-label="Tipo de contratación">
-                    <template for:each={segmentosTipo} for:item="seg">
-                        <button key={seg.valor} class={seg.clase} data-tipo={seg.valor} onclick={handleTipoFiltro} aria-pressed={seg.presionado}>
-                            <lightning-icon icon-name={seg.icono} size="xx-small" class="segmento-icono"></lightning-icon>
-                            <span>{seg.etiqueta}</span>
-                            <span class="segmento-total">{seg.total}</span>
-                        </button>
-                    </template>
-                </div>
-                <!-- Listado -->
-                <div class="opportunities-list-container">
-                    <template if:true={isLoading}>
-                        <div class="loading-container">
-                            <lightning-spinner alternative-text="Cargando..." size="large"></lightning-spinner>
-                            <p>Cargando oportunidades...</p>
-                        </div>
-                    </template>
-                    <template if:false={isLoading}>
-                        <template if:true={hasOpportunities}>
-                            <div class="opportunities-table-wrapper">
-                                <table class="slds-table slds-table_bordered slds-table_cell-buffer slds-table_striped opportunities-table">
-                                    <thead>
-                                        <tr class="slds-text-title_caps">
-                                            <th scope="col">Oportunidad</th>
-                                            <th scope="col">Cuenta</th>
-                                            <th scope="col">Etapa</th>
-                                            <th scope="col">Ramo</th>
-                                            <th scope="col">Tipo</th>
-                                            <th scope="col">Canal</th>
-                                            <th scope="col">Prima neta</th>
-                                            <th scope="col">Cierre</th>
-                                            <th scope="col">Propietario</th>
-                                            <th scope="col">Acciones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <template for:each={processedOpportunities} for:item="opp">
-                                            <tr key={opp.Id} class={opp.filaClase}>
-                                                <td class="opp-name-cell" title={opp.Name}>
-                                                    <div class="opp-name">{opp.Name}</div>
-                                                    <span class={opp.chipClase}>
-                                                        <lightning-icon icon-name={opp.chipIcono} size="xx-small" class="chip-icono"></lightning-icon>
-                                                        <span>{opp.chipTexto}</span>
-                                                    </span>
-                                                    <template if:true={opp.chipSub}><span class="chip-sub">{opp.chipSub}</span></template>
-                                                </td>
-                                                <td>{opp.Account.Name}</td>
-                                                <td>
-                                                    <span class="stage-badge">
-                                                        <span class="stage-dot" style={opp.stageDotStyle}></span>
-                                                        <span>{opp.stageLabel}</span>
-                                                    </span>
-                                                </td>
-                                                <td>{opp.ramoLabel}</td>
-                                                <td>{opp.typeLabel}</td>
-                                                <td>{opp.Canal__c}</td>
-                                                <td class="amount-cell">{opp.amountFormatted}</td>
-                                                <td class="close-cell">
-                                                    <span>{opp.closeDateFormatted}</span>
-                                                    <template if:true={opp.hasDaysInfo}>
-                                                        <span class={opp.daysClass}>{opp.daysLabel}</span>
-                                                    </template>
-                                                </td>
-                                                <td>{opp.Owner.Name}</td>
-                                                <td>
-                                                    <div class="opp-actions">
-                                                        <template if:true={opp.isPoliza}>
-                                                            <button class="poliza-list-btn" onclick={handleViewOpportunity} data-id={opp.Id} title="Ver Póliza">
-                                                                <lightning-icon icon-name="standard:policy" size="xx-small"></lightning-icon>
-                                                                <span>Ver Póliza</span>
-                                                            </button>
-                                                            <button class="poliza-list-btn" onclick={handleEnviarCorreo} data-id={opp.Id} title="Enviar correo de la oportunidad">
-                                                                <lightning-icon icon-name="utility:email" size="xx-small"></lightning-icon>
-                                                                <span>Enviar Correo</span>
-                                                            </button>
-                                                        </template>
-                                                        <template if:true={opp.isClosed}>
-                                                            <button class="info-list-btn" onclick={handleViewOpportunity} data-id={opp.Id} title="Ver información (solo lectura)">
-                                                                <lightning-icon icon-name="utility:info" size="xx-small"></lightning-icon>
-                                                                <span>Información</span>
-                                                            </button>
-                                                        </template>
-                                                        <template if:false={opp.isPolizaView}>
-                                                            <button class="icon-btn" onclick={handleViewOpportunity} data-id={opp.Id} title="Ver">
-                                                                <lightning-icon icon-name="utility:preview" size="xx-small"></lightning-icon>
-                                                            </button>
-                                                            <button class="icon-btn" onclick={handleEditOpportunity} data-id={opp.Id} title="Editar">
-                                                                <lightning-icon icon-name="utility:edit" size="xx-small"></lightning-icon>
-                                                            </button>
-                                                        </template>
-                                                        <button class="icon-btn" onclick={handleVerArchivos} data-id={opp.Id} data-name={opp.Name} title="Ver archivos">
-                                                            <lightning-icon icon-name="utility:attach" size="xx-small"></lightning-icon>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <!-- Paginación -->
-                            <div class="pagination-bar">
-                                <div class="page-size-selector">
-                                    <span class="page-size-label">Mostrar:</span>
-                                    <lightning-combobox
-                                        variant="label-hidden"
-                                        name="pageSize"
-                                        value={pageSizeValue}
-                                        options={pageSizeOptions}
-                                        onchange={handlePageSizeChange}
-                                        class="page-size-combo">
-                                    </lightning-combobox>
-                                </div>
-                                <button class="action-btn secondary" onclick={handlePrevPage} disabled={isFirstPage}>
-                                    <lightning-icon icon-name="utility:chevronleft" size="xx-small"></lightning-icon>
-                                    Anterior
-                                </button>
-                                <span class="page-info">{pageInfoLabel}</span>
-                                <button class="action-btn secondary" onclick={handleNextPage} disabled={isLastPage}>
-                                    Siguiente
-                                    <lightning-icon icon-name="utility:chevronright" size="xx-small"></lightning-icon>
-                                </button>
-                            </div>
-                        </template>
-                        <template if:false={hasOpportunities}>
-                            <div class="empty-state">
-                                <lightning-icon icon-name="standard:opportunity" size="large"></lightning-icon>
-                                <h3>No hay oportunidades</h3>
-                                <p>
-                                    <template if:true={searchTerm}>
-                                        No se encontraron oportunidades que coincidan con "{searchTerm}".
-                                    </template>
-                                    <template if:false={searchTerm}>
-                                        Arranca tu primera oportunidad: sube las cotizaciones en PDF y deja que se arme sola, sin teclear nada.
-                                    </template>
-                                </p>
-                                <button class="action-btn primary" onclick={handleCreateNew}>
-                                    <lightning-icon icon-name="utility:add" size="xx-small"></lightning-icon>
-                                    Crear Oportunidad
-                                </button>
-                                <!-- NUEVO -->
-                                <button class="action-btn pdf-action" onclick={handleCreateFromPdf}>
-                                    <lightning-icon icon-name="utility:upload" size="xx-small"></lightning-icon>
-                                    Crear desde PDFs (IA)
-                                </button>
-                            </div>
-                        </template>
-                    </template>
-                </div>
-            </div>
+            <c-oportunidades-panel incrustado onaccion={handleAccionPanel}></c-oportunidades-panel>
         </template>
         <!-- ============================================================ -->
         <!-- VISTA CREAR / EDITAR                                         -->
@@ -487,7 +288,7 @@
                                             <h3>Tipo de contratación <span class="required-asterisk">*</span></h3>
                                         </div>
                                         <lightning-combobox label="" value={opportunity.Tipo_Contratacion__c}
-                                            placeholder="Individual o Colectiva" options={tipoContratacionOptions}
+                                            placeholder="Individual o Empresarial" options={tipoContratacionOptions}
                                             onchange={handleTipoContratacionChange} disabled={isOpportunityReadOnly}
                                             data-field="Tipo_Contratacion__c" variant="label-hidden" dropdown-alignment="auto">
                                         </lightning-combobox>
@@ -555,7 +356,7 @@
                                     <div class="form-card">
                                         <div class="form-card-header">
                                             <lightning-icon icon-name="utility:date_input" size="x-small"></lightning-icon>
-                                            <h3>Fecha de Cierre <span class="required-asterisk">*</span></h3>
+                                            <h3>Vencimiento de oportunidad <span class="required-asterisk">*</span></h3>
                                         </div>
                                         <lightning-input type="date" label="" value={opportunity.CloseDate}
                                             onchange={handleInputChange} disabled={isOpportunityReadOnly} data-field="CloseDate"
@@ -567,13 +368,16 @@
                                             <lightning-icon icon-name="utility:moneybag" size="x-small"></lightning-icon>
                                             <h3>Prima Neta <span class="required-asterisk">*</span></h3>
                                         </div>
-                                        <lightning-input type="number" formatter="currency" step="0.01" min="0.01"
+                                        <!-- Se vuelve a crear cuando la prima llega de la IA o de las cotizaciones, para que se vea con formato de moneda. -->
+                                        <template for:each={primaNetaInputs} for:item="pk">
+                                        <lightning-input key={pk} type="number" formatter="currency" step="0.01" min="0.01"
                                             label="" value={opportunity.Prima_Neta__c}
                                             onchange={handleInputChange} disabled={isOpportunityReadOnly}
-                                            data-field="Prima_Neta__c" variant="label-hidden"
+                                            data-field="Prima_Neta__c" variant="label-hidden" class="prima-neta-input"
                                             placeholder="0.00" required
                                             message-when-range-underflow="La prima neta debe ser mayor a 0" message-when-value-missing="La prima neta es obligatoria">
                                         </lightning-input>
+                                        </template>
                                     </div>
                                 </div>
                             </div>
@@ -1166,7 +970,7 @@
                             </div>
                             <div class="section-title-group">
                                 <h2 class="section-title">Censo de asegurados</h2>
-                                <p class="section-subtitle">Titulares, dependientes y categorías de la póliza colectiva</p>
+                                <p class="section-subtitle">Titulares, dependientes y categorías de la póliza empresarial</p>
                             </div>
                             <div class="section-badge">{censoBadge}</div>
                         </div>
@@ -1211,7 +1015,7 @@
                                 <lightning-icon icon-name="standard:quotes" size="small"></lightning-icon>
                             </div>
                             <div class="section-title-group">
-                                <h2 class="section-title">Cotizaciones colectivas</h2>
+                                <h2 class="section-title">Cotizaciones empresariales</h2>
                                 <p class="section-subtitle">{colectivoSubtitulo}</p>
                             </div>
                             <div class="section-badge">{colectivoBadge}</div>
@@ -1583,7 +1387,7 @@
                                     <table class="doc-table">
                                         <thead>
                                             <tr>
-                                                <th class="doc-th doc-th-lbl">Cobertura</th>
+                                                <th class="doc-th doc-th-lbl">Aseguradora</th>
                                                 <template for:each={comparativoData.columns} for:item="col">
                                                     <th key={col.Id} class={col.headerClass}>
                                                         {col.name}
@@ -1737,17 +1541,19 @@
                                 </template>
                             </div>
 
-                            <!-- Comparativo generado por la IA (tal cual lo regresa el Prompt Builder) -->
+                            <!-- Comparativo generado por la IA (lo mismo que la pestaña "Comparativo IA") -->
                             <template if:true={hasComparativoHtml}>
                                 <div class="comparativo-ia">
                                     <div class="comparativo-ia__host" lwc:dom="manual"></div>
                                 </div>
                             </template>
 
-                            <!-- KPIs (solo si NO hay comparativo de IA) -->
+                            <!-- KPIs de la comparativa (solo si NO hay comparativo de IA) -->
                             <div class="comparison-kpis" if:false={hasComparativoHtml}>
                                 <div class="kpi-card kpi-best-price">
-                                    <div class="kpi-icon"><lightning-icon icon-name="utility:currency" size="small"></lightning-icon></div>
+                                    <div class="kpi-icon">
+                                        <lightning-icon icon-name="utility:currency" size="small"></lightning-icon>
+                                    </div>
                                     <div class="kpi-content">
                                         <span class="kpi-label">Mejor precio</span>
                                         <span class="kpi-value">{comparisonSummary.bestPriceFormatted}</span>
@@ -1755,15 +1561,29 @@
                                     </div>
                                 </div>
                                 <div class="kpi-card kpi-highest-price">
-                                    <div class="kpi-icon"><lightning-icon icon-name="utility:up" size="small"></lightning-icon></div>
+                                    <div class="kpi-icon">
+                                        <lightning-icon icon-name="utility:up" size="small"></lightning-icon>
+                                    </div>
                                     <div class="kpi-content">
                                         <span class="kpi-label">Precio más alto</span>
                                         <span class="kpi-value">{comparisonSummary.highestPriceFormatted}</span>
                                         <span class="kpi-detail">{comparisonSummary.highestPriceCompany}</span>
                                     </div>
                                 </div>
+                                <div class="kpi-card kpi-average">
+                                    <div class="kpi-icon">
+                                        <lightning-icon icon-name="utility:chart" size="small"></lightning-icon>
+                                    </div>
+                                    <div class="kpi-content">
+                                        <span class="kpi-label">Prima promedio</span>
+                                        <span class="kpi-value">{comparisonSummary.averageFormatted}</span>
+                                        <span class="kpi-detail">{comparisonSummary.totalQuotes} cotizaciones</span>
+                                    </div>
+                                </div>
                                 <div class="kpi-card kpi-savings">
-                                    <div class="kpi-icon"><lightning-icon icon-name="utility:success" size="small"></lightning-icon></div>
+                                    <div class="kpi-icon">
+                                        <lightning-icon icon-name="utility:success" size="small"></lightning-icon>
+                                    </div>
                                     <div class="kpi-content">
                                         <span class="kpi-label">Ahorro potencial</span>
                                         <span class="kpi-value">{comparisonSummary.savingsFormatted}</span>
@@ -1771,7 +1591,9 @@
                                     </div>
                                 </div>
                                 <div class="kpi-card kpi-coverage">
-                                    <div class="kpi-icon"><lightning-icon icon-name="utility:shield" size="small"></lightning-icon></div>
+                                    <div class="kpi-icon">
+                                        <lightning-icon icon-name="utility:shield" size="small"></lightning-icon>
+                                    </div>
                                     <div class="kpi-content">
                                         <span class="kpi-label">Más coberturas</span>
                                         <span class="kpi-value">{comparisonSummary.mostCoveragesCount}</span>
@@ -1780,7 +1602,9 @@
                                 </div>
                             </div>
 
-                            <!-- Documento comparativo (solo si NO hay comparativo de IA) -->
+                            <!-- ============================================== -->
+                            <!-- DOCUMENTO DEL COMPARATIVO (solo si NO hay IA)  -->
+                            <!-- ============================================== -->
                             <template if:true={showComparativaDoc}>
                                 <div class="comparativo-doc">
                                     <div class="doc-head">
@@ -1788,25 +1612,32 @@
                                         <p>{comparativoData.opportunityName} · {comparativoData.clienteName}<template if:true={comparativoData.mostrarVigencia}> · Vigencia {comparativoData.vigInicio} – {comparativoData.vigFin}</template></p>
                                         <span class="doc-tag">{comparativoData.totalQuotes} aseguradoras comparadas · Cotizado por Avanza Seguro</span>
                                     </div>
+
                                     <table class="doc-table">
                                         <thead>
                                             <tr>
-                                                <th class="doc-th doc-th-lbl">Cobertura</th>
+                                                <th class="doc-th doc-th-lbl">Aseguradora</th>
                                                 <template for:each={comparativoData.columns} for:item="col">
                                                     <th key={col.Id} class={col.headerClass}>
                                                         {col.name}
-                                                        <template if:true={col.hasBadge}><span class="doc-rec-badge">{col.badge}</span></template>
+                                                        <template if:true={col.hasBadge}>
+                                                            <span class="doc-rec-badge">{col.badge}</span>
+                                                        </template>
                                                     </th>
                                                 </template>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr class="doc-row-price">
-                                                <td class="doc-cell doc-cell-lbl doc-cell-lbl-price"><span class="doc-cn">PRECIO ANUAL (Prima Total)</span></td>
+                                                <td class="doc-cell doc-cell-lbl doc-cell-lbl-price">
+                                                    <span class="doc-cn">PRECIO ANUAL (Prima Total)</span>
+                                                </td>
                                                 <template for:each={comparativoData.columns} for:item="col">
                                                     <td key={col.Id} class={col.bodyClass}>
                                                         <strong>{col.priceFormatted}</strong>
-                                                        <template if:true={col.hasPriceSub}><span class="doc-sub">{col.priceSub}</span></template>
+                                                        <template if:true={col.hasPriceSub}>
+                                                            <span class="doc-sub">{col.priceSub}</span>
+                                                        </template>
                                                     </td>
                                                 </template>
                                             </tr>
@@ -1821,14 +1652,19 @@
                                             </template>
                                             <template if:true={comparativoData.mostrarVigencia}>
                                             <tr>
-                                                <td class="doc-cell doc-cell-lbl"><span class="doc-cn">Vigencia (inicio – fin)</span></td>
+                                                <td class="doc-cell doc-cell-lbl">
+                                                    <span class="doc-cn">Vigencia (inicio – fin)</span>
+                                                </td>
                                                 <template for:each={comparativoData.columns} for:item="col">
                                                     <td key={col.Id} class={col.bodyClass}>{col.vigenciaLabel}</td>
                                                 </template>
                                             </tr>
                                             </template>
                                             <tr>
-                                                <td class="doc-cell doc-cell-lbl"><span class="doc-cn">Coberturas incluidas (total)</span></td>
+                                                <td class="doc-cell doc-cell-lbl">
+                                                    <span class="doc-cn">Coberturas incluidas (total)</span>
+                                                    <span class="doc-cd">Número de coberturas que trae cada cotización</span>
+                                                </td>
                                                 <template for:each={comparativoData.columns} for:item="col">
                                                     <td key={col.Id} class={col.bodyClass}>{col.coverageCount}</td>
                                                 </template>
@@ -1863,6 +1699,11 @@
                                         </tbody>
                                     </table>
 
+                                    <p class="doc-note">
+                                        Las columnas resaltadas en naranja son las opciones recomendadas según precio y número de coberturas.
+                                        Este documento es informativo; los detalles finales (sumas aseguradas, deducibles y coaseguros) se definen en cada póliza.
+                                    </p>
+
                                     <div class="doc-recs">
                                         <h2>Las mejores opciones — tú decides</h2>
                                         <div class="doc-twocol">
@@ -1874,9 +1715,29 @@
                                             </template>
                                         </div>
                                     </div>
+
                                     <div class="doc-decide">
                                         <h2>Recomendación</h2>
                                         <div class="doc-bottom">{comparativoData.recomendacion}</div>
+                                    </div>
+
+                                    <div class="doc-glos">
+                                        <h2>Glosario — términos de seguros en palabras sencillas</h2>
+                                        <dl>
+                                            <dt>Prima</dt><dd>El precio del seguro: lo que pagas por estar cubierto durante el periodo de vigencia.</dd>
+                                            <dt>Cobertura</dt><dd>Cada uno de los riesgos o servicios que la aseguradora se compromete a pagar o brindar.</dd>
+                                            <dt>Suma asegurada</dt><dd>El monto máximo que la aseguradora puede pagarte por una cobertura.</dd>
+                                            <dt>Deducible</dt><dd>La parte que tú pagas de tu bolsillo cuando usas el seguro; el resto lo cubre la aseguradora.</dd>
+                                            <dt>Coaseguro</dt><dd>Porcentaje del gasto que el asegurado paga después del deducible.</dd>
+                                            <dt>Fecha de cotización</dt><dd>La fecha en la que se solicitó la cotización del seguro.</dd>
+                                            <dt>Pérdida total</dt><dd>Cuando el bien asegurado se daña tanto, o se pierde, que la aseguradora paga su valor completo en vez de repararlo.</dd>
+                                            <dt>Responsabilidad Civil</dt><dd>Cubre los daños que tú le causes a otras personas o a sus bienes.</dd>
+                                        </dl>
+                                    </div>
+
+                                    <div class="doc-foot">
+                                        Documento generado el {comparativoData.generatedAt} con base en las cotizaciones registradas en Salesforce.
+                                        Información informativa, no es una póliza. · Avanza Seguro Consultores.
                                     </div>
                                 </div>
                             </template>
@@ -1932,6 +1793,13 @@
                                 {createButtonLabel}
                             </template>
                         </button>
+                        <template if:true={mostrarGuardarYEnviar}>
+                            <button class="action-btn primary" onclick={handleGuardarYEnviar} disabled={isSaveDisabled}
+                                title="Guardar la oportunidad y enviar el correo al cliente y al agente">
+                                <lightning-icon icon-name="utility:send" size="xx-small"></lightning-icon>
+                                Guardar y Enviar Correo
+                            </button>
+                        </template>
                     </div>
                 </div>
             </div>
@@ -2001,7 +1869,7 @@
             <div class="slds-backdrop slds-backdrop_open"></div>
         </template>
 
-        <!-- Modal: Enviar Correo (Flow "Enviar Correo Oportunidad") -->
+        <!-- Modal: Enviar Correo (Flow "Enviar Correo Oportunidad"; en Ganada, "Enviar Correo InsurancePolicy") -->
         <template if:true={correoFlowOpen}>
             <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
                 <div class="slds-modal__container">
@@ -2009,11 +1877,11 @@
                         <button class="slds-button slds-button_icon slds-modal__close" title="Cerrar" onclick={closeCorreoFlow}>
                             <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
                         </button>
-                        <h2 class="slds-modal__title slds-hyphenate">Enviar Correo</h2>
+                        <h2 class="slds-modal__title slds-hyphenate">{correoFlowTitulo}</h2>
                     </header>
                     <div class="slds-modal__content slds-p-around_medium">
                         <lightning-flow
-                            flow-api-name="Enviar_Correo_Oportunidad"
+                            flow-api-name={correoFlowApiName}
                             flow-input-variables={correoFlowInputs}
                             onstatuschange={handleCorreoFlowStatus}>
                         </lightning-flow>

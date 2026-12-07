@@ -63,6 +63,22 @@ public with sharing class CobranzaLog {
 	public static final String EVENT_PLAN_PREMIUM_MISMATCH_CLEARED = 'PLAN_PREMIUM_MISMATCH_CLEARED';
 	// No se pudo guardar la marca de una poliza; las demas del lote si se guardaron.
 	public static final String EVENT_PLAN_PREMIUM_MISMATCH_FAILED = 'PLAN_PREMIUM_MISMATCH_FAILED';
+	// Las cuotas de una flotilla se ligaron a sus incisos: plan repartido, altas o bajas.
+	public static final String EVENT_INSTALLMENTS_BY_INCISO = 'INSTALLMENTS_BY_INCISO';
+	// Una flotilla no se pudo repartir por inciso sola (plan con cobros o inciso sin prima).
+	public static final String EVENT_INSTALLMENTS_BY_INCISO_REVIEW = 'INSTALLMENTS_BY_INCISO_REVIEW';
+	// Fallo al ligar las cuotas de una flotilla a sus incisos; el guardado del bien sigue.
+	public static final String EVENT_INSTALLMENTS_BY_INCISO_FAILED = 'INSTALLMENTS_BY_INCISO_FAILED';
+	// Se añadieron al plan de una poliza de largo plazo las cuotas del año de poliza que empieza.
+	public static final String EVENT_LONG_TERM_YEAR_PREPARED = 'LONG_TERM_YEAR_PREPARED';
+	// Una poliza de largo plazo no recibio las cuotas de su año: sin plan, sin prima o forma de pago sin cuotas.
+	public static final String EVENT_LONG_TERM_YEAR_SKIPPED = 'LONG_TERM_YEAR_SKIPPED';
+	// Fallo al guardar las cuotas del año de una poliza de largo plazo; no queda ninguna a medias.
+	public static final String EVENT_LONG_TERM_YEAR_FAILED = 'LONG_TERM_YEAR_FAILED';
+	// Una cuota estimada tomo el recibo, el importe y el vencimiento que emitio la aseguradora.
+	public static final String EVENT_ESTIMATED_INSTALLMENT_ADOPTED = 'ESTIMATED_INSTALLMENT_ADOPTED';
+	// Una cuota estimada no pudo tomar el recibo de la aseguradora; sigue con su estimacion.
+	public static final String EVENT_ESTIMATED_INSTALLMENT_ADOPTION_FAILED = 'ESTIMATED_INSTALLMENT_ADOPTION_FAILED';
 	// No se pudo alinear la casilla Activa de un activo con el estado de su poliza.
 	public static final String EVENT_POLICY_ASSET_SYNC_FAILED = 'POLICY_ASSET_SYNC_FAILED';
 	// Datos de la poliza que se calculan a partir de sus bienes y asegurados.
@@ -133,6 +149,8 @@ public with sharing class CobranzaLog {
 	public static final String EVENT_INBOUND_RESENT_CHANGED = 'INBOUND_RESENT_WITH_CHANGES';
 	// Un pago Sin Match se reenvio cuando su poliza ya existia: vuelve al circuito solo.
 	public static final String EVENT_NO_MATCH_RETRIED = 'NO_MATCH_RETRIED';
+	// Un pago detenido por llegar pagado sin fecha recibio la fecha en un reenvio y vuelve al circuito.
+	public static final String EVENT_PAYMENT_DATE_COMPLETED = 'PAYMENT_DATE_COMPLETED';
 	// La aseguradora envio un numero de cuota no numerico: el matcher pierde su senal de
 	// mayor peso (+6 puntos por secuencia exacta) y el pago tiene mas chance de caer a
 	// revision manual. Es calidad de dato de origen, no un fallo del motor.
@@ -176,6 +194,8 @@ public with sharing class CobranzaLog {
 	public static final String EVENT_CARRIER_POLICY_STATUS_FAILED = 'CARRIER_POLICY_STATUS_FAILED';
 	// Llego un cobro de una poliza que la aseguradora da por cancelada: lo revisa una persona.
 	public static final String EVENT_PAYMENT_ON_CANCELLED_POLICY = 'PAYMENT_ON_CANCELLED_POLICY';
+	// Llego un cobro en una moneda distinta a la de su poliza: no se concilia solo, lo revisa una persona.
+	public static final String EVENT_PAYMENT_CURRENCY_MISMATCH = 'PAYMENT_CURRENCY_MISMATCH';
 	// Llego un cobro de una aseguradora cuyos datos se cargan desde Handle: se guarda sin aplicarlo.
 	public static final String EVENT_PAYMENT_HELD_BY_DATA_SOURCE = 'PAYMENT_HELD_BY_DATA_SOURCE';
 	// Llego una comunicacion de poliza de una aseguradora cuyos datos se cargan desde Handle.

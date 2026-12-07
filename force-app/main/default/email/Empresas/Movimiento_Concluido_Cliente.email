@@ -1,0 +1,124 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solicitud de movimientos {{NUMERO_MOVIMIENTO}} concluida - Póliza {{POLIZA}}</title>
+<style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:'Gilroy', Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Concluimos los movimientos de tu póliza de {{RAMO}}. Aquí tienes el resumen por {{TIPO_REGISTRO}}.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+
+<tr><td background="{{IMG_HERO_FONDO_MOV}}" bgcolor="#022843" valign="top" style="background:#022843 url('{{IMG_HERO_FONDO_MOV}}') center top / cover no-repeat;padding:0;height:340px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="padding:40px 20px 0 20px;text-align:center;">
+    <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="210" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto 36px auto;border:0;width:210px;height:auto;">
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:40px;line-height:1.1;font-weight:800;color:#F2F5FB;">Tu solicitud quedó concluida</div>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;color:#F2F5FB;padding:14px 0 0 0;">Movimientos de tu póliza de <strong style="color:#21CCFF;">{{RAMO}}</strong></div>
+    <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:18px;color:#A7BDD2;padding:12px 0 60px 0;">Que nada te detenga</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td valign="bottom" style="padding-right:12px;">
+      <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Estimado cliente {{CONTRATANTE}}:</div>
+      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Te informamos que concluimos la solicitud de movimientos <strong style='color:#6C6C6B;white-space:nowrap;'>{{NUMERO_MOVIMIENTO}}</strong> de tu póliza <strong style='color:#6C6C6B;white-space:nowrap;'>{{POLIZA}}</strong>. A continuación encontrarás el resumen de lo realizado.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+        <td style="background:#EEEEEE;border-radius:14px;padding:14px 16px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;" bgcolor="#EEEEEE">Soy la <strong style="color:#005AB4;">Doctora Dalia</strong> y comparto contigo el detalle de cada movimiento aplicado.</td>
+      </tr></table>
+    </td>
+    <td valign="bottom" width="118" align="right"><img src="{{IMG_DRA_SALUDANDO}}" width="118" alt="Doctora Dalia" style="display:block;border:0;width:118px;height:auto;"></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:28px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Resumen de tu solicitud</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:1px solid #6C6C6B;border-radius:16px;border-collapse:separate;" bgcolor="#FFFFFF">
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Número de movimiento</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{NUMERO_MOVIMIENTO}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Póliza</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{POLIZA}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Aseguradora</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{ASEGURADORA}}</td></tr>
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Fecha de cierre</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{FECHA_CIERRE}}</td></tr>
+    <!-- SI:ENDOSO -->
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Endoso</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{ENDOSO}}</td></tr>
+    <!-- FIN:ENDOSO -->
+    <!-- SI:PRIMA -->
+    <tr><td width="44%" valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;">Prima del movimiento</td>
+        <td valign="middle" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:13px 18px;border-top:1px solid #6C6C6B;border-left:1px solid #6C6C6B;font-size:16px;font-weight:800;color:#6C6C6B;">{{PRIMA}}</td></tr>
+    <!-- FIN:PRIMA -->
+  </table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#022843;border-radius:16px;margin-top:12px;" bgcolor="#022843"><tr>
+    <td valign="middle" style="padding:18px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2px;text-transform:uppercase;">Movimientos realizados</td>
+    <td valign="middle" align="right" style="padding:18px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;font-weight:800;color:#EFBF43;white-space:nowrap;">{{TOTAL_MOVIMIENTOS}}</td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:32px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Detalle por {{TIPO_REGISTRO}}</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Movimientos aplicados</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FFFFFF;border:1px solid #6C6C6B;border-radius:16px;border-collapse:separate;margin-top:14px;" bgcolor="#FFFFFF">
+    <tr><th width="34%" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;">{{TIPO_REGISTRO}}</th><th width="34%" style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;border-left:1px solid #6C6C6B;">Movimiento</th><th style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;border-left:1px solid #6C6C6B;">Fecha</th><th style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:12px 12px;font-size:11px;font-weight:800;color:#005AB4;letter-spacing:1.5px;text-transform:uppercase;text-align:left;border-left:1px solid #6C6C6B;">Estado</th></tr>
+    <!-- Una fila por registro de la solicitud -->
+    <!-- REPETIR:MOVIMIENTO -->
+    <tr>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;"><div style="font-size:14px;font-weight:800;color:#6C6C6B;line-height:1.35;">{{NOMBRE_REGISTRO}}</div><div style="font-size:12px;color:#6C6C6B;padding-top:4px;">{{ETIQUETA_CLAVE}} <span style="white-space:nowrap;">{{CLAVE}}</span></div></td>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;border-left:1px solid #6C6C6B;"><div style="font-size:14px;font-weight:800;color:#005AB4;">{{TIPO_MOVIMIENTO}}</div><!-- SI:DETALLE --><div style="font-size:12px;line-height:1.45;color:#6C6C6B;padding-top:4px;">{{DETALLE}}</div><!-- FIN:DETALLE --></td>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;border-left:1px solid #6C6C6B;font-size:13px;color:#6C6C6B;white-space:nowrap;">{{FECHA}}</td>
+      <td style="font-family:Gilroy, Arial, Helvetica, sans-serif;padding:14px 12px;border-top:1px solid #6C6C6B;vertical-align:middle;border-left:1px solid #6C6C6B;"><span style="display:inline-block;background:#EEEEEE;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:800;color:#005AB4;white-space:nowrap;">{{ESTADO}}</span></td>
+    </tr>
+    <!-- FIN:MOVIMIENTO -->
+  </table>
+  <!-- SI:MAS_REGISTROS --><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:13px;color:#6C6C6B;padding-top:10px;">{{MAS_REGISTROS}}</div><!-- FIN:MAS_REGISTROS -->
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
+    <td valign="middle" style="padding-left:24px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Te recomendamos</div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_LUPA}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Validar la información</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Revisa que los datos de cada asegurado sean correctos.<br>Si detectas alguna diferencia, avísanos para<br>corregirla a la brevedad.</div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Conservar este resumen</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Te servirá como respaldo de los movimientos aplicados<br>a tu póliza y para cualquier aclaración futura.</div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PORTAPAPELES}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iar en nosotros!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Es un gusto acompañar a tu empresa y a<br>tus colaboradores. Cuando pase algo,<br>aquí estaremos.</div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
+<div style="font-size:11px;line-height:1.5;color:#A7BDD2;padding-top:16px;">Este correo electrónico y sus archivos anexos podrían contener información con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>idencial<br>y está destinado únicamente a la persona a quien se dirige. Si lo recibiste por error, avísanos respondiendo este mensaje <span style="white-space:nowrap;">y elimínalo.</span></div>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

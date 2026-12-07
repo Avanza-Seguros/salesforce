@@ -268,8 +268,8 @@ public with sharing class PdfOpportunityCreatorController {
 		if (start < 0 || last < start) {
 			return new Map<String, Object>();
 		}
-		String desdeInicio = payload.substring(start);
-		payload = payload.substring(start, last + 1);
+		String desdeInicio = JsonIa.repararTextos(payload.substring(start));
+		payload = JsonIa.repararTextos(payload.substring(start, last + 1));
 		try {
 			return (Map<String, Object>) JSON.deserializeUntyped(payload);
 		} catch (Exception e) {
@@ -1008,6 +1008,26 @@ public with sharing class PdfOpportunityCreatorController {
 		// Datos comunes (mismos para todas): se devuelven UNA sola vez, aparte.
 		Map<String, Object> detalle = buildDetalle(comparison);
 		Map<String, Object> cliente = buildCliente(comparison);
+		// Si la IA no reconoció al cliente (o tomó el nombre del agente), se busca en el texto de los PDFs por
+		// sus etiquetas habituales ("Estimado:", "Contratante:", "Asegurado titular:", etc.).
+		String nombreIa = stringOf(cliente.get('nombre'));
+		if (String.isBlank(nombreIa) || nombreIa.toUpperCase().contains('AVANZA')) {
+			String nombreTexto = nombreClienteDesdeTexto(pdfTexts);
+			if (String.isNotBlank(nombreTexto)) { cliente.put('nombre', nombreTexto); }
+		}
+		// El nombre completo puede venir solo en el nombre de los archivos ("01-SGMM MAPFRE OPTIMA $10,831.83  PRISCILA
+		// HERNANDEZ LOPEZ.pdf") y la cotización traer solo el nombre de pila: se toma el del archivo.
+		String nombreArchivo = nombreClienteDesdeArchivos(fileNames, stringOf(cliente.get('nombre')));
+		if (String.isNotBlank(nombreArchivo)) { cliente.put('nombre', nombreArchivo); }
+		quitarContactoAjeno(cliente, pdfTexts);
+		// GMM: el estado de la república del cliente viene en las cotizaciones («Entidad  Sonora», «Residencia  Sonora, Agua
+		// Prieta»); si no, es el que da la IA o el de su código postal.
+		if (ramoForm == 'GMM') {
+			String estado = estadoDesdeTexto(pdfTexts);
+			if (String.isBlank(estado)) { estado = stringOf(detalle.get('estado')); }
+			if (String.isBlank(estado)) { estado = estadoPorCP(stringOf(cliente.get('cp'))); }
+			detalle.put('estado', estado);
+		}
 
 		// Las cotizaciones solo traen lo que cambia entre aseguradoras.
 		// Se descartan las repetidas (misma aseguradora, plan, número y prima): la IA a veces
@@ -1027,6 +1047,9 @@ public with sharing class PdfOpportunityCreatorController {
 			}
 			vistas.add(llave);
 			Map<String, Object> fq = mapAseguradoraToFormQuote((Map<String, Object>) a, ramoForm);
+			String textoPdf = textoDeCotizacion(fq, fileNames, pdfTexts);
+			fq.put('primaNeta', primaNetaReal(fq, textoPdf));
+			if (ramoForm == 'Automoviles') { fq.put('plan', planDeAuto(stringOf(fq.get('plan')), detalle, textoPdf)); }
 			// Producto y aseguradora encontrados en el catálogo: se precargan en la cotización.
 			Product2 prod = productoPorIndice.get(idx);
 			if (prod != null) {
@@ -1074,7 +1097,8 @@ public with sharing class PdfOpportunityCreatorController {
 		String htmlIa = stringOf(comparison.get('comparativo_html'));
 		// Si el catálogo corrigió el ramo, el HTML de la IA está armado con el ramo equivocado
 		// (ej. filas de Deducible/Coaseguro de GMM en una póliza de Vida): también se rehace.
-		String htmlComparativo = (esHtmlComparativoCompleto(htmlIa) && !huboDuplicadas && !ramoCorregido) ? htmlIa : '';
+		String htmlComparativo = (esHtmlComparativoCompleto(htmlIa) && !huboDuplicadas && !ramoCorregido)
+			? corregirFilaNeta(htmlIa, quotes) : '';
 
 		return new Map<String, Object>{
 			'ramo' => ramoForm,
@@ -1386,6 +1410,431 @@ public with sharing class PdfOpportunityCreatorController {
 			'cp' => '',
 			'direccion' => ''
 		};
+	}
+
+	// Importes de una cotización («$ 31,607.03», «-10,903.40», «51,995»).
+	private static final Pattern IMPORTE = Pattern.compile('(-\\s?)?(?<![0-9,.])([0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]+\\.[0-9]{2})(?![0-9])');
+
+	// Texto del archivo del que salió la cotización; '' si no se sabe cuál es.
+	private static String textoDeCotizacion(Map<String, Object> q, List<String> fileNames, List<String> pdfTexts) {
+		if (fileNames == null || pdfTexts == null) { return ''; }
+		String archivo = stringOf(q.get('archivoOrigen')).trim();
+		for (Integer i = 0; i < fileNames.size() && i < pdfTexts.size(); i++) {
+			if (String.isNotBlank(archivo) && archivo.equalsIgnoreCase(stringOf(fileNames[i]).trim())) { return pdfTexts[i] == null ? '' : pdfTexts[i]; }
+		}
+		return '';
+	}
+
+	/**
+	 * @creation date: 23/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Prima neta de la cotización. La que da la IA se respeta si está en el documento y es menor que el total. Si no,
+	 * se calcula con sus importes: total menos IVA es igual a la neta (con su descuento) más los derechos. Si no desglosa los
+	 * derechos, son la diferencia entre el primer pago y los subsecuentes sin IVA, cuando es la misma en dos formas de pago.
+	 * @param q: cotización (primaNeta, primaTotal y ramo).
+	 * @param texto: texto del PDF de la cotización.
+	 * @return la prima neta, o null si el documento no permite saberla.
+	 */
+	@TestVisible
+	private static Decimal primaNetaReal(Map<String, Object> q, String texto) {
+		Decimal neta = asDecimal(q.get('primaNeta'));
+		if (neta == 0) { neta = null; }
+		Decimal total = asDecimal(q.get('primaTotal'));
+		// Vida y Viajes no desglosan IVA: la neta puede ser el total.
+		if (total == null || total <= 0 || new Set<String>{ 'Vida', 'Viajes' }.contains(stringOf(q.get('ramo')))) { return neta; }
+		Boolean posible = neta != null && neta < total;
+		List<Decimal> importes = new List<Decimal>();
+		List<Decimal> descuentos = new List<Decimal>();
+		Set<String> vistos = new Set<String>();
+		Matcher m = IMPORTE.matcher(texto == null ? '' : texto);
+		while (m.find()) {
+			if (!vistos.add((m.group(1) == null ? '' : '-') + m.group(2))) { continue; }
+			Decimal v = Decimal.valueOf(m.group(2).replace(',', ''));
+			if (m.group(1) == null) { importes.add(v); } else { descuentos.add(v); }
+			if (posible && Math.abs(v - neta) <= 0.01) { return neta; }
+		}
+		Decimal subtotal;
+		for (Decimal v : importes) {
+			if (Math.abs(v - total * 0.16 / 1.16) <= 0.05 || Math.abs(v - total * 0.08 / 1.08) <= 0.05) { subtotal = total - v; }
+		}
+		if (subtotal != null) {
+			Decimal calculada = netaPorDesglose(subtotal, total, importes, descuentos);
+			if (calculada == null) { calculada = netaPorPagos(subtotal, total, importes); }
+			if (calculada != null) { return calculada; }
+		}
+		return posible ? neta : null;
+	}
+
+	// Neta + derechos = subtotal, o neta - descuento + derechos = subtotal.
+	private static Decimal netaPorDesglose(Decimal subtotal, Decimal total, List<Decimal> importes, List<Decimal> descuentos) {
+		List<Decimal> derechos = new List<Decimal>();
+		for (Decimal d : importes) { if (d >= 50 && d <= subtotal * 0.2) { derechos.add(d); } }
+		for (Decimal x : importes) {
+			if (x < subtotal * 0.5) { continue; }
+			for (Decimal d : derechos) {
+				if (Math.abs(x + d - subtotal) <= 0.02) { return x; }
+			}
+		}
+		for (Decimal x : importes) {
+			if (x < subtotal * 0.5) { continue; }
+			for (Decimal menos : descuentos) {
+				for (Decimal d : derechos) {
+					if (Math.abs(x - menos + d - subtotal) <= 0.02) { return x < total ? x : x - menos; }
+				}
+			}
+		}
+		return null;
+	}
+
+	// Los derechos se cobran en el primer pago: primer pago - subsecuente, sin IVA (la misma cifra en dos formas de pago).
+	private static Decimal netaPorPagos(Decimal subtotal, Decimal total, List<Decimal> importes) {
+		List<Decimal> pagos = new List<Decimal>();
+		for (Decimal v : importes) { if (v >= total / 20 && v <= total * 0.75) { pagos.add(v); } }
+		if (pagos.size() > 60) { return null; }
+		Decimal factor = total / subtotal;
+		Map<Long, Set<Integer>> formas = new Map<Long, Set<Integer>>();
+		for (Decimal primero : pagos) {
+			for (Decimal siguiente : pagos) {
+				Decimal derecho = (primero - siguiente) / factor;
+				if (derecho < 50 || derecho > subtotal * 0.2) { continue; }
+				for (Integer n : new List<Integer>{ 1, 3, 11 }) {
+					Decimal financiado = primero + siguiente * n;
+					for (Decimal v : importes) {
+						if (v < total || Math.abs(v - financiado) > 0.12) { continue; }
+						Long redondo = derecho.round();
+						if (!formas.containsKey(redondo)) { formas.put(redondo, new Set<Integer>()); }
+						formas.get(redondo).add(n);
+					}
+				}
+			}
+		}
+		for (Long d : formas.keySet()) { if (formas.get(d).size() >= 2) { return subtotal - d; } }
+		return null;
+	}
+
+	/**
+	 * @creation date: 23/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Pone en la fila «Prima neta» del comparativo de la IA la prima neta de cada cotización (la columna se reconoce
+	 * por su prima total), con formato de moneda; «—» si el documento no la trae. Sin ninguna, se quita la fila.
+	 * @param html: comparativo de la IA.
+	 * @param quotes: cotizaciones con su prima neta.
+	 * @return el comparativo corregido.
+	 */
+	@TestVisible
+	private static String corregirFilaNeta(String html, List<Map<String, Object>> quotes) {
+		List<String> filas = html.split('(?i)</tr>');
+		Integer iNeta = -1;
+		List<String> totales;
+		for (Integer i = 0; i < filas.size(); i++) {
+			Integer ini = filas[i].toLowerCase().lastIndexOf('<tr');
+			if (ini < 0) { continue; }
+			List<String> celdas = celdasDe(filas[i].substring(ini));
+			if (celdas.isEmpty()) { continue; }
+			String titulo = textoPlano(celdas[0]);
+			if (iNeta < 0 && titulo == 'prima neta') { iNeta = i; }
+			if (totales == null && (titulo.contains('prima total') || titulo.contains('precio anual'))) { totales = celdas; }
+		}
+		if (iNeta < 0 || totales == null) { return html; }
+		Integer ini = filas[iNeta].toLowerCase().lastIndexOf('<tr');
+		List<String> partes = filas[iNeta].substring(ini).split('(?i)(?=</t[dh]>)');
+		Integer conDato = 0;
+		// Cada parte termina en el contenido de una celda; la última solo cierra la fila.
+		for (Integer c = 1; c < partes.size() - 1; c++) {
+			Decimal neta;
+			Boolean hallada = false;
+			for (Map<String, Object> q : quotes) {
+				Decimal total = asDecimal(q.get('primaTotal'));
+				if (c >= totales.size() || total == null) { continue; }
+				// El total completo, no como parte de otro (3,720.83 en 23,720.83).
+				String conComas = dosDecimales(total).removeEnd('.00');
+				if (Pattern.compile('(?<![0-9,.])(?:' + conComas.replace('.', '\\.') + '|' + conComas.replace(',', '').replace('.', '\\.')
+					+ ')(?:\\.00?)?(?![0-9]|[.,][0-9])').matcher(totales[c]).find()) {
+					hallada = true;
+					neta = asDecimal(q.get('primaNeta'));
+					break;
+				}
+			}
+			if (!hallada) { return html; }
+			if (neta != null && neta > 0) { conDato++; }
+			Integer abre = partes[c].toLowerCase().indexOf('<t', 1);
+			Integer fin = abre < 0 ? -1 : partes[c].indexOf('>', abre);
+			if (fin < 0) { return html; }
+			partes[c] = partes[c].substring(0, fin + 1) + (neta != null && neta > 0 ? '$' + dosDecimales(neta) : '—');
+		}
+		if (conDato == 0) {
+			String antes = filas.remove(iNeta).substring(0, ini);
+			filas[iNeta] = antes + filas[iNeta];
+		} else {
+			filas[iNeta] = filas[iNeta].substring(0, ini) + String.join(partes, '');
+		}
+		return String.join(filas, '</tr>');
+	}
+
+	// Texto de cada celda de una fila.
+	private static List<String> celdasDe(String fila) {
+		List<String> celdas = new List<String>();
+		List<String> partes = fila.split('(?i)</t[dh]>');
+		for (String p : partes) {
+			Integer abre = Math.max(p.toLowerCase().lastIndexOf('<td'), p.toLowerCase().lastIndexOf('<th'));
+			if (abre >= 0) { celdas.add(p.substring(abre).replaceAll('<[^>]*>', ' ').replace('&nbsp;', ' ').trim()); }
+		}
+		return celdas;
+	}
+
+	// 19748.9 -> 19,748.90
+	private static String dosDecimales(Decimal v) {
+		List<String> p = v.setScale(2, System.RoundingMode.HALF_UP).toPlainString().split('\\.');
+		return p[0].reverse().replaceAll('([0-9]{3})(?=[0-9])', '$1,').reverse() + '.' + p[1];
+	}
+
+	// De quién es un dato de contacto, según lo que se lee antes de él: del agente o la aseguradora, o del cliente.
+	private static final Pattern MARCA_CONTACTO = Pattern.compile(
+		'(\\bagentes?\\b|\\basesor|\\bpromotor|\\bsuscriptor|avanza seguro|comuni(?:car|que)|\\bllam[ae]|contact[ae]nos|escribanos'
+		+ '|atenci ?o ?n |unidad especializada|centro de contacto|condusef|sin costo)'
+		+ '|\\b(contratante|asegurad[oa] (?:titular|principal)|asegurado|titular|solicitante|cliente|prospecto)\\b');
+	// Domicilios de aseguradoras y de la Condusef impresos en las cotizaciones.
+	private static final Pattern DOMICILIO_ASEGURADORA = Pattern.compile(
+		'(?:cerro de las torres\\D{0,12}395|insurgentes sur\\D{0,14}(?:1457|762)|felix cuevas\\D{0,10}366|castorena\\D{0,10}426'
+		+ '|revolucion\\D{0,10}507|paseo de la reforma\\D{0,10}342|avila camacho\\D{0,10}164)(?!\\d)');
+	private static final Pattern CP_DIRECCION = Pattern.compile('\\bc ?\\. ?p ?\\.? ?([0-9]{5})(?![0-9])|\\bcp ([0-9]{5})(?![0-9])');
+
+	/**
+	 * @creation date: 23/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Quita de los datos del cliente el correo, teléfono y dirección que no son suyos: los de Avanza, los que en la
+	 * cotización están junto al agente o a la aseguradora, los 800, el domicilio de la aseguradora y la dirección de otro C.P.
+	 * @param cliente: datos del cliente leídos por la IA; se modifican.
+	 * @param pdfTexts: textos extraídos de los PDFs.
+	 */
+	@TestVisible
+	private static void quitarContactoAjeno(Map<String, Object> cliente, List<String> pdfTexts) {
+		List<String> textos = new List<String>();
+		for (String t : pdfTexts == null ? new List<String>() : pdfTexts) { textos.add(textoPlano(t)); }
+		String email = textoPlano(stringOf(cliente.get('email')));
+		if (email.contains('@avanzaseguro') || esAjeno(Pattern.quote(email), email, textos)) { cliente.put('email', ''); }
+		String digitos = stringOf(cliente.get('telefono')).replaceAll('[^0-9]', '');
+		String tel = digitos.right(10);
+		List<String> sueltos = tel.split('');
+		Boolean lada800 = Pattern.matches('(?:01)?800[0-9]{7}', digitos);
+		if (lada800 || (tel.length() >= 8 && esAjeno(String.join(sueltos, '[ ().-]*'), tel, textos))) { cliente.put('telefono', ''); }
+		String direccion = textoPlano(stringOf(cliente.get('direccion')));
+		if (String.isBlank(direccion)) { return; }
+		Matcher m = CP_DIRECCION.matcher(direccion);
+		String cpDireccion = !m.find() ? '' : (m.group(1) != null ? m.group(1) : m.group(2));
+		String cp = stringOf(cliente.get('cp')).trim();
+		Boolean deAseguradora = DOMICILIO_ASEGURADORA.matcher(direccion).find();
+		Boolean otroCp = String.isNotBlank(cpDireccion) && String.isNotBlank(cp) && cpDireccion != cp;
+		if (deAseguradora || otroCp || esAjeno(Pattern.quote(direccion.left(30).trim()), direccion, textos)) {
+			cliente.put('direccion', '');
+			if (deAseguradora && cpDireccion == cp) { cliente.put('cp', ''); }
+		}
+	}
+
+	// El dato aparece en las cotizaciones junto al agente o a la aseguradora y en ninguna junto al cliente.
+	private static Boolean esAjeno(String patron, String valor, List<String> textos) {
+		if (String.isBlank(valor)) { return false; }
+		Boolean ajeno = false;
+		Pattern p = Pattern.compile('(?<![0-9a-z])' + patron);
+		for (String t : textos) {
+			Matcher m = p.matcher(t);
+			while (m.find()) {
+				Matcher marca = MARCA_CONTACTO.matcher(t.substring(Math.max(0, m.start() - 160), m.start()));
+				String ultima;
+				while (marca.find()) { ultima = marca.group(1) != null ? 'ajeno' : 'cliente'; }
+				if (ultima == 'cliente') { return false; }
+				if (ultima == 'ajeno') { ajeno = true; }
+			}
+		}
+		return ajeno;
+	}
+
+	// En minúsculas, sin acentos y con un solo espacio entre palabras.
+	private static String textoPlano(String s) {
+		String t = s == null ? '' : s.toLowerCase();
+		t = t.replace('á', 'a').replace('é', 'e').replace('í', 'i').replace('ó', 'o').replace('ú', 'u').replace('ü', 'u').replace('ñ', 'n');
+		return t.replaceAll('\\s+', ' ').trim();
+	}
+
+	// Estados de la república y los dos primeros dígitos de su código postal (desde, hasta). Baja California Sur va antes que
+	// Baja California, para reconocerlo en el texto.
+	private static final Map<String, List<Integer>> ESTADOS = new Map<String, List<Integer>>{
+		'Ciudad de México' => new List<Integer>{ 1, 16 }, 'Aguascalientes' => new List<Integer>{ 20, 20 },
+		'Baja California Sur' => new List<Integer>{ 23, 23 }, 'Baja California' => new List<Integer>{ 21, 22 },
+		'Campeche' => new List<Integer>{ 24, 24 }, 'Coahuila' => new List<Integer>{ 25, 27 }, 'Colima' => new List<Integer>{ 28, 28 },
+		'Chiapas' => new List<Integer>{ 29, 30 }, 'Chihuahua' => new List<Integer>{ 31, 33 }, 'Durango' => new List<Integer>{ 34, 35 },
+		'Guanajuato' => new List<Integer>{ 36, 38 }, 'Guerrero' => new List<Integer>{ 39, 41 }, 'Hidalgo' => new List<Integer>{ 42, 43 },
+		'Jalisco' => new List<Integer>{ 44, 49 }, 'Estado de México' => new List<Integer>{ 50, 57 }, 'Michoacán' => new List<Integer>{ 58, 61 },
+		'Morelos' => new List<Integer>{ 62, 62 }, 'Nayarit' => new List<Integer>{ 63, 63 }, 'Nuevo León' => new List<Integer>{ 64, 67 },
+		'Oaxaca' => new List<Integer>{ 68, 71 }, 'Puebla' => new List<Integer>{ 72, 75 }, 'Querétaro' => new List<Integer>{ 76, 76 },
+		'Quintana Roo' => new List<Integer>{ 77, 77 }, 'San Luis Potosí' => new List<Integer>{ 78, 79 }, 'Sinaloa' => new List<Integer>{ 80, 82 },
+		'Sonora' => new List<Integer>{ 83, 85 }, 'Tabasco' => new List<Integer>{ 86, 86 }, 'Tamaulipas' => new List<Integer>{ 87, 89 },
+		'Tlaxcala' => new List<Integer>{ 90, 90 }, 'Veracruz' => new List<Integer>{ 91, 96 }, 'Yucatán' => new List<Integer>{ 97, 97 },
+		'Zacatecas' => new List<Integer>{ 98, 99 }
+	};
+
+	/**
+	 * @creation date: 23/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Estado de la república del cliente según las cotizaciones: el que sigue a «Entidad», «Estado» o «Residencia».
+	 * @param pdfTexts: textos extraídos de los PDFs.
+	 * @return el estado, o '' si ninguna lo dice.
+	 */
+	@TestVisible
+	private static String estadoDesdeTexto(List<String> pdfTexts) {
+		if (pdfTexts == null) { return ''; }
+		Map<String, String> patrones = new Map<String, String>();
+		for (String e : ESTADOS.keySet()) {
+			String p = e.replace(' ', '\\s+');
+			// Los PDF de MetLife separan las letras acentuadas («Nuevo Le ó n»).
+			for (List<String> v : new List<List<String>>{ new List<String>{ 'á', 'a' }, new List<String>{ 'é', 'e' }, new List<String>{ 'í', 'i' }, new List<String>{ 'ó', 'o' } }) {
+				p = p.replace(v[0], '\\s?[' + v[1] + v[0] + ']\\s?');
+			}
+			patrones.put(e, e == 'Ciudad de México' ? p + '|CDMX|Distrito Federal' : p);
+		}
+		String todos = '(' + String.join(patrones.values(), '|') + ')(?!\\p{L})';
+		Pattern etiqueta = Pattern.compile('(?iu)\\b(?:(?:Entidad(?: federativa)?|Estado(?: de residencia)?)\\s*:?\\s+' + todos
+			+ '|Residencia\\s*:?\\s+(?:[^,.:\\n]{2,40},\\s*)?' + todos + ')');
+		for (String texto : pdfTexts) {
+			if (String.isBlank(texto)) { continue; }
+			Matcher m = etiqueta.matcher(texto);
+			if (!m.find()) { continue; }
+			String encontrado = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+			for (String e : patrones.keySet()) {
+				if (Pattern.compile('(?iu)(?:' + patrones.get(e) + ')').matcher(encontrado).matches()) { return e; }
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * @creation date: 23/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Estado de la república de un código postal, por sus dos primeros dígitos.
+	 * @param cp: código postal de cinco dígitos.
+	 * @return el estado, o '' si no es un código postal.
+	 */
+	@TestVisible
+	private static String estadoPorCP(String cp) {
+		String limpio = cp == null ? '' : cp.trim();
+		if (!Pattern.matches('[0-9]{5}', limpio)) { return ''; }
+		Integer inicio = Integer.valueOf(limpio.left(2));
+		for (String e : ESTADOS.keySet()) {
+			if (inicio >= ESTADOS.get(e)[0] && inicio <= ESTADOS.get(e)[1]) { return e; }
+		}
+		return '';
+	}
+
+	// Etiquetas con las que las aseguradoras ponen el nombre del cliente en la cotización.
+	private static final Pattern ETIQUETA_CLIENTE = Pattern.compile(
+		'(?i)(?:Estimad[oa]s?|Nombre del contratante|Contratante|Nombre del asegurado|Asegurado titular|Asegurado principal|'
+		+ 'Titular|Solicitante|Nombre del cliente|Cliente|Prospecto|Propuesta para|Cotizaci[oó]n para|Preparad[oa] para)\\s*:\\s*');
+	private static final Pattern PALABRA_NOMBRE = Pattern.compile('^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ\'.-]*$');
+
+	/**
+	 * @description: Busca el nombre del cliente en el texto de los PDFs, después de una etiqueta conocida
+	 * ("Estimado: RICARDO NAVARRETE VILLAGOMEZ"). Toma de 2 a 6 palabras sin números; si el nombre viene en
+	 * mayúsculas se detiene en la primera palabra que no lo esté (el texto que sigue a la etiqueta).
+	 * @param pdfTexts: textos extraídos de los PDFs.
+	 * @return el nombre encontrado, o '' si no hay ninguno.
+	 */
+	@TestVisible
+	private static String nombreClienteDesdeTexto(List<String> pdfTexts) {
+		if (pdfTexts == null) { return ''; }
+		for (String texto : pdfTexts) {
+			if (String.isBlank(texto)) { continue; }
+			Matcher m = ETIQUETA_CLIENTE.matcher(texto);
+			while (m.find()) {
+				String resto = texto.substring(m.end()).split('\n', 2)[0];
+				List<String> palabras = new List<String>();
+				Boolean mayusculas = null;
+				for (String p : resto.trim().split('\\s+')) {
+					String limpia = p.removeEnd(',').removeEnd('.');
+					if (!PALABRA_NOMBRE.matcher(limpia).matches()) { break; }
+					Boolean esMayus = limpia.equals(limpia.toUpperCase());   // equals: == no distingue mayúsculas
+					if (mayusculas == null) { mayusculas = esMayus; }
+					if (mayusculas && !esMayus) { break; }
+					// Nombre en tipo título: cada palabra empieza con mayúscula; una sigla (RFC, CP) ya no es parte del nombre.
+					if (!mayusculas && (!limpia.substring(0, 1).isAllUpperCase() || (esMayus && limpia.length() > 1))) { break; }
+					palabras.add(limpia);
+					if (palabras.size() == 6 || p.endsWith(',') || p.endsWith('.')) { break; }
+				}
+				String nombre = String.join(palabras, ' ');
+				if (palabras.size() >= 2 && !nombre.toUpperCase().contains('AVANZA')) { return nombre; }
+			}
+		}
+		return '';
+	}
+
+	// Palabras de los nombres de archivo que no son del cliente (ramo, tipo de documento, moneda).
+	private static final Set<String> RUIDO_ARCHIVO = new Set<String>{
+		'SEGURO', 'SEGUROS', 'DE', 'DEL', 'LA', 'EL', 'LOS', 'Y', 'PARA', 'VIAJE', 'VIAJES', 'GMM', 'SGMM', 'GMMI', 'GM',
+		'AUTO', 'AUTOS', 'VIDA', 'DANOS', 'DAÑOS', 'COT', 'COTIZACION', 'COTIZACIÓN', 'COTIZACIONES', 'PROPUESTA',
+		'POLIZA', 'PÓLIZA', 'RENOVACION', 'RENOVACIÓN', 'USD', 'MXN', 'PLAN', 'INDIVIDUAL', 'FAMILIAR', 'GASTOS',
+		'MEDICOS', 'MÉDICOS', 'MAYORES'
+	};
+
+	/**
+	 * @description: Tramos de un nombre de archivo que pueden ser un nombre de persona: palabras seguidas sin números,
+	 * montos, guiones ni palabras de cotización ("01-SGMM MAPFRE OPTIMA $10,831.83  PRISCILA HERNANDEZ LOPEZ.pdf"
+	 * -> MAPFRE OPTIMA, PRISCILA HERNANDEZ LOPEZ).
+	 * @param fileName: nombre del archivo.
+	 * @return tramos en mayúsculas.
+	 */
+	private static List<String> tramosNombreArchivo(String fileName) {
+		List<String> tramos = new List<String>();
+		List<String> actual = new List<String>();
+		String base = String.isBlank(fileName) ? '' : fileName.replaceAll('\\.[A-Za-z0-9]{2,5}$', '');
+		for (String w : base.split('[\\s_–]+|-')) {
+			String u = w.toUpperCase();
+			if (String.isNotBlank(w) && PALABRA_NOMBRE.matcher(w).matches() && !RUIDO_ARCHIVO.contains(u)) {
+				actual.add(u);
+				continue;
+			}
+			if (!actual.isEmpty()) { tramos.add(String.join(actual, ' ')); }
+			actual = new List<String>();
+		}
+		if (!actual.isEmpty()) { tramos.add(String.join(actual, ' ')); }
+		return tramos;
+	}
+
+	/**
+	 * @description: Nombre del cliente que viene en el nombre de los archivos, cuando completa el que leyó la IA o
+	 * cuando la IA no leyó ninguno. Con un archivo: el tramo que contiene todas las palabras del nombre de la IA y trae
+	 * más ("PRISCILA" -> "PRISCILA HERNANDEZ LOPEZ"). Con varios: el tramo de 2 o más palabras que se repite en todos
+	 * (sin el agente, el 2° segmento entre guiones), si contiene al de la IA o la IA no trajo ninguno.
+	 * @param fileNames: nombres de los archivos.
+	 * @param nombreIa: nombre que leyó la IA (puede venir vacío).
+	 * @return el nombre del archivo, o '' si no hay uno mejor que el de la IA.
+	 */
+	@TestVisible
+	private static String nombreClienteDesdeArchivos(List<String> fileNames, String nombreIa) {
+		if (fileNames == null || fileNames.isEmpty()) { return ''; }
+		Set<String> palabrasIa = new Set<String>();
+		if (String.isNotBlank(nombreIa) && !nombreIa.toUpperCase().contains('AVANZA')) {
+			palabrasIa.addAll(nombreIa.toUpperCase().trim().split('\\s+'));
+		}
+		Set<String> agentes = new Set<String>();
+		List<List<String>> porArchivo = new List<List<String>>();
+		for (String fn : fileNames) {
+			porArchivo.add(tramosNombreArchivo(fn));
+			List<String> segs = String.isBlank(fn) ? new List<String>() : fn.split('\\s*-\\s*');
+			if (segs.size() >= 3) { agentes.add(segs[1].trim().toUpperCase()); }
+		}
+		String mejor = '';
+		for (String t : porArchivo[0]) {
+			List<String> palabras = t.split(' ');
+			Boolean enTodos = true;
+			for (Integer i = 1; i < porArchivo.size(); i++) {
+				enTodos = enTodos && porArchivo[i].contains(t);
+			}
+			Boolean completaIa = !palabrasIa.isEmpty() && palabras.size() > palabrasIa.size()
+				&& new Set<String>(palabras).containsAll(palabrasIa);
+			Boolean comun = porArchivo.size() > 1 && enTodos && palabras.size() >= 2 && !agentes.contains(t)
+				&& (palabrasIa.isEmpty() || new Set<String>(palabras).containsAll(palabrasIa));
+			if ((completaIa || comun) && t.length() > mejor.length()) { mejor = t; }
+		}
+		return mejor;
 	}
 
 	/**
@@ -2176,8 +2625,10 @@ public with sharing class PdfOpportunityCreatorController {
 		Map<String,Id> asegByName = resolveAseguradoraByName(nombres);
 
 		List<Map<String,Object>> asegOpts = new List<Map<String,Object>>();
+		Map<Id, String> nombreAseg = new Map<Id, String>();
 		for (Aseguradora__c a : [SELECT Id, Name FROM Aseguradora__c ORDER BY Name]) {
 			asegOpts.add(new Map<String,Object>{ 'label' => a.Name, 'value' => a.Id });
+			nombreAseg.put(a.Id, a.Name);
 		}
 
 		for (Object o : raw) {
@@ -2195,7 +2646,9 @@ public with sharing class PdfOpportunityCreatorController {
 			for (Product2 p : prods) {
 				productos.add(new Map<String,Object>{ 'label' => p.Name, 'value' => p.Id });
 			}
-			Id sugerido = productoMasParecido(prods, stringOf(m.get('plan')));
+			Id sugerido = foldRamo(ramo).contains('auto')
+				? productoDeAuto(prods, stringOf(m.get('plan')), compania + ' ' + nombreAseg.get(asegId))
+				: productoMasParecido(prods, stringOf(m.get('plan')));
 
 			out.add(new Map<String,Object>{
 				'id' => stringOf(m.get('id')),
@@ -2283,6 +2736,104 @@ public with sharing class PdfOpportunityCreatorController {
 		}
 		// Si ninguna palabra del plan coincide, no se preselecciona nada: el usuario elige el producto (o lo da de alta).
 		return mejor;
+	}
+
+	// Auto: palabras del producto que no lo distinguen, las de los productos que no son el seguro normal de un auto y los
+	// paquetes (que no se mezclan).
+	private static final Set<String> GENERICAS_AUTO = new Set<String>{
+		'plan', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'con', 'para', 'en', 'seguro', 'seguros', 'poliza', 'auto', 'autos', 'automovil',
+		'automoviles', 'pickup', 'pickups', 'pick', 'up', 'individual', 'individuales', 'personal', 'personales', 'paquete', 'modalidad',
+		'mexico', 'cv', 'sa' };
+	private static final Set<String> ESPECIALES_AUTO = new Set<String>{
+		'flotilla', 'flotillas', 'colectividades', 'empresa', 'pyme', 'pymes', 'corporativo', 'corporativos', 'camion', 'camiones', 'tractos',
+		'tractocamiones', 'equipo', 'pesado', 'carga', 'transporte', 'moto', 'motos', 'motocicleta', 'motocicletas', 'taxi', 'uber', 'chofer',
+		'conductores', 'autobuses', 'pasajeros', 'turista', 'turistas', 'tourist', 'northbound', 'fronterizos', 'regularizados', 'unidos',
+		'clasico', 'lujo', 'beneficios', 'modulo', 'obligatorio', 'autocompara', 'app', 'km', 'movil', 'parametrico' };
+	private static final Map<String, String> PAQUETES_AUTO = new Map<String, String>{
+		'amplia' => 'amplio', 'amplio' => 'amplio', 'limitada' => 'limitado', 'limitado' => 'limitado', 'basica' => 'basico',
+		'basico' => 'basico', 'rc' => 'rc' };
+
+	private static Set<String> tokensAuto(String s) {
+		Set<String> out = new Set<String>();
+		for (String t : tokensDe(s == null ? '' : s.toLowerCase().replace('responsabilidad civil', 'rc'))) {
+			out.add(PAQUETES_AUTO.containsKey(t) ? PAQUETES_AUTO.get(t) : t);
+		}
+		return out;
+	}
+
+	/**
+	 * @creation date: 24/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Producto de una cotización de auto. El plan suele decir solo el paquete («AMPLIA»): gana el producto con más
+	 * palabras del plan y menos palabras de más («Amplia» y «Amplio» son lo mismo). Si ninguno lo menciona, es el seguro de auto
+	 * general de la aseguradora («Seguro de Auto GNP»). No se sugieren los de flotilla, motos, turistas, etc. si el plan no lo dice.
+	 * @param prods: productos de la aseguradora y el ramo.
+	 * @param plan: plan de la cotización.
+	 * @param aseguradora: nombre de la aseguradora (sus palabras no cuentan).
+	 * @return Id del producto, o null si no se sabe cuál es.
+	 */
+	@TestVisible
+	private static Id productoDeAuto(List<Product2> prods, String plan, String aseguradora) {
+		if (prods == null || prods.isEmpty()) { return null; }
+		Set<String> ignorar = GENERICAS_AUTO.clone();
+		ignorar.addAll(tokensDe(aseguradora));
+		Set<String> delPlan = tokensAuto(plan);
+		delPlan.removeAll(ignorar);
+		Set<String> paquetes = new Set<String>(PAQUETES_AUTO.values());
+		Set<String> paquetesPlan = paquetes.clone();
+		paquetesPlan.retainAll(delPlan);
+		Id mejor;
+		Integer mejorComunes = -1;
+		Integer mejorSobran = 0;
+		Boolean mejorIndividual = false;
+		for (Product2 p : prods) {
+			Set<String> nombre = tokensAuto(p.Name);
+			Boolean individual = nombre.contains('individual') || nombre.contains('individuales');
+			nombre.removeAll(ignorar);
+			Set<String> comunes = nombre.clone();
+			comunes.retainAll(delPlan);
+			Set<String> sobran = nombre.clone();
+			sobran.removeAll(delPlan);
+			Boolean especial = false;
+			for (String t : sobran) { if (ESPECIALES_AUTO.contains(t) || (paquetes.contains(t) && !paquetesPlan.isEmpty())) { especial = true; } }
+			if (especial || (comunes.isEmpty() && !sobran.isEmpty())) { continue; }
+			Integer c = comunes.size();
+			Integer s = sobran.size();
+			if (c > mejorComunes || (c == mejorComunes && (s < mejorSobran || (s == mejorSobran && individual && !mejorIndividual)))) {
+				mejor = p.Id;
+				mejorComunes = c;
+				mejorSobran = s;
+				mejorIndividual = individual;
+			}
+		}
+		return mejor;
+	}
+
+	/**
+	 * @creation date: 24/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Plan de una cotización de auto: si la IA puso el vehículo («EX30 ULTRA») o nada, es el paquete que dice el
+	 * documento, cuando solo dice uno. En Afirme se agrega el producto leído de su imagen («AMPLIA ELITE VERDE»).
+	 * @param plan: plan que dio la IA.
+	 * @param vehiculo: detalle del vehículo.
+	 * @param texto: texto del PDF.
+	 * @return el plan.
+	 */
+	@TestVisible
+	private static String planDeAuto(String plan, Map<String, Object> vehiculo, String texto) {
+		String r = plan == null ? '' : plan.trim();
+		Set<String> auto = new Set<String>();
+		for (String k : new List<String>{ 'marca', 'modelo', 'version', 'descripcion', 'anio' }) { auto.addAll(tokensDe(stringOf(vehiculo.get(k)))); }
+		Set<String> palabras = tokensDe(r);
+		if (auto.containsAll(palabras)) {
+			Set<String> paquetes = new Set<String>();
+			Matcher m = Pattern.compile('(?i)\\b(AMPLIA|AMPLIO|LIMITADA|LIMITADO)\\b').matcher(texto == null ? '' : texto);
+			while (m.find()) { paquetes.add(PAQUETES_AUTO.get(m.group(1).toLowerCase())); }
+			if (paquetes.size() == 1) { r = paquetes.contains('amplio') ? 'AMPLIA' : 'LIMITADA'; }
+		}
+		Matcher e = Pattern.compile('Etiqueta Afirme: ((?:ELITE|PREMIUM)(?: VERDE)?)').matcher(texto == null ? '' : texto);
+		if (e.find() && !tokensDe(r).containsAll(tokensDe(e.group(1)))) { r = (r + ' ' + e.group(1)).trim(); }
+		return r;
 	}
 
 	// Palabras que no distinguen un plan de otro ("Plan Total" no se parece a "Plan Essential" por decir "Plan").

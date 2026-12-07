@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8"?>
 <ListView xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Polizas_Vigentes_Estado_Especial</fullName>
     <columns>Name</columns>
@@ -10,6 +10,7 @@
     <columns>collectionPaymentStatus__c</columns>
     <columns>collectionNextDueDate__c</columns>
     <columns>ExpirationDate</columns>
+    <columns>premiumPaymentEndDate__c</columns>
     <filterScope>Everything</filterScope>
     <filters>
         <field>carrierPolicyStatus__c</field>
@@ -19,11 +20,11 @@
     <filters>
         <field>carrierPolicyStatusRaw__c</field>
         <operation>notEqual</operation>
-        <value>Vigor,Vigente</value>
+        <value>Vigor,Vigente,En Vigor</value>
     </filters>
     <label>Vigentes con estado especial</label>
     <language>es</language>
     <sharedTo>
-        <allInternalUsers />
+        <allInternalUsers></allInternalUsers>
     </sharedTo>
 </ListView>

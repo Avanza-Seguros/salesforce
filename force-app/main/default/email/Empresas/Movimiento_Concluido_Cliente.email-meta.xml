@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>Resumen al cliente cuando una solicitud de movimientos queda concluida (asegurados, vehículos y ubicaciones). Marcadores: {{CONTRATANTE}}, {{NUMERO_MOVIMIENTO}}, {{POLIZA}}, {{ASEGURADORA}}, {{RAMO}}, {{FECHA_CIERRE}}, {{TOTAL_MOVIMIENTOS}}, {{ENDOSO}}, {{PRIMA}}, {{TIPO_REGISTRO}}; la fila &lt;!-- REPETIR:MOVIMIENTO --&gt; se repite por registro con {{NOMBRE_REGISTRO}}, {{ETIQUETA_CLAVE}}, {{CLAVE}}, {{TIPO_MOVIMIENTO}}, {{DETALLE}}, {{FECHA}} y {{ESTADO}}. Ningún dato del cliente ni del asegurado va escrito en la plantilla: los marcadores {{...}} se llenan al enviar (ver la clase PlantillaCorreo). Las imágenes {{IMG_X}} son los documentos públicos Correo_GMM_X de la carpeta Correos Avanza y las ligas {{LINK_X}} los documentos de tipo liga Correo_GMM_Liga_X; una sección &lt;!-- SI:X --&gt; solo aparece si X tiene valor.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>Movimiento Concluido Cliente</name>
+    <style>none</style>
+    <subject>Solicitud de movimientos {{NUMERO_MOVIMIENTO}} concluida - Póliza {{POLIZA}}</subject>
+    <type>custom</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>

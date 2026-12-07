@@ -1,4 +1,4 @@
-import { LightningElement, wire, track } from 'lwc';
+import { LightningElement, api, wire, track } from 'lwc';
 import { CurrentPageReference, NavigationMixin } from 'lightning/navigation';
 import { getRecord, getFieldValue, notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import EFFECTIVE_DATE from '@salesforce/schema/InsurancePolicy.EffectiveDate';
@@ -15,6 +15,11 @@ import PDFJS from '@salesforce/resourceUrl/pdfjs';
 // Tamaño máximo del PDF que se adjunta automáticamente: viaja en base64 dentro de la llamada a Apex y Salesforce
 // rechaza peticiones de más de ~4 MB. Los más grandes se adjuntan con el cargador estándar (lightning-file-upload).
 const MAX_ADJUNTO_AUTOMATICO = 3 * 1024 * 1024;
+// Emisión de colectivos: caracteres por bloque de un censo en PDF que se manda a la IA y asegurados por llamada a Apex.
+const BLOQUE_CENSO_PDF = 12000;
+const LOTE_CENSO = 2000;
+// Archivos que se aceptan en la carga de colectivos.
+const ACEPTA_COLECTIVO = '.pdf,.xlsx,.xlsm,.xls,.csv,.txt,.docx,.doc,.jpg,.jpeg,.png';
 import fontsResource from '@salesforce/resourceUrl/fuentes_pdf';
 import getPolicyIdByQuote from '@salesforce/apex/PolicyController.getPolicyIdByQuote';
 import completarPoliza from '@salesforce/apex/PolicyController.completarPoliza';
@@ -24,9 +29,37 @@ import analizarPoliza from '@salesforce/apex/PolicyController.analizarPoliza';
 import guardarArchivoEnPoliza from '@salesforce/apex/PolicyController.guardarArchivoEnPoliza';
 import getRegistrosPoliza from '@salesforce/apex/PolicyController.getRegistrosPoliza';
 import datosBasePoliza from '@salesforce/apex/PolicyController.datosBasePoliza';
-import validarNumeroPoliza from '@salesforce/apex/PolizaNumeroUnico.validarNumeroPoliza';
+import datosSinOportunidad from '@salesforce/apex/PolicyController.datosSinOportunidad';
+import buscarAgentes from '@salesforce/apex/PolicyController.buscarAgentes';
+import asignarAgente from '@salesforce/apex/PolicyController.asignarAgente';
+import complementarCamposPoliza from '@salesforce/apex/PolicyController.complementarCamposPoliza';
+import ligarOportunidadPoliza from '@salesforce/apex/PolicyController.ligarOportunidadPoliza';
+import polizaExistente from '@salesforce/apex/PolizaNumeroUnico.polizaExistente';
+import complementarCenso from '@salesforce/apex/CensoColectivoController.complementarCenso';
+import analizarCensoPdf from '@salesforce/apex/CensoColectivoController.analizarCensoPdf';
+import movimientosSinContacto from '@salesforce/apex/CensoColectivoController.movimientosSinContacto';
+import aplicarBajas from '@salesforce/apex/CensoColectivoController.aplicarBajas';
+import LightningConfirm from 'lightning/confirm';
+import LightningAlert from 'lightning/alert';
+import { abrirTabla } from 'c/lectorArchivos';
+import {
+    TIPOS, ETIQUETAS_TIPO, detectarTipoTabla, detectarTipoPdf, mapeoComo, filasComoObjetos, normalizarCenso,
+    miembrosValidos, lotesCenso, vehiculosDesdeTabla, ubicacionesDesdeTabla, unirVehiculos, unirUbicaciones, vehiculosDeCaratulas, MOVIMIENTOS,
+    endosoDeTexto
+} from 'c/clasificadorArchivos';
+import polizaDeEndoso from '@salesforce/apex/PolizaNumeroUnico.polizaDeEndoso';
+import compararVehiculos from '@salesforce/apex/MovimientosFlotillaController.compararArchivo';
+import aplicarVehiculos from '@salesforce/apex/MovimientosFlotillaController.aplicar';
+import subirArchivoMovimiento from '@salesforce/apex/MovimientosColectivoController.subirArchivo';
 import getOpportunityDetails from '@salesforce/apex/OpportunityController.getOpportunityDetails';
 import cambiarEtapaAPoliza from '@salesforce/apex/OpportunityController.cambiarEtapaAPoliza';
+
+// Datos que una póliza sin oportunidad necesita y que el PDF no siempre trae: se capturan a mano antes de guardar.
+const CAMPOS_IMPORTANTES = [
+    ['Name', 'Número de póliza'], ['NameInsuredId', 'Asegurado'], ['Aseguradora__c', 'Aseguradora'],
+    ['Ramo__c', 'Ramo'], ['ProductId', 'Producto'], ['EffectiveDate', 'Inicio de vigencia'],
+    ['ExpirationDate', 'Fin de vigencia'], ['PremiumAmount', 'Prima'], ['PremiumFrequency', 'Frecuencia de pago']
+];
 
 export default class PolicyCreator extends NavigationMixin(LightningElement) {
     @track policyId;
@@ -35,6 +68,7 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
     @track loading = true;
     @track errorMsg = '';
     @track analizando = false;
+    arrastrando = false;
     @track dates = {};
     @track readOnly = false;
     @track oppCard = null;
@@ -60,6 +94,30 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
     // La póliza aún no existe: se crea al subir el PDF (ya con su número real) con estos datos
     // base de la oportunidad y la cotización aceptada.
     @track esNueva = false;
+    // Agente elegido a mano (pólizas sin oportunidad) y buscador.
+    agenteId = null;
+    agenteTexto = '';
+    @track agenteOpciones = [];
+    _agenteTimer = null;
+    // Sin oportunidad: tras leer el PDF no se guarda sola; se revisan y completan los datos que faltan.
+    revisionManual = false;
+    @track faltantes = [];
+    // Carga masiva: el PDF se procesa sin preguntas ni revisión a mano y el resultado se devuelve a quien lo pidió.
+    _masivo = null;
+    _formListo = false;
+    // Emisión de COLECTIVOS con varios archivos: archivos seleccionados con el tipo detectado (editable por el
+    // usuario antes de procesar), archivos por adjuntar cuando exista la póliza y avance del proceso.
+    // Solo datos ligeros (se pintan en la revisión). El contenido de cada archivo (File, filas del Excel, texto del
+    // PDF) va en _cargaDatos, fuera del estado reactivo, y las conversiones se guardan en _conversiones.
+    cargaArchivos = [];
+    _cargaDatos = {};
+    _conversiones = {};
+    mostrarCarga = false;
+    progresoCarga = '';
+    tipoContratacion = '';
+    _adjuntosPendientes = [];
+    // Oportunidad de la póliza existente que se complementa (si es otra que la de la pantalla).
+    _oportunidadPoliza = null;
     _datosBase = null;
     _basePintada = false;
     _dtFlags = {}; // por campo: true si en la org es Fecha/Hora (para formatear al guardar)
@@ -230,6 +288,8 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
         this.errorMsg = '';
         this.policyId = null;
         this.esNueva = false;
+        this._oportunidadPoliza = null;
+        this._adjuntosPendientes = [];
         this._datosBase = null;
         this._basePintada = false;
         try {
@@ -271,6 +331,81 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
     get isReadOnly() {
         return this.readOnly;
     }
+    // Póliza sin oportunidad ni cotización (emisión directa o automática).
+    get sinOportunidad() {
+        return !this.idOrNull(this.opportunityId) && !this.idOrNull(this.quoteId);
+    }
+    // El agente se elige a mano cuando no viene de una oportunidad (solo al crear la póliza).
+    get agenteEditable() {
+        return this.isEditable && this.sinOportunidad && !this.policyId;
+    }
+    get hayAgenteOpciones() {
+        return this.agenteOpciones.length > 0;
+    }
+    get hayFaltantes() {
+        return this.revisionManual && this.faltantes.length > 0;
+    }
+    get textoFaltantes() {
+        return this.faltantes.join(', ');
+    }
+    get mostrarListoParaGuardar() {
+        return this.revisionManual && this.faltantes.length === 0;
+    }
+
+    handleAgenteBuscar(event) {
+        this.agenteTexto = event.target.value || '';
+        if (!this.agenteTexto) { this.agenteId = null; this.revisarFaltantes(); }
+        clearTimeout(this._agenteTimer);
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._agenteTimer = setTimeout(() => this.cargarAgentes(), 250);
+    }
+    handleAgenteFoco() {
+        if (!this.agenteOpciones.length) { this.cargarAgentes(); }
+    }
+    async cargarAgentes() {
+        try {
+            const r = await buscarAgentes({ texto: this.agenteTexto });
+            this.agenteOpciones = (r || []).map((a) => ({ ...a, tipo: a.tipo || '' }));
+        } catch (e) {
+            this.agenteOpciones = [];
+        }
+    }
+    handleAgenteElegir(event) {
+        const { id, nombre } = event.currentTarget.dataset;
+        this.agenteId = id;
+        this.agenteTexto = nombre;
+        this.agenteOpciones = [];
+        this.revisarFaltantes();
+    }
+    handleAgenteQuitar() {
+        this.agenteId = null;
+        this.agenteTexto = '';
+        this.agenteOpciones = [];
+        this.revisarFaltantes();
+    }
+    handleCampoCambio() {
+        if (this.revisionManual) { this.revisarFaltantes(); }
+    }
+
+    // Datos importantes que siguen vacíos (ni el PDF ni los datos base los traen): se piden antes de guardar.
+    revisarFaltantes() {
+        if (!this.revisionManual) { this.faltantes = []; return; }
+        const valores = {};
+        this.template.querySelectorAll('lightning-input-field').forEach((f) => { valores[f.fieldName] = f.value; });
+        const vacio = (k) => {
+            const v = valores[k] !== undefined ? valores[k] : (this.hiddenFields[k] ?? (this._datosBase || {})[k]);
+            return v === undefined || v === null || v === '';
+        };
+        const faltan = CAMPOS_IMPORTANTES.filter(([k]) => vacio(k)).map(([, etiqueta]) => etiqueta);
+        if (!this.agenteId) { faltan.push('Agente'); }
+        this.faltantes = faltan;
+    }
+
+    get textoPolizaNueva() {
+        return this.opportunityId || this.quoteId
+            ? 'La póliza se creará al cargar su PDF, con el número real. Los datos de la oportunidad y la cotización ya están precargados.'
+            : 'Póliza sin oportunidad: se creará al cargar su PDF, con el número real. El cliente (se da de alta si no existe), la aseguradora y el ramo se toman del PDF.';
+    }
     get isEditable() {
         return !this.readOnly;
     }
@@ -297,11 +432,596 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
         return this.loading || this.analizando;
     }
     get overlayMessage() {
+        if (this.analizando && this.progresoCarga) { return this.progresoCarga; }
         return this.analizando ? 'Analizando el PDF de la póliza…' : 'Cargando la póliza…';
+    }
+
+    // ============================================================
+    // EMISIÓN DE COLECTIVOS: varios archivos por carga
+    // ============================================================
+    get isColectiva() {
+        return this.tipoContratacion === 'Colectiva';
+    }
+    // Colectivos: se pueden cargar archivos al emitir y también después, para complementar la póliza emitida
+    // (salvo en una oportunidad perdida).
+    get mostrarCargaColectiva() {
+        return this.isColectiva && (this.isEditable || (!!this.policyId && !this.isPerdida));
+    }
+    get mostrarPdfIndividual() {
+        return !this.isColectiva && this.isEditable;
+    }
+    get aceptaColectivo() {
+        return ACEPTA_COLECTIVO;
+    }
+    get textoBotonArchivos() {
+        return this.policyId ? 'Complementar con archivos' : 'Cargar archivos de la póliza';
+    }
+    get subtituloCarga() {
+        return this.policyId
+            ? 'La póliza ya existe: se complementa con estos archivos (solo se llenan los datos que faltan y no se duplican asegurados, vehículos ni ubicaciones).'
+            : 'Revisa lo que se detectó en cada archivo. La carátula (PDF de la póliza) es necesaria para emitirla.';
+    }
+    get textoProcesar() {
+        return this.policyId ? 'Complementar póliza' : 'Emitir póliza';
+    }
+    get cargaVista() {
+        return this.cargaArchivos.map((a) => ({
+            ...a,
+            opciones: a.tiposPosibles.map((t) => ({ label: ETIQUETAS_TIPO[t], value: t })),
+            detalle: this.detalleArchivo(this.conDatos(a))
+        }));
+    }
+    // Renglón de la revisión con el contenido de su archivo (File, filas, texto).
+    conDatos(a) {
+        return { ...a, ...(this._cargaDatos[a.key] || {}) };
+    }
+    get avisoCarga() {
+        if (!this.policyId && !this.cargaArchivos.some((a) => a.tipo === TIPOS.POLIZA)) {
+            return 'No se detectó la carátula de la póliza. Indica cuál PDF es la póliza o agrégalo a la carga para poder emitirla.';
+        }
+        return '';
+    }
+
+    // Abre el selector de archivos (varios) de un colectivo.
+    handleCargarArchivos() {
+        const input = this.template.querySelector('input.colectivo-file-input');
+        if (input) { input.value = null; input.click(); }
+    }
+
+    // Lee cada archivo y detecta su contenido: carátula o censo (PDF), censo / flotilla / ubicaciones (Excel o CSV)
+    // o solo adjunto. Un Excel con varias hojas reconocidas da un renglón por hoja.
+    async handleArchivosColectivo(event) {
+        const files = Array.from((event.target && event.target.files) || []);
+        if (!files.length) { return; }
+        this.analizando = true;
+        this._cargaDatos = {};
+        this._conversiones = {};
+        const carga = [];
+        try {
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                this.progresoCarga = `Revisando ${file.name} (${i + 1} de ${files.length})…`;
+                // eslint-disable-next-line no-await-in-loop
+                const renglones = await this.clasificarArchivo(file, i);
+                // El contenido pesado se separa del renglón que se pinta.
+                renglones.forEach((r) => {
+                    const { file: f, filas, texto, ...ligero } = r;
+                    this._cargaDatos[r.key] = { file: f, filas, texto };
+                    carga.push({ ...ligero, esTabla: !!filas });
+                });
+            }
+            // Si hay varias carátulas, la primera es la principal; las demás (endosos, anexos) se leen solo para
+            // vehículos y ubicaciones.
+            this.cargaArchivos = carga;
+            this.mostrarCarga = true;
+        } catch (e) {
+            this.showToast('Error', this.mensajeError(e, 'No se pudieron leer los archivos.'), 'error');
+        } finally {
+            this.analizando = false;
+            this.progresoCarga = '';
+        }
+    }
+
+    async clasificarArchivo(file, i) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const base = { file, archivo: file.name, tamano: this.fmtMb(file.size) };
+        if (ext === 'pdf') {
+            if (typeof window.pdfjsLib === 'undefined') {
+                throw new Error('El lector de PDF aún se está cargando. Intenta de nuevo en unos segundos.');
+            }
+            const texto = await this.extractPdfText(file);
+            const tipo = detectarTipoPdf(file.name, texto);
+            return [{ ...base, key: `a${i}`, etiquetaArchivo: file.name, texto, tipo,
+                tiposPosibles: texto ? [TIPOS.POLIZA, TIPOS.CENSO, TIPOS.ADJUNTO] : [TIPOS.ADJUNTO] }];
+        }
+        if (['xlsx', 'xlsm', 'xls', 'csv', 'txt'].includes(ext)) {
+            let tabla;
+            try {
+                tabla = await abrirTabla(file);
+            } catch (e) {
+                return [{ ...base, key: `a${i}`, etiquetaArchivo: file.name, tipo: TIPOS.ADJUNTO, tiposPosibles: [TIPOS.ADJUNTO],
+                    error: this.mensajeError(e, 'No se pudo leer') }];
+            }
+            const hojas = tabla.hojas.length ? tabla.hojas : [''];
+            const tiposTabla = [TIPOS.CENSO, TIPOS.VEHICULOS, TIPOS.UBICACIONES, TIPOS.ADJUNTO];
+            const renglones = [];
+            for (let h = 0; h < hojas.length; h++) {
+                // eslint-disable-next-line no-await-in-loop
+                const filas = await tabla.leerHoja(hojas[h]);
+                const det = detectarTipoTabla(filas, `${file.name} ${hojas[h]}`);
+                if (det.tipo === TIPOS.ADJUNTO) { continue; }
+                renglones.push({ ...base, key: `a${i}h${h}`, hoja: hojas[h], filas, tipo: det.tipo, tiposPosibles: tiposTabla,
+                    etiquetaArchivo: hojas.length > 1 ? `${file.name} · hoja «${hojas[h]}»` : file.name });
+            }
+            if (renglones.length) { return renglones; }
+            // Ninguna hoja se reconoció: se puede indicar a mano el tipo de la primera hoja.
+            const filas = await tabla.leerHoja(hojas[0]);
+            return [{ ...base, key: `a${i}`, hoja: hojas[0], filas, tipo: TIPOS.ADJUNTO, tiposPosibles: tiposTabla,
+                etiquetaArchivo: file.name }];
+        }
+        return [{ ...base, key: `a${i}`, etiquetaArchivo: file.name, tipo: TIPOS.ADJUNTO, tiposPosibles: [TIPOS.ADJUNTO] }];
+    }
+
+    // Texto de la columna "Detalle": qué se va a hacer con el archivo según su tipo.
+    detalleArchivo(a) {
+        if (a.error) { return `${a.error}. Se adjunta a la póliza.`; }
+        if (a.tipo === TIPOS.POLIZA) {
+            const principal = this.cargaArchivos.find((x) => x.tipo === TIPOS.POLIZA);
+            return principal === a || (principal && principal.key === a.key)
+                ? 'Se analiza con IA: datos de la póliza, coberturas, primas, vehículos y ubicaciones.'
+                : 'Póliza adicional (endoso/anexo): se toman sus vehículos y ubicaciones.';
+        }
+        if (a.tipo === TIPOS.CENSO && !a.filas) { return 'Censo en PDF: se lee con IA y se agregan los asegurados que falten.'; }
+        if (a.tipo === TIPOS.ADJUNTO) { return 'Se adjunta a la póliza.'; }
+        const r = this.convertirTabla(a);
+        if (r.error) { return r.error; }
+        if (a.tipo === TIPOS.CENSO) {
+            const mv = r.movimientos || {};
+            const movimientos = mv.hay
+                ? ` · Movimientos: ${mv.altas} alta(s), ${mv.bajas} baja(s), ${mv.cambios} cambio(s)`
+                    + (mv.bajas ? ' (las bajas se quitan del censo y, si la póliza ya existe, de la póliza)' : '')
+                : '';
+            return `${r.miembros.length} asegurado(s)` + movimientos + (r.conError ? ` · ${r.conError} con error se omiten` : '')
+                + ' · se agregan los que falten al censo y a la póliza.';
+        }
+        if (a.tipo === TIPOS.VEHICULOS) { return `${r.vehiculos.length} vehículo(s) · se crean o completan sus incisos.`; }
+        return `${r.ubicaciones.length} ubicación(es) · se crean o completan como bienes de la póliza.`;
+    }
+
+    // Convierte una hoja según el tipo elegido: { miembros, conError } / { vehiculos } / { ubicaciones } o { error }.
+    // Se guarda por archivo y tipo: la revisión se vuelve a pintar varias veces y un censo puede tener miles de renglones.
+    convertirTabla(a) {
+        const llave = `${a.key}|${a.tipo}`;
+        if (!this._conversiones[llave]) { this._conversiones[llave] = this.convertirTablaSinCache(a); }
+        return this._conversiones[llave];
+    }
+    convertirTablaSinCache(a) {
+        const m = mapeoComo(a.tipo, a.filas || []);
+        if (!m.valido) {
+            return { error: 'No se reconocen las columnas para este tipo. Revisa el archivo o elige «Solo adjuntar».',
+                miembros: [], vehiculos: [], ubicaciones: [], conError: 0 };
+        }
+        if (a.tipo === TIPOS.CENSO) {
+            return miembrosValidos(normalizarCenso(filasComoObjetos(a.filas, m.encabezado, m.mapeo)));
+        }
+        if (a.tipo === TIPOS.VEHICULOS) { return { vehiculos: vehiculosDesdeTabla(a.filas, m.encabezado, m.mapeo) }; }
+        return { ubicaciones: ubicacionesDesdeTabla(a.filas, m.encabezado, m.mapeo) };
+    }
+
+    handleTipoArchivo(event) {
+        const key = event.target.dataset.key;
+        const tipo = event.detail.value;
+        this.cargaArchivos = this.cargaArchivos.map((a) => (a.key === key ? { ...a, tipo } : a));
+    }
+
+    cancelarCarga() {
+        this.mostrarCarga = false;
+        this.limpiarCarga();
+    }
+
+    limpiarCarga() {
+        this.cargaArchivos = [];
+        this._cargaDatos = {};
+        this._conversiones = {};
+    }
+
+    // Procesa la carga: analiza la carátula, junta censo, vehículos y ubicaciones de todos los archivos y crea la
+    // póliza o, si ya existe, la complementa (solo lo que falta, sin duplicar).
+    async procesarCarga() {
+        const carga = this.cargaArchivos.map((a) => this.conDatos(a));
+        const polizas = carga.filter((a) => a.tipo === TIPOS.POLIZA);
+        if (!this.policyId && !polizas.length) {
+            this.showToast('Falta la póliza', 'Para emitir la póliza incluye su PDF (carátula) en la carga.', 'warning');
+            return;
+        }
+        this.mostrarCarga = false;
+        this.analizando = true;
+        try {
+            // Endosos que se imprimen como la póliza (ej. Quálitas): sin la póliza en la carga, cada uno se registra en
+            // su póliza (ya existente) en lugar de crear otra.
+            const principal = polizas.find((p) => !this.endosoDelPdf(p.texto, p.archivo));
+            if (polizas.length && !principal) {
+                for (const p of polizas) {
+                    // eslint-disable-next-line no-await-in-loop
+                    await this.registrarSiEsEndoso(p.texto, p.file);
+                }
+                return;
+            }
+            if (principal) { polizas.splice(0, polizas.length, principal, ...polizas.filter((p) => p !== principal)); }
+            // 1) Carátula principal con IA; los demás PDFs de póliza aportan vehículos y ubicaciones.
+            let datos = null;
+            if (polizas.length) {
+                this.progresoCarga = `Analizando con IA la póliza ${polizas[0].archivo}…`;
+                datos = await this.analizarTextoPoliza(polizas[0].texto);
+                if (!datos) { return; }
+                polizas.slice(1).forEach((p) => {
+                    // Un PDF adicional puede ser el endoso de alta de un solo inciso: también cuenta.
+                    datos.vehiculos = unirVehiculos(datos.vehiculos, vehiculosDeCaratulas(p.texto, 1));
+                    datos.ubicaciones = unirUbicaciones(datos.ubicaciones, this.ubicacionesDesdeTexto(p.texto));
+                });
+                // 2) Si la póliza (mismo número y vigencia) ya existe, se complementa en lugar de crear otra.
+                const seguir = await this.resolverPolizaExistente(datos);
+                if (!seguir) { return; }
+            }
+            const sinCaratula = !datos;
+            datos = datos || {};
+            datos._sinCaratula = sinCaratula;
+
+            // 3) Excel / CSV: censo, flotilla y ubicaciones.
+            let miembros = [];
+            let omitidos = 0;
+            const revisar = [];
+            for (const a of carga) {
+                if (a.tipo === TIPOS.CENSO) {
+                    this.progresoCarga = `Leyendo el censo ${a.etiquetaArchivo}…`;
+                    // eslint-disable-next-line no-await-in-loop
+                    const r = a.filas ? this.convertirTabla(a) : await this.censoDesdePdf(a);
+                    miembros = miembros.concat(this.desplazarTitulares(r.miembros || [], miembros.length));
+                    omitidos += r.conError || 0;
+                    (r.revisar || []).forEach((p) => revisar.push({ ...p, archivo: a.etiquetaArchivo }));
+                } else if (a.tipo === TIPOS.VEHICULOS && a.filas) {
+                    const r = this.convertirTabla(a);
+                    if ((r.vehiculos || []).length) {
+                        datos.vehiculos = unirVehiculos(datos.vehiculos, r.vehiculos);
+                        datos._vehiculosArchivo = true;
+                    }
+                } else if (a.tipo === TIPOS.UBICACIONES && a.filas) {
+                    const r = this.convertirTabla(a);
+                    if ((r.ubicaciones || []).length) {
+                        datos.ubicaciones = unirUbicaciones(datos.ubicaciones, r.ubicaciones);
+                        datos._ubicacionesArchivo = true;
+                    }
+                }
+            }
+
+            // 4) Censo: se agregan a la oportunidad los asegurados que falten; al guardar la póliza se copian a ella.
+            const avisos = [];
+            if (miembros.length) {
+                const oppId = this.idOrNull(this._oportunidadPoliza || this.opportunityId);
+                if (!oppId) {
+                    avisos.push('el censo no se cargó porque la póliza no tiene oportunidad');
+                } else {
+                    const lotes = lotesCenso(miembros, LOTE_CENSO);
+                    let nuevos = 0;
+                    for (let i = 0; i < lotes.length; i++) {
+                        this.progresoCarga = lotes.length > 1 ? `Guardando censo (lote ${i + 1} de ${lotes.length})…` : 'Guardando censo…';
+                        // eslint-disable-next-line no-await-in-loop
+                        const r = await complementarCenso({ opportunityId: oppId, miembrosJson: JSON.stringify(lotes[i]) });
+                        nuevos += (r && r.nuevos) || 0;
+                    }
+                    avisos.push(`censo: ${nuevos} asegurado(s) nuevo(s)` + (omitidos ? `, ${omitidos} renglón(es) con error omitidos` : ''));
+                }
+            }
+
+            // Bajas (se quitan del censo y, si la póliza ya existe, sus participantes quedan inactivos) y aviso
+            // informativo de las bajas y cambios de personas que no existen.
+            if (revisar.length) { await this.aplicarMovimientos(revisar, avisos); }
+
+            // 5) Archivos por adjuntar a la póliza (cada archivo una vez; los grandes se suben aparte).
+            this.progresoCarga = 'Preparando archivos…';
+            await this.prepararAdjuntos(carga);
+
+            // 6) Póliza nueva: mismo flujo que el PDF individual (formulario -> handleSuccess). Ya existe: se complementa.
+            if (!this.policyId) {
+                this._pdfCargado = true;
+                this._datosPoliza = datos;
+                this.fillForm(datos);
+                if (avisos.length) { this.showToast('Carga de archivos', avisos.join(' · '), 'info'); }
+                this.showToast('Listo', 'Datos de la póliza cargados. Guardando…', 'success');
+                this.guardarYcerrar();
+                return;
+            }
+            await this.complementarPolizaExistente(datos, sinCaratula, avisos);
+        } catch (e) {
+            this.showToast('Error', this.mensajeError(e, 'No se pudieron procesar los archivos.'), 'error');
+        } finally {
+            this.analizando = false;
+            this.progresoCarga = '';
+            this.limpiarCarga();
+        }
+    }
+
+    // La póliza ya existe: llena solo sus campos vacíos, adjunta los archivos y crea/completa sus registros hijos.
+    async complementarPolizaExistente(datos, sinCaratula, avisos) {
+        const policyId = this.policyId;
+        if (!sinCaratula) {
+            this.progresoCarga = 'Complementando los datos de la póliza…';
+            const llenados = await complementarCamposPoliza({ policyId, camposJson: JSON.stringify(this.camposDesdeDatos(datos)) });
+            if (llenados && llenados.length) { avisos.push(`${llenados.length} dato(s) de la póliza completados`); }
+        }
+        // La póliza se liga a la oportunidad desde la que se emite (y a su cotización y agente) si no la tiene.
+        const oppEmision = this.idOrNull(this.opportunityId);
+        if (oppEmision) {
+            try {
+                const ligados = await ligarOportunidadPoliza({ policyId, opportunityId: oppEmision, quoteId: this.idOrNull(this.quoteId) });
+                if (ligados && ligados.includes('SourceOpportunityId')) { avisos.push('póliza ligada a la oportunidad'); }
+                await vincularProducer({ policyId, opportunityId: oppEmision });
+            } catch (e) {
+                avisos.push(this.mensajeError(e, 'no se pudo ligar la póliza a la oportunidad'));
+            }
+        }
+        this.progresoCarga = 'Adjuntando archivos…';
+        await this.adjuntarPendientes();
+        this.progresoCarga = 'Guardando asegurados, vehículos, ubicaciones y coberturas…';
+        const resumen = await guardarDatosPolizaDesdePdf({
+            policyId,
+            opportunityId: this.idOrNull(this._oportunidadPoliza || this.opportunityId),
+            datosJson: JSON.stringify(datos)
+        });
+        this.mostrarResumenPoliza(resumen);
+        if (avisos.length) { this.showToast('Póliza complementada', avisos.join(' · '), 'info'); }
+        notifyRecordUpdateAvailable([{ recordId: policyId }]);
+        if (this.readOnly) {
+            await this.loadRegistrosPoliza();
+            return;
+        }
+        // Con la carátula, la oportunidad pasa a Póliza (igual que al emitir con el PDF).
+        this._pdfCargado = !sinCaratula;
+        await this.finalizarEmision();
+    }
+
+    // Endoso de la aseguradora que se imprime como la póliza (ej. Quálitas: mismo encabezado con su número de ENDOSO y
+    // "Movimiento: A-ADICIONAL"). null si el PDF es una póliza.
+    endosoDelPdf(texto, nombre) {
+        const e = endosoDeTexto(texto, nombre);
+        return e && e.poliza ? e : null;
+    }
+
+    // Si el PDF es un endoso (no una póliza), lo registra en la póliza del endoso, la que tiene su número y está vigente
+    // en su fecha, como en la pestaña Vehículos: el alta de cada vehículo con el número, la fecha y la prima del
+    // endoso, y el PDF en el endoso. Nunca crea otra póliza. Devuelve true si era un endoso (ya atendido).
+    async registrarSiEsEndoso(texto, file) {
+        const endoso = this.endosoDelPdf(texto, file && file.name);
+        if (!endoso) { return false; }
+        const fechaTxt = endoso.fecha ? endoso.fecha.split('-').reverse().join('/') : '';
+        const quien = `El PDF es el endoso ${endoso.numero} (${endoso.tipo}) de la póliza ${endoso.poliza}`;
+        const terminar = (mensaje, variante, policyId) => {
+            this.showToast('Endoso', mensaje, variante);
+            if (this._masivo) {
+                if (policyId) { this.policyId = policyId; }
+                this.terminarMasivo(policyId ? 'actualizada' : 'error', mensaje);
+                return;
+            }
+            if (policyId) {
+                this[NavigationMixin.Navigate]({
+                    type: 'standard__recordPage',
+                    attributes: { recordId: policyId, objectApiName: 'InsurancePolicy', actionName: 'view' }
+                });
+            }
+        };
+        const r = await polizaDeEndoso({ numero: endoso.poliza, fechaEndoso: endoso.fecha }) || {};
+        if (r.error || !r.policyId) {
+            terminar(r.error || `${quien}, que no está registrada${fechaTxt ? ' con vigencia al ' + fechaTxt : ''}. `
+                + 'No se crea otra póliza: carga primero la póliza y después registra el endoso en su pestaña Vehículos.', 'error');
+            return true;
+        }
+        const vehiculos = (endoso.vehiculos || []).filter((v) => v.serie);
+        if (endoso.movimiento !== 'alta' || !vehiculos.length) {
+            terminar(`${quien}. No se crea otra póliza: regístralo en la pestaña Vehículos de la póliza ${r.nombre} (Cargar vehículos).`,
+                'warning', r.policyId);
+            return true;
+        }
+        const lista = vehiculos.map((v) => `inciso ${v.inciso} ${v.descripcion} (serie ${v.serie})`.replace(/\s+/g, ' ')).join('; ');
+        const ok = this._masivo ? true : await LightningConfirm.open({
+            message: `${quien}, no una póliza nueva. Se registra en la póliza ${r.nombre} (vigencia ${r.vigencia}): alta de `
+                + `${lista}${fechaTxt ? ' a partir del ' + fechaTxt : ''}, con la prima del endoso y su PDF. ¿Continuar?`,
+            variant: 'header', label: `Endoso ${endoso.numero}`, theme: 'info'
+        });
+        if (!ok) { this.terminarMasivo('error', 'Registro del endoso cancelado.'); return true; }
+        this.progresoCarga = `Registrando el endoso ${endoso.numero} en la póliza ${r.nombre}…`;
+        const num = (v) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+        const incisos = vehiculos.map((v, i) => ({ ...v, fila: i + 1, inciso: num(v.inciso), modelo: num(v.modelo), valor: num(v.valor),
+            primaNeta: num(v.primaNeta), prima: num(v.prima) }));
+        // Los vehículos que ya están en la póliza (el endoso ya se registró) no se repiten.
+        const comp = await compararVehiculos({ recordId: r.policyId, incisosJson: JSON.stringify(incisos), censoCompleto: false });
+        const altas = (comp && comp.altas) || [];
+        if (!altas.length) {
+            terminar(`${quien}: sus vehículos ya están en la póliza ${r.nombre}. No se registró nada nuevo.`, 'info', r.policyId);
+            return true;
+        }
+        const comentario = `${endoso.tipo}: ${endoso.detalle || ''}`.substring(0, 255);
+        const movimientos = altas.map((a) => ({ tipo: 'alta', datos: a.datos, fecha: endoso.fecha, endoso: endoso.numero, comentario }));
+        const res = await aplicarVehiculos({
+            recordId: r.policyId,
+            movimientosJson: JSON.stringify({ movimientos, endoso: null, solicitud: 'nueva',
+                endosos: { [endoso.numero]: { primaNeta: endoso.primaNeta, derechos: endoso.derechos, iva: endoso.iva, total: endoso.total } } })
+        });
+        // El PDF va al endoso (transacción) de la póliza.
+        let sinPdf = false;
+        const transaccion = res && res.transacciones && res.transacciones[endoso.numero];
+        if (transaccion && file && file.size <= MAX_ADJUNTO_AUTOMATICO) {
+            try {
+                const base64 = await this.readFileAsBase64(file);
+                await subirArchivoMovimiento({ recordId: transaccion, nombre: file.name, base64 });
+            } catch (e) {
+                sinPdf = true;
+            }
+        } else {
+            sinPdf = true;
+        }
+        terminar(`Endoso ${endoso.numero} registrado en la póliza ${r.nombre}: ${altas.length} alta(s) de vehículo.`
+            + (sinPdf ? ' No se pudo adjuntar el PDF: adjúntalo en el endoso de la póliza.' : ''), sinPdf ? 'warning' : 'success', r.policyId);
+        return true;
+    }
+
+    // Revisa si ya hay una póliza con el número y la vigencia de la carátula. Si existe y el usuario puede editarla,
+    // pregunta y se toma esa póliza para complementarla. Devuelve false si no se debe continuar.
+    async resolverPolizaExistente(datos) {
+        if (!datos.numeroPoliza) { return true; }
+        const vigencia = datos.vigenciaDesde || (this._datosBase && this._datosBase.EffectiveDate) || null;
+        const r = await polizaExistente({
+            numero: datos.numeroPoliza,
+            vigenciaDesde: vigencia ? String(vigencia).substring(0, 10) : null,
+            policyId: this.idOrNull(this.policyId)
+        }) || {};
+        if (r.error) {
+            this.showToast('Póliza repetida', r.error, 'error');
+            return false;
+        }
+        if (!r.policyId) { return true; }
+        if (this.policyId) {
+            this.showToast('Póliza repetida',
+                `El número ${datos.numeroPoliza} ya pertenece a otra póliza (${r.nombre}). Esta oportunidad ya tiene su propia póliza.`, 'error');
+            return false;
+        }
+        // Carga masiva: la póliza existente se actualiza sin preguntar.
+        const ok = this._masivo ? true : await LightningConfirm.open({
+            message: `La póliza ${r.nombre} ya existe con el número ${datos.numeroPoliza} y la misma vigencia. `
+                + 'En lugar de crear otra, se actualizará esa póliza: se llenan los datos que le faltan y se crean los participantes, '
+            + 'bienes y coberturas que no tenga. ¿Continuar?',
+            variant: 'header', label: 'La póliza ya existe', theme: 'info'
+        });
+        if (!ok) { return false; }
+        this.policyId = r.policyId;
+        this.esNueva = false;
+        this._oportunidadPoliza = r.oportunidadId || null;
+        return true;
+    }
+
+    // Aplica las bajas del censo y avisa (solo informativo) de las bajas y cambios de personas que no existen: una
+    // baja de alguien que no existe no se puede aplicar y un cambio se agrega como asegurado nuevo.
+    async aplicarMovimientos(revisar, avisos) {
+        const oppId = this.idOrNull(this._oportunidadPoliza || this.opportunityId);
+        // Cada renglón se identifica por su posición: las filas se repiten entre archivos.
+        const personas = revisar.map((p, i) => ({ ...p, fila: i + 1 }));
+        const bajas = personas.filter((p) => p.movimiento === MOVIMIENTOS.BAJA);
+        const cambios = personas.filter((p) => p.movimiento === MOVIMIENTOS.CAMBIO);
+        const faltan = [];
+        if (bajas.length) {
+            this.progresoCarga = 'Aplicando bajas…';
+            const r = await aplicarBajas({ opportunityId: oppId, policyId: this.idOrNull(this.policyId), personasJson: JSON.stringify(bajas) }) || {};
+            const aplicadas = bajas.length - (r.noEncontrados || []).length;
+            if (aplicadas) {
+                avisos.push(`${aplicadas} baja(s) aplicada(s)` + (r.poliza ? ` (${r.poliza} participante(s) inactivado(s) en la póliza)` : ''));
+            }
+            faltan.push(...(r.noEncontrados || []));
+        }
+        if (cambios.length) {
+            try {
+                faltan.push(...(await movimientosSinContacto({ opportunityId: oppId, accountId: null, personasJson: JSON.stringify(cambios) }) || []));
+            } catch (e) {
+                // Solo es un aviso: si la revisión falla, la carga sigue.
+            }
+        }
+        if (!faltan.length) { return; }
+        const lista = faltan.map((n) => revisar[n - 1]).filter((p) => p);
+        const MAX = 15;
+        const lineas = lista.slice(0, MAX).map((p) => `• ${p.movimiento}: ${p.nombreCompleto || '(sin nombre)'}`
+            + (p.certificado ? ` (cert. ${p.certificado})` : '') + ` — fila ${p.fila} de ${p.archivo}`);
+        if (lista.length > MAX) { lineas.push(`… y ${lista.length - MAX} más`); }
+        await LightningAlert.open({
+            message: `${lista.length === 1 ? 'El siguiente movimiento corresponde a una persona que no está registrada'
+                : `Los siguientes ${lista.length} movimientos corresponden a personas que no están registradas`} en la póliza:\n`
+                + lineas.join('\n')
+                + '\n\nLas bajas no serán procesadas y los cambios se registrarán como altas de asegurados. '
+                + 'El resto de la carga continuará normalmente. Se recomienda validar la información con la aseguradora.',
+            variant: 'header', label: 'Movimientos no localizados', theme: 'info'
+        });
+    }
+
+    // Censo en PDF: el texto se manda a la IA por bloques y se valida igual que un Excel.
+    async censoDesdePdf(a) {
+        const bloques = this.bloquesTexto(a.texto, BLOQUE_CENSO_PDF);
+        const datos = [];
+        for (let i = 0; i < bloques.length; i++) {
+            this.progresoCarga = `Leyendo el censo ${a.archivo} con IA (bloque ${i + 1} de ${bloques.length})…`;
+            // eslint-disable-next-line no-await-in-loop
+            const json = await analizarCensoPdf({ textoCenso: bloques[i] });
+            let r = {};
+            try { r = JSON.parse(json || '{}'); } catch (e) { r = {}; }
+            (r.asegurados || []).forEach((x) => datos.push({ ...x, fila: datos.length + 1 }));
+        }
+        return miembrosValidos(normalizarCenso(datos));
+    }
+
+    // Parte un texto en bloques de hasta "max" caracteres por renglones completos.
+    bloquesTexto(texto, max) {
+        const bloques = [];
+        let actual = '';
+        String(texto || '').split('\n').forEach((l) => {
+            if (actual && actual.length + l.length + 1 > max) { bloques.push(actual); actual = ''; }
+            actual += l + '\n';
+        });
+        if (actual.trim()) { bloques.push(actual); }
+        return bloques;
+    }
+
+    // Al juntar censos de varios archivos, el titularIndex se recorre a su posición en la lista completa.
+    desplazarTitulares(miembros, desplazamiento) {
+        return miembros.map((m) => ({
+            ...m,
+            titularIndex: m.titularIndex === null || m.titularIndex === undefined ? null : m.titularIndex + desplazamiento
+        }));
+    }
+
+    // Lee en base64 los archivos de la carga (cada archivo una sola vez) para adjuntarlos a la póliza. Los que no
+    // caben en la llamada a Apex se avisan para subirlos en «Archivos de la póliza».
+    async prepararAdjuntos(carga) {
+        const vistos = new Set();
+        const grandes = [];
+        const pendientes = [];
+        for (const a of carga) {
+            if (vistos.has(a.file)) { continue; }
+            vistos.add(a.file);
+            if (a.file.size > MAX_ADJUNTO_AUTOMATICO) { grandes.push(a.archivo); continue; }
+            // eslint-disable-next-line no-await-in-loop
+            pendientes.push({ nombre: a.archivo, base64: await this.readFileAsBase64(a.file) });
+        }
+        this._adjuntosPendientes = pendientes;
+        if (grandes.length) {
+            this.showToast('Adjunta estos archivos al terminar',
+                `${grandes.join(', ')} pesan más de ${this.fmtMb(MAX_ADJUNTO_AUTOMATICO)} y no se adjuntan automáticamente. Súbelos en la sección «Archivos de la póliza».`,
+                'warning');
+        }
+    }
+
+    // Adjunta a la póliza los archivos pendientes de la carga de colectivos (idempotente por nombre).
+    async adjuntarPendientes() {
+        if (!this.policyId || !this._adjuntosPendientes.length) { return; }
+        const fallidos = [];
+        const pendientes = this._adjuntosPendientes;
+        this._adjuntosPendientes = [];
+        for (const a of pendientes) {
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                await guardarArchivoEnPoliza({ base64: a.base64, nombreArchivo: a.nombre, policyId: this.policyId });
+            } catch (e) {
+                fallidos.push(a.nombre);
+            }
+        }
+        if (fallidos.length) {
+            this.showToast('Algunos archivos no se adjuntaron',
+                `${fallidos.join(', ')}. Súbelos en la sección «Archivos de la póliza».`, 'warning');
+        }
+    }
+
+    mensajeError(e, porDefecto) {
+        return (e && e.body && e.body.message) || (e && e.message) || porDefecto;
     }
 
     // Al cargar el registro, toma los valores de fecha y detecta si son Fecha/Hora.
     handleLoad(event) {
+        this._formListo = true;
         // Póliza nueva: muestra los datos base (asegurado, aseguradora, producto, prima…) en el formulario.
         if (!this.policyId && this._datosBase && !this._basePintada) {
             this._basePintada = true;
@@ -415,9 +1135,19 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
         this.hiddenFields = {};
         // Refresca el registro para que la pantalla muestre lo guardado.
         if (savedId) {
+            // Agente elegido a mano (póliza sin oportunidad): se asigna con Apex (el formulario no admite Producer).
+            if (this.agenteId) {
+                try {
+                    await asignarAgente({ policyId: savedId, producerId: this.agenteId });
+                } catch (e) {
+                    this.showToast('Agente', this.mensajeError(e, 'No se pudo asignar el agente.'), 'warning');
+                }
+            }
             notifyRecordUpdateAvailable([{ recordId: savedId }]);
             // Adjunta el PDF que se haya seleccionado antes de que existiera la póliza.
             await this.guardarPdfEnPoliza();
+            // Colectivos: los demás archivos de la carga (censo, flotilla, ubicaciones, anexos).
+            await this.adjuntarPendientes();
         }
         // Completa los registros hijos de la póliza (modelo FSC), de forma idempotente:
         //   bien (InsurancePolicyAsset), asegurados (InsurancePolicyParticipant),
@@ -447,28 +1177,44 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             // No bloquea: la póliza ya quedó guardada.
             this.showToast('Aviso', msg, 'warning');
         }
-        // Sin PDF de la póliza la oportunidad sigue en emisión y el formulario editable.
-        if (!this._pdfCargado) { return; }
-        // Con el PDF cargado, la oportunidad pasa a etapa "Póliza" y ya no se puede modificar.
+        await this.finalizarEmision();
+    }
+
+    // Con el PDF de la póliza cargado, la oportunidad pasa a etapa "Póliza" y se muestra la póliza en solo lectura.
+    // Sin PDF la oportunidad sigue en emisión y el formulario editable.
+    async finalizarEmision() {
+        // Sin PDF no cambia la etapa, pero igual se lleva al registro de la póliza.
+        if (!this._pdfCargado) { this.navegarAPoliza(); return; }
         try {
             if (this.opportunityId) {
                 await cambiarEtapaAPoliza({ opportunityId: this.opportunityId });
             }
             this._pdfCargado = false;
-            this.showToast('Póliza emitida', 'La oportunidad pasó a la etapa Póliza.', 'success');
+            this.showToast('Póliza emitida', this.opportunityId ? 'La oportunidad pasó a la etapa Póliza.'
+                : 'La póliza se emitió sin oportunidad.', 'success');
         } catch (e) {
             const msg = (e && e.body && e.body.message) || (e && e.message) || 'Error desconocido';
             this.showToast('La póliza se guardó, pero la etapa no cambió', msg, 'warning');
-            return;
         }
-        // Lleva a la vista completa de la póliza en modo lectura (resumen + coberturas,
-        // participantes, bien y transacción).
+        // Lleva a la vista estándar del registro de la póliza (Insurance Policy).
         this.navegarAPoliza();
     }
 
-    // Redirige al mismo LWC de Crear Póliza en modo SOLO LECTURA (igual que el botón
-    // "Información"), donde se ve el resumen completo con coberturas, participantes, etc.
+    // Redirige a la página de registro estándar de Salesforce de la póliza guardada.
+    // Si por alguna razón no hay Id, vuelve a Crear Póliza en modo solo lectura.
     navegarAPoliza() {
+        // Carga masiva: aquí termina el proceso del PDF; no se navega.
+        if (this._masivo) {
+            this.terminarMasivo(this.policyId ? (this._masivo.existente ? 'actualizada' : 'creada') : 'error');
+            return;
+        }
+        if (this.policyId) {
+            this[NavigationMixin.Navigate]({
+                type: 'standard__recordPage',
+                attributes: { recordId: this.policyId, objectApiName: 'InsurancePolicy', actionName: 'view' }
+            });
+            return;
+        }
         this[NavigationMixin.Navigate]({
             type: 'standard__navItemPage',
             attributes: { apiName: 'Crear_Poliza' },
@@ -488,6 +1234,7 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
         if (r.asegurados) { partes.push(`${r.asegurados} asegurado(s)`); }
         if (r.beneficiarios) { partes.push(`${r.beneficiarios} beneficiario(s)`); }
         if (r.cuenta) { partes.push('datos del cliente'); }
+        if (r.producto) { partes.push('producto'); }
         if (r.vehiculos) { partes.push(`${r.vehiculos} vehículo(s) de flotilla`); } else if (r.vehiculo) { partes.push('vehículo'); }
         if (r.ubicaciones) { partes.push(`${r.ubicaciones} ubicación(es)`); } else if (r.bien) { partes.push('bien asegurado'); }
         if (r.transaccion) { partes.push('transacción de prima'); }
@@ -529,6 +1276,52 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
         // Loguea el detalle completo para diagnóstico.
         console.error('PolicyCreator::: error al guardar la póliza ->', JSON.stringify(d));
         this.showToast('No se pudo guardar la póliza', msg, 'error');
+        this.terminarMasivo('error');
+    }
+
+    // ----- Arrastrar y soltar el archivo de la póliza -----
+    get mostrarZonaArrastre() {
+        return this.mostrarPdfIndividual || this.mostrarCargaColectiva;
+    }
+    get claseZonaArrastre() {
+        return 'drop-zone' + (this.arrastrando ? ' drop-zone_activa' : '') + (this.analizando ? ' drop-zone_deshabilitada' : '');
+    }
+    get textoZonaArrastre() {
+        if (this.mostrarCargaColectiva) {
+            return 'Arrastra aquí los archivos de la póliza (PDF, Excel o CSV)';
+        }
+        return 'Arrastra aquí el PDF de la póliza';
+    }
+    handleClicZonaArrastre() {
+        if (this.analizando) { return; }
+        if (this.mostrarCargaColectiva) { this.handleCargarArchivos(); } else { this.handleAnalizarPdf(); }
+    }
+    handleDragOver(event) {
+        event.preventDefault();
+        if (event.dataTransfer) { event.dataTransfer.dropEffect = this.analizando ? 'none' : 'copy'; }
+        if (!this.analizando) { this.arrastrando = true; }
+    }
+    handleDragLeave(event) {
+        // Solo al salir de la zona, no al pasar sobre sus elementos internos.
+        if (event.currentTarget && event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) { return; }
+        this.arrastrando = false;
+    }
+    handleDrop(event) {
+        event.preventDefault();
+        this.arrastrando = false;
+        if (this.analizando || this.readOnly) { return; }
+        const files = Array.from((event.dataTransfer && event.dataTransfer.files) || []);
+        if (!files.length) { return; }
+        if (this.mostrarCargaColectiva) {
+            this.handleArchivosColectivo({ target: { files } });
+            return;
+        }
+        const pdf = files.find((f) => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
+        if (!pdf) {
+            this.showToast('Aviso', 'Arrastra un archivo PDF de la póliza.', 'warning');
+            return;
+        }
+        this.handleFileSelected({ target: { files: [pdf] } });
     }
 
     // Abre el selector de archivo para analizar un PDF de póliza.
@@ -550,41 +1343,20 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             const texto = await this.extractPdfText(file);
             if (!texto) {
                 this.showToast('Aviso', 'No se pudo leer texto del PDF (¿está escaneado?).', 'warning');
+                this.terminarMasivo('error');
                 return;
             }
-            const jsonStr = await analizarPoliza({ textoPoliza: texto });
-            console.log('PolicyCreator::: JSON recibido de Apex ->', jsonStr);
-            let datos;
-            try {
-                datos = JSON.parse(jsonStr || '{}');
-            } catch (parseErr) {
-                console.error('PolicyCreator::: no se pudo parsear el JSON', parseErr);
-                this.showToast('Aviso', 'La IA respondió en un formato no válido. Intenta de nuevo.', 'warning');
-                return;
-            }
-            // Completa límite/deducible/prima de cada cobertura desde su renglón del PDF.
-            this.completarCoberturasDesdeTexto(datos, texto);
-            // Daños: ubicaciones (incisos) del PDF completo; Apex crea un bien del cliente por cada una.
-            datos.ubicaciones = this.ubicacionesDesdeTexto(texto);
-            // Flotilla / colectiva de autos: todos los vehículos (incisos); Apex crea su bien e inciso de flotilla.
-            datos.vehiculos = this.vehiculosDesdeTexto(texto);
-            // Número de póliza SIN endoso ni inciso (ej. Quálitas: "0971273390 000000 0001").
-            datos.numeroPoliza = this.limpiarNumeroPoliza(datos.numeroPoliza, texto);
-            // No puede haber dos pólizas con el mismo número y la misma vigencia: si ya existe, se
-            // avisa y NO se crea/actualiza la póliza ni se adjunta el PDF.
-            if (datos.numeroPoliza) {
-                const vigencia = datos.vigenciaDesde
-                    || (this._datosBase && this._datosBase.EffectiveDate) || null;
-                const repetida = await validarNumeroPoliza({
-                    numero: datos.numeroPoliza,
-                    vigenciaDesde: vigencia ? String(vigencia).substring(0, 10) : null,
-                    policyId: this.idOrNull(this.policyId)
-                });
-                if (repetida) {
-                    this.showToast('Póliza repetida', repetida, 'error');
-                    return;
-                }
-            }
+            // Endoso que se imprime como la póliza (ej. Quálitas): se registra en su póliza; no se crea otra.
+            if (await this.registrarSiEsEndoso(texto, file)) { return; }
+            const datos = await this.analizarTextoPoliza(texto);
+            if (!datos) { this.terminarMasivo('error', 'La IA no devolvió los datos de la póliza.'); return; }
+            if (this._masivo) { this._masivo.numero = datos.numeroPoliza || null; }
+            // No puede haber dos pólizas con el mismo número y la misma vigencia: si ya existe (y el usuario
+            // puede editarla) se actualiza esa póliza en lugar de crear otra; si no, se avisa y no se guarda nada.
+            const polizaAntes = this.policyId;
+            if (!(await this.resolverPolizaExistente(datos))) { this.terminarMasivo('error'); return; }
+            const actualizarExistente = !polizaAntes && !!this.policyId;
+            if (this._masivo) { this._masivo.existente = actualizarExistente; }
             // Guarda el PDF como archivo de la póliza. Si la póliza aún no existe,
             // queda pendiente y se adjunta al crearla (handleSuccess).
             // Un PDF grande no cabe en la llamada a Apex: se pide adjuntarlo en la vista de la póliza.
@@ -605,7 +1377,27 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             }
             // Guarda el JSON para crear/actualizar los objetos hijos al guardar la póliza.
             this._datosPoliza = datos;
+            // La póliza ya existía: se actualiza y se crean los participantes, bienes y coberturas que falten.
+            if (actualizarExistente) {
+                await this.complementarPolizaExistente(datos, false, []);
+                return;
+            }
+            // Sin oportunidad ni cotización (emisión directa o automática): el cliente, la aseguradora y el ramo
+            // salen del PDF.
+            if (!this.policyId && this.sinOportunidad) {
+                await this.completarSinOportunidad(datos, texto);
+            }
             this.fillForm(datos);
+            // Sin oportunidad: no se guarda sola; se completan a mano el agente y los datos que no trae el PDF.
+            // En la carga masiva se guarda con lo que trae el PDF (sin agente).
+            if (this.sinOportunidad && !this._masivo) {
+                this.revisionManual = true;
+                // eslint-disable-next-line @lwc/lwc/no-async-operation
+                setTimeout(() => this.revisarFaltantes(), 500);
+                this.showToast('Revisa la póliza',
+                    'Completa el agente y los datos que no venían en el PDF, y guarda la póliza.', 'info');
+                return;
+            }
             // Una vez subido el PDF, se guarda automáticamente y se pasa a la vista de SOLO
             // LECTURA: el usuario ya no puede modificar los valores de la póliza.
             this.showToast('Listo', 'Datos de la póliza cargados. Guardando…', 'success');
@@ -613,19 +1405,119 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
         } catch (e) {
             const msg = (e && e.body && e.body.message) || (e && e.message) || 'Error al analizar el PDF.';
             this.showToast('Error', msg, 'error');
+            this.terminarMasivo('error');
         } finally {
             this.analizando = false;
         }
     }
 
+    // Póliza sin oportunidad: busca (o crea) al cliente por RFC o nombre, y toma la aseguradora y el ramo del PDF.
+    // Lo encontrado se agrega a los datos base (completan lo vacío al guardar) y se muestra en el formulario.
+    async completarSinOportunidad(datos, texto) {
+        const r = { ...((await datosSinOportunidad({
+            datosJson: JSON.stringify(datos),
+            textoInicio: String(texto || '').substring(0, 4000)
+        })) || {}) };
+        const base = { ...(this._datosBase || {}) };
+        Object.keys(r).filter((k) => !k.startsWith('_')).forEach((k) => { base[k] = r[k]; });
+        // Sin oportunidad no hay fecha de pago por defecto (con oportunidad la da la cotización). Muchas carátulas
+        // no traen fecha límite ni recibos: el primer pago vence al inicio de la vigencia.
+        const cob = datos.cobranza || {};
+        const conFechaPago = cob.fechaVencimientoPrimerPago
+            || (Array.isArray(cob.recibos) && cob.recibos[0] && cob.recibos[0].fechaLimite);
+        const inicio = datos.vigenciaDesde ? String(datos.vigenciaDesde).substring(0, 10) : null;
+        if (!conFechaPago && !base.PaymentDueDate && inicio && /^\d{4}-\d{2}-\d{2}$/.test(inicio)) {
+            base.PaymentDueDate = inicio;
+            r.PaymentDueDate = this._dtFlags.PaymentDueDate === false ? inicio : inicio + 'T12:00:00.000Z';
+        }
+        this._datosBase = base;
+        this.template.querySelectorAll('lightning-input-field').forEach((f) => {
+            const v = r[f.fieldName];
+            if (v !== undefined && v !== null && !f.fieldName.startsWith('_')
+                && (f.value === undefined || f.value === null || f.value === '')) {
+                try { f.value = v; } catch (e) { /* campo de solo lectura */ }
+            }
+        });
+        const avisos = [];
+        if (r.NameInsuredId) {
+            avisos.push(r._clienteNuevo ? `se dio de alta al cliente ${r._clienteNombre}` : `cliente: ${r._clienteNombre}`);
+        } else {
+            avisos.push('no se encontró el cliente en el PDF: elige el asegurado y guarda');
+        }
+        if (!r.Aseguradora__c) { avisos.push('no se reconoció la aseguradora'); }
+        if (!r.Ramo__c) { avisos.push('no se reconoció el ramo'); }
+        avisos.push(r.ProductId ? `producto: ${r._productoNombre}` : 'no se encontró un producto de la aseguradora');
+        this.showToast('Póliza sin oportunidad', avisos.join(' · '), r.NameInsuredId ? 'info' : 'warning');
+    }
+
+    // Analiza con la IA el texto de la carátula y lo completa con lo que se lee directo del texto: coberturas,
+    // ubicaciones (Daños), vehículos (flotilla) y el número de póliza limpio. null si la IA no respondió un JSON.
+    async analizarTextoPoliza(texto) {
+        const jsonStr = await analizarPoliza({ textoPoliza: texto });
+        console.log('PolicyCreator::: JSON recibido de Apex ->', jsonStr);
+        let datos;
+        try {
+            datos = JSON.parse(jsonStr || '{}');
+        } catch (parseErr) {
+            console.error('PolicyCreator::: no se pudo parsear el JSON', parseErr);
+            this.showToast('Aviso', 'La IA respondió en un formato no válido. Intenta de nuevo.', 'warning');
+            return null;
+        }
+        // Completa límite/deducible/prima de cada cobertura desde su renglón del PDF.
+        this.completarCoberturasDesdeTexto(datos, texto);
+        // Daños: ubicaciones (incisos) del PDF completo; Apex crea un bien del cliente por cada una.
+        datos.ubicaciones = this.ubicacionesDesdeTexto(texto);
+        // Flotilla / colectiva de autos: todos los vehículos (incisos); Apex crea su bien e inciso de flotilla.
+        datos.vehiculos = this.vehiculosDesdeTexto(texto);
+        // Endoso de alta de un solo inciso de una flotilla ("Inciso: 101"): es un inciso de flotilla, no una póliza
+        // individual (Apex lo trata como flotilla con _vehiculosArchivo).
+        const uno = datos.vehiculos.length ? [] : vehiculosDeCaratulas(texto, 1);
+        if (uno.length === 1 && Number(uno[0].inciso) > 1) {
+            datos.vehiculos = uno;
+            datos._vehiculosArchivo = true;
+        }
+        // Número de póliza SIN endoso ni inciso (ej. Quálitas: "0971273390 000000 0001").
+        datos.numeroPoliza = this.limpiarNumeroPoliza(datos.numeroPoliza, texto);
+        this.limpiarNombreContratante(datos, texto);
+        return datos;
+    }
+
+    // Carátulas con el contratante a la izquierda y la territorialidad a la derecha en los mismos renglones
+    // (ej. Seguros Monterrey: "MARTHA CAROLINA BARAJAS TERRITORIALIDAD NACIONAL / GONZALEZ D ZONA JALISCO"): la IA a
+    // veces junta ambas columnas en el nombre. Si el nombre trae la territorialidad, se arma solo con la columna
+    // del contratante (los renglones entre "CONTRATANTE … PÓLIZA" y "DOMICILIO", sin lo de la territorialidad).
+    limpiarNombreContratante(datos, texto) {
+        const sucio = (n) => typeof n === 'string' && /TERRITORIAL/i.test(n);
+        const cont = datos.contratante || {};
+        const aseg = datos.asegurado || {};
+        if (!sucio(cont.nombre) && !sucio(datos.aseguradoNombre) && !sucio(aseg.nombre)) { return; }
+        const lineas = String(texto || '').split('\n');
+        const i = lineas.findIndex((l) => /^CONTRATANTE\s+P[ÓO]\s?LIZA\b/i.test(l));
+        if (i < 0) { return; }
+        const partes = [];
+        for (let k = i + 1; k < lineas.length && k <= i + 3; k++) {
+            if (/^DOMICILIO\b/i.test(lineas[k])) { break; }
+            const p = lineas[k]
+                .replace(/\s*\bTERRITORIALID\s?AD\b.*$/i, '')
+                .replace(/\s+(D\s+)?ZONA\b.*$/i, '')
+                .trim();
+            if (p) { partes.push(p); }
+        }
+        const limpio = partes.join(' ').replace(/\s+/g, ' ').trim();
+        if (!limpio || sucio(limpio)) { return; }
+        if (sucio(cont.nombre)) { datos.contratante = { ...cont, nombre: limpio }; }
+        if (sucio(datos.aseguradoNombre)) { datos.aseguradoNombre = limpio; }
+        if (sucio(aseg.nombre)) { datos.asegurado = { ...aseg, nombre: limpio }; }
+    }
+
     // Guarda automáticamente la póliza tras subir el PDF y la deja en SOLO LECTURA.
     // Envía el formulario (mismo flujo que "Guardar Póliza": handleSubmit -> handleSuccess
-    // -> navegarAPoliza). Espera un momento a que el formulario pinte los valores del PDF.
+    // -> navegarAPoliza, que abre el registro de la póliza). Espera un momento a que el formulario pinte los valores del PDF.
     guardarYcerrar() {
         // eslint-disable-next-line @lwc/lwc/no-async-operation
         setTimeout(() => {
             const form = this.template.querySelector('lightning-record-edit-form');
-            if (!form) { return; }
+            if (!form) { this.terminarMasivo('error', 'No se encontró el formulario de la póliza.'); return; }
             // submit() desde código no dispara onsubmit: se arman aquí los mismos campos que
             // en handleSubmit (pantalla + datos ocultos de la IA + datos base al crear).
             const fields = {};
@@ -722,97 +1614,10 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
     }
 
     // Vehículos de una póliza de flotilla / colectiva de autos (ej. Afirme: una carátula por inciso), leídos del texto
-    // completo (la IA solo recibe una parte): inciso, asegurado (nombre, RFC, domicilio, C.P., contratante, conductor),
-    // vehículo (marca, año, descripción, serie, placas, pasajeros, motor, uso, clave), coberturas principales y primas
-    // del inciso. Con menos de dos vehículos, [] (póliza individual).
+    // completo (la IA solo recibe una parte). La lectura vive en c/clasificadorArchivos para que el censo de
+    // vehículos y la flotilla lean igual el mismo PDF. Con menos de dos vehículos, [] (póliza individual).
     vehiculosDesdeTexto(texto) {
-        const t = String(texto || '');
-        const inicio = /DATOS DEL ASEGURADO/gi;
-        const cortes = [];
-        let m;
-        while ((m = inicio.exec(t)) !== null) { cortes.push(m.index); }
-        const limpio = (v) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim());
-        const uno = (re, txt) => { const r = re.exec(txt); return r ? limpio(r[1]) : ''; };
-        const monto = (re, txt) => { const v = uno(re, txt); return v ? v.replace(/[$,\s]/g, '') : ''; };
-        const vehiculos = [];
-        const vistos = new Set();
-        cortes.forEach((desde, i) => {
-            const hasta = i + 1 < cortes.length ? cortes[i + 1] : t.length;
-            let bloque = t.substring(desde, hasta);
-            if (!/DATOS DEL VEH[IÍ]CULO/i.test(bloque) || !/N[uú]mero de Serie/i.test(bloque)) { return; }
-            const total = /Prima Total\s*:\s*\$?\s*[\d,]+(?:\.\d+)?/i.exec(bloque);
-            if (total) { bloque = bloque.substring(0, total.index + total[0].length); }
-            // Número de inciso: el del encabezado de la carátula (antes del bloque).
-            const incisos = t.substring(Math.max(0, desde - 800), desde).match(/Inciso\s*:\s*(\d+)/gi);
-            const inciso = incisos ? incisos[incisos.length - 1].replace(/\D/g, '') : '';
-
-            const asegurado = bloque.split(/DATOS DEL VEH[IÍ]CULO/i)[0];
-            const vehiculo = bloque.substring(asegurado.length);
-            // Domicilio: renglones entre "Nombre:" y "Contratante:" sin las etiquetas ni el RFC.
-            const domM = /Nombre\s*:[^\n]*\n([\s\S]*?)\n\s*Contratante\s*:/i.exec(asegurado);
-            const domicilio = domM
-                ? domM[1].split('\n')
-                    .map((r) => limpio(r.replace(/Domicilio\s*:/i, '').replace(/R\.?\s*F\.?\s*C\.?\s*:\s*\S*/i, '')))
-                    .filter((r) => r)
-                : [];
-            // Descripción: del "Tipo:" a "Placas:" sin "Version:" ni el número de serie.
-            const descM = /Tipo\s*:([\s\S]*?)\n\s*Placas\s*:/i.exec(vehiculo);
-            const renglones = descM
-                ? descM[1].replace(/Versi[oó]n\s*:/gi, ' ').replace(/N[uú]mero de Serie\s*:[ \t]*[A-Z0-9-]*/i, ' ')
-                    .split('\n').map(limpio).filter((r) => r)
-                : [];
-            let serie = uno(/N[uú]mero de Serie\s*:[ \t]*([A-Z0-9-]{5,})/i, vehiculo);
-            if (!serie) {
-                // Serie partida en dos renglones por el PDF ("LZWNNNGNXRC81530" + "5"): se une hasta 17 caracteres.
-                const base = renglones.find((r) => /^[A-Z0-9]{8,17}$/.test(r) && /\d/.test(r) && /[A-Z]/.test(r));
-                if (base) {
-                    const resto = renglones.find((r) => r !== base && /^[A-Z0-9]{1,9}$/.test(r) && (base + r).length === 17);
-                    serie = base + (resto || '');
-                    renglones.splice(renglones.indexOf(base), 1);
-                    if (resto) { renglones.splice(renglones.indexOf(resto), 1); }
-                }
-            }
-            const llave = serie || `inciso ${inciso}`;
-            if (vistos.has(llave)) { return; }
-            vistos.add(llave);
-            const uso = uno(/Uso\s*:\s*(.*?)\s+Clave\s*:/i, vehiculo);
-            const conductor = uno(/Conductor\s*:[ \t]*([^\n]*)/i, asegurado);
-            const dm = /DA[NÑ]OS MATERIALES\s+(VALOR [A-ZÁÉÍÓÚ]+)\s+([\d.]+)\s*%/i.exec(vehiculo);
-            const rt = /ROBO TOTAL\s+(VALOR [A-ZÁÉÍÓÚ]+)\s+([\d.]+)\s*%/i.exec(vehiculo);
-            vehiculos.push({
-                inciso,
-                asegurado: uno(/Nombre\s*:\s*([^\n]+)/i, asegurado),
-                rfc: uno(/R\.?\s*F\.?\s*C\.?\s*:\s*([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})/i, asegurado),
-                domicilio: domicilio.join(', '),
-                calle: domicilio[0] || '',
-                ciudadEstado: domicilio.slice(1).join(' '),
-                cp: uno(/C\.\s*P\.\s*:?\s*(\d{5})/i, asegurado),
-                contratante: uno(/Contratante\s*:\s*(.*?)(?:\s+C\.\s*P\.|\n|$)/i, asegurado),
-                conductor: /[A-Za-zÁÉÍÓÚÑ]/.test(conductor) ? conductor : '',
-                marca: uno(/Marca\s*:\s*([^,\n]+?)\s*,?\s*Modelo\s*:/i, vehiculo),
-                anio: uno(/Modelo\s*:\s*((?:19|20)\d{2})/i, vehiculo),
-                descripcion: limpio(renglones.join(' ')),
-                serie,
-                placas: uno(/Placas\s*:\s*(\S+)/i, vehiculo),
-                pasajeros: uno(/Pasajeros\s*:\s*(\d+)/i, vehiculo),
-                motor: uno(/N[uú]mero de Motor\s*:\s*(\S+)/i, vehiculo),
-                uso,
-                tipoVehiculo: limpio(uso.split(/\s+USO\s+/i)[0]),
-                clave: uno(/Clave\s*:\s*([A-Z0-9-]+)/i, vehiculo),
-                tipoCarga: uno(/Tipo de Carga\s*:[ \t]*([^\n]*)/i, vehiculo),
-                tipoValor: dm ? limpio(dm[1]) : (rt ? limpio(rt[1]) : ''),
-                deducibleDM: dm ? dm[2] : '',
-                deducibleRT: rt ? rt[2] : '',
-                responsabilidadCivil: monto(/^RESPONSABILIDAD CIVIL\s+\$\s*([\d,]+(?:\.\d+)?)/im, vehiculo),
-                gastosMedicos: monto(/GASTOS M[EÉ]DICOS[^\n$]*\$\s*([\d,]+(?:\.\d+)?)/i, vehiculo),
-                muerteConductor: monto(/AL CONDUCTOR\s+\$\s*([\d,]+(?:\.\d+)?)/i, vehiculo),
-                primaNeta: monto(/Prima Neta\s*:\s*\$?\s*([\d,]+(?:\.\d+)?)/i, vehiculo),
-                gastosExpedicion: monto(/Gastos de Expedici[oó]n\s*:\s*\$?\s*([\d,]+(?:\.\d+)?)/i, vehiculo),
-                iva: monto(/I\.?\s*V\.?\s*A\.?\s*:\s*\$?\s*([\d,]+(?:\.\d+)?)/i, vehiculo),
-                primaTotal: monto(/Prima Total\s*:\s*\$?\s*([\d,]+(?:\.\d+)?)/i, vehiculo)
-            });
-        });
-        return vehiculos.length > 1 ? vehiculos : [];
+        return vehiculosDeCaratulas(texto);
     }
 
     // Ubicaciones de una póliza de Daños (ej. HDI "PÓLIZA MAESTRA": un inciso por ubicación), leídas del texto completo
@@ -900,8 +1705,13 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
     // columnas PÓLIZA / ENDOSO / INCISO (ej. "0971273390 000000 0001") y la IA las junta.
     // Si el número trae varios bloques y el PDF tiene ese encabezado, o el segundo bloque es
     // solo ceros (endoso 000000), se conserva únicamente el primer bloque.
+    // GNP imprime junto al número una marca entre paréntesis ("GM0000170455(A)", "GM0000170455 (N)"): no es
+    // parte del número y se quita, para que todas las vigencias queden con el mismo número.
     limpiarNumeroPoliza(numero, texto) {
         if (!numero) { return numero; }
+        const sinMarca = String(numero).trim().replace(/\s*\(\s*[A-Za-z0-9]{1,3}\s*\)$/, '').trim();
+        if (!sinMarca) { return String(numero).trim(); }
+        numero = sinMarca;
         const partes = String(numero).trim().split(/\s+/);
         if (partes.length < 2) { return String(numero).trim(); }
         const t = this.normCobertura(texto || '');
@@ -944,8 +1754,11 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             return idx >= 0 ? { idx, exacto: false, nombre: sinParen } : null;
         };
         const ubicaciones = datos.coberturas.map(ubicar);
+        // Renglones de notas o endosos que repiten límites ("Suma asegurada por Responsabilidad Civil por Daños a
+        // personas $100,000.00", el endoso de RC obligatoria) no son coberturas de la tabla.
+        const esNota = (c) => /^\s*suma asegurada (por|de)\b/i.test(String((c && c.nombre) || ''));
         // Rango de renglones de la tabla principal (coberturas halladas por su nombre exacto).
-        const exactos = ubicaciones.filter((u) => u && u.exacto).map((u) => u.idx);
+        const exactos = ubicaciones.filter((u, i) => u && u.exacto && !esNota(datos.coberturas[i])).map((u) => u.idx);
         const hayTabla = exactos.length >= 3;
         const desde = hayTabla ? Math.min(...exactos) - 2 : -1;
         const hasta = hayTabla ? Math.max(...exactos) + 3 : -1;
@@ -953,9 +1766,10 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
 
         // Coberturas de anexos/certificados de otra compañía (ej. "(Chubb)") que NO están en la
         // tabla principal: se descartan para no duplicarlas (la tabla ya incluye esa cobertura).
+        // Las notas fuera de la tabla también se descartan.
         datos.coberturas = datos.coberturas.filter((c, i) => {
             const esAnexo = /\([^)]*\)/.test(String((c && c.nombre) || ''));
-            return !(hayTabla && esAnexo && !enTabla(ubicaciones[i]));
+            return !(hayTabla && (esAnexo || esNota(c)) && !enTabla(ubicaciones[i]));
         });
         const ubicacionesFinales = datos.coberturas.map(ubicar);
 
@@ -967,9 +1781,16 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
                 : u.nombre.split(' ').filter((t) => t.length >= 3).reduce((acc, t) => acc.replace(t, ' '), linea);
             const montos = resto.match(new RegExp(MONTO, 'gi')) || [];
             const mTexto = resto.match(TEXTO_SUMA);
+            const cols = this.columnasTablaCoberturas(lineas, u.idx);
             let suma = mTexto ? mTexto[0] : null;
             let prima = null;
-            if (montos.length >= 2) {
+            let dedMonto = null;
+            if (cols && !cols.prima) {
+                // La tabla no tiene columna de prima (ej. GMM: "Suma asegurada / Límite  Deducible  Coaseguro"):
+                // el segundo monto es el deducible, nunca la prima.
+                if (montos.length >= 1) { suma = suma || montos[0]; }
+                if (montos.length >= 2 && cols.deducible) { dedMonto = montos[1]; }
+            } else if (montos.length >= 2) {
                 suma = suma || montos[0];
                 prima = montos[montos.length - 1];
             } else if (montos.length === 1) {
@@ -980,11 +1801,35 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             // fuera de ella solo se llenan los datos que la IA dejó vacíos.
             const manda = hayTabla && enTabla(u);
             if (prima && (manda || vacio(c.prima))) { c.prima = aNumero(prima); }
+            if (cols && !cols.prima && manda) { c.prima = null; }
             if (suma && (manda || vacio(c.sumaAsegurada))) { c.sumaAsegurada = suma.toUpperCase().replace(/\s+/g, ' ').trim(); }
-            const mDed = resto.replace(new RegExp(MONTO, 'gi'), ' ').match(PCT);
-            if (mDed && (manda || vacio(c.deducible))) { c.deducible = mDed[0].replace(/\s?%/, ' %'); }
+            const mPct = resto.replace(new RegExp(MONTO, 'gi'), ' ').match(PCT);
+            const pct = mPct ? mPct[0].replace(/\s?%/, ' %') : null;
+            if (cols && cols.coaseguro) {
+                // Tabla con Deducible y Coaseguro: el porcentaje es el coaseguro (se agrega al deducible).
+                const base = dedMonto || (manda ? null : c.deducible) || (/\bn ?a\b/.test(resto) ? 'N/A' : null);
+                const ded = [base, pct ? `Coaseguro ${pct}` : null].filter((v) => v).join('; ');
+                if (ded && (manda || vacio(c.deducible))) { c.deducible = ded; }
+            } else {
+                if (dedMonto && (manda || vacio(c.deducible))) { c.deducible = dedMonto; }
+                if (pct && !dedMonto && (manda || vacio(c.deducible))) { c.deducible = pct; }
+            }
         });
         return datos;
+    }
+
+    // Columnas de la tabla de coberturas a la que pertenece un renglón: busca hacia arriba el encabezado más cercano
+    // ("Coberturas  Suma asegurada / Límite  Deducible  Coaseguro" o "... Suma asegurada  Deducible  Prima").
+    // null si no se encuentra encabezado.
+    columnasTablaCoberturas(lineas, idx) {
+        for (let i = idx - 1; i >= Math.max(0, idx - 25); i--) {
+            const l = lineas[i] || '';
+            const esEncabezado = /(suma asegurada|limite)/.test(l) && /(deducible|prima|coaseguro)/.test(l);
+            if (esEncabezado) {
+                return { prima: /\bprimas?\b/.test(l), deducible: /deducible/.test(l), coaseguro: /coaseguro/.test(l) };
+            }
+        }
+        return null;
     }
 
     // Descripción breve de la póliza: quita las frases que hablan de pagos, primas, recibos,
@@ -1002,9 +1847,9 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             .trim();
     }
 
-    // Prellena los campos del formulario con el JSON devuelto por la IA.
-    fillForm(d) {
-        if (!d) { return; }
+    // Campos de la póliza (API name -> valor) a partir del JSON devuelto por la IA. Lo usan el formulario
+    // (fillForm) y el complemento de una póliza que ya existe (complementarCamposPoliza: solo llena lo vacío).
+    camposDesdeDatos(d) {
         const bien = d.bienAsegurado || {};
         const cob = d.cobranza || {};
         let descripcion = d.descripcion || '';
@@ -1131,13 +1976,14 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             PolicyName: d.numeroPoliza,
             // PlanType es picklist y NO está en el formulario; NO se fuerza desde la IA
             // (un valor fuera del catálogo rompería el guardado). El plan queda en la descripción.
-            // El estatus NO se toma del PDF: al crear/subir la póliza debe quedar en "Inicial".
-            Status: 'Inicial',
+            // El estatus NO se toma del PDF ni se toca al emitir/reanalizar: la póliza conserva el que tiene
+            // (una póliza nueva nace con el estatus inicial de datosBasePoliza).
             CancellationReason: d.motivoCancelacion,
-            // Primas (definición de negocio): GrossWrittenPremium = prima TOTAL anualizada,
-            // PremiumAmount = prima NETA sin impuestos.
+            // Primas: PremiumAmount y GrossWrittenPremium = prima TOTAL (con impuestos); la prima neta
+            // queda en el desglose (Subtotal, IVA, gastos de expedición).
             PremiumFrequency: d.frecuenciaPago || cob.formaPago,
-            PremiumAmount: cob.primaNeta != null ? cob.primaNeta : d.primaNeta,
+            PremiumAmount: cob.totalAPagar != null ? cob.totalAPagar
+                : (d.primaTotal != null ? d.primaTotal : (cob.primaNeta != null ? cob.primaNeta : d.primaNeta)),
             GrossWrittenPremium: cob.totalAPagar != null ? cob.totalAPagar : d.primaTotal,
             // Prima del periodo actual: si la póliza trae el importe real del primer pago
             // se usa ese (incluye financiamiento); si no, se calcula por frecuencia.
@@ -1163,9 +2009,17 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             IVA__c: cob.iva,
             Referencia_Pago__c: cob.referenciaPago,
             CLABE__c: cob.clabe,
+            // Categoría de la carátula (colectivos: "00 JUBILADOS"); el sitio de empresas la usa para distinguir pólizas.
+            Categoria__c: d.categoria ? String(d.categoria).replace(/\s+/g, ' ').trim().substring(0, 255) : null,
             PolicyDescription: esAuto && descripcionAuto ? conPlan(descripcionAuto).substring(0, 255) : descripcionCorta
         };
+        return map;
+    }
 
+    // Prellena los campos del formulario con el JSON devuelto por la IA.
+    fillForm(d) {
+        if (!d) { return; }
+        const map = this.camposDesdeDatos(d);
         const fields = this.template.querySelectorAll('lightning-input-field');
         console.log('PolicyCreator::: campos encontrados en el formulario =', fields.length);
         if (!fields.length) {
@@ -1211,6 +2065,7 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
             const detail = await getOpportunityDetails({ opportunityId: this.opportunityId });
             const o = (detail && detail.opportunity) || {};
             this.oppStage = o.StageName || '';
+            this.tipoContratacion = o.Tipo_Contratacion__c || '';
             if (!this.readOnly && this.isEtapaBloqueada(o.StageName)) {
                 this.readOnly = true;
                 if (this.policyId) { this.loadRegistrosPoliza(); }
@@ -1444,6 +2299,7 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
 
     // Recalcula el Term Premium al cambiar la prima total o la frecuencia.
     handlePremiumChange(event) {
+        this.handleCampoCambio();
         const campo = event.target.fieldName;
         const valor = event.detail ? event.detail.value : event.target.value;
         const gwp = campo === 'GrossWrittenPremium' ? valor : this._getFieldValue('GrossWrittenPremium');
@@ -1470,6 +2326,48 @@ export default class PolicyCreator extends NavigationMixin(LightningElement) {
     }
 
     showToast(title, message, variant) {
+        // Carga masiva: los avisos se guardan en el resultado del PDF en lugar de mostrarse.
+        if (this._masivo) {
+            if (variant !== 'success') { this._masivo.mensajes.push(`${title}: ${message}`); }
+            return;
+        }
         this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+    }
+
+    // ----- Carga masiva (pestaña Carga masiva de pólizas) -----
+
+    /**
+     * Procesa un PDF de carátula con el mismo flujo que la carga manual (sin oportunidad), sin preguntas ni revisión
+     * a mano: crea la póliza o, si ya existe con el mismo número y vigencia, la actualiza.
+     * @param file PDF (File)
+     * @return {estado: 'creada'|'actualizada'|'error', policyId, numero, mensajes}
+     */
+    @api
+    async procesarPdf(file) {
+        await this.esperarListo();
+        if (!this.isPdfJsLoaded || !this._formListo) {
+            return { estado: 'error', policyId: null, numero: null, mensajes: ['El formulario o el lector de PDF no cargaron.'] };
+        }
+        return new Promise((resolve) => {
+            this._masivo = { resolve, mensajes: [], numero: null, existente: false };
+            this.handleFileSelected({ target: { files: [file] } });
+        });
+    }
+
+    // Espera (hasta ~20 s) a que estén listos el lector de PDF y el formulario de la póliza nueva.
+    async esperarListo() {
+        for (let i = 0; i < 100 && !(this.isPdfJsLoaded && !this.loading && this._formListo); i++) {
+            // eslint-disable-next-line @lwc/lwc/no-async-operation
+            await new Promise((r) => { setTimeout(r, 200); });
+        }
+    }
+
+    // Entrega el resultado del PDF en proceso (una sola vez).
+    terminarMasivo(estado, mensaje) {
+        const m = this._masivo;
+        if (!m) { return; }
+        this._masivo = null;
+        if (mensaje) { m.mensajes.push(mensaje); }
+        m.resolve({ estado, policyId: this.policyId || null, numero: m.numero, mensajes: m.mensajes });
     }
 }

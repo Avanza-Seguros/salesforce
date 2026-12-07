@@ -70,6 +70,10 @@
             </layoutItems>
             <layoutItems>
                 <behavior>Edit</behavior>
+                <field>Clabe__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
                 <field>SubmittedDate</field>
             </layoutItems>
         </layoutColumns>
@@ -132,6 +136,12 @@
         <fields>DiagnosticCode</fields>
         <fields>ServiceCode</fields>
         <relatedList>PaymentRequestLines</relatedList>
+    </relatedLists>
+    <relatedLists>
+        <fields>Name</fields>
+        <fields>Status</fields>
+        <fields>CreatedDate</fields>
+        <relatedList>DocumentChecklistItem.Solicitud_de_Pago__c</relatedList>
     </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showRunAssignmentRulesCheckbox>false</showRunAssignmentRulesCheckbox>

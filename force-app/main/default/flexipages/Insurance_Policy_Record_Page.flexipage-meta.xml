@@ -1,7 +1,8 @@
-<?xml version='1.0' encoding='UTF-8' ?>
+<?xml version="1.0" encoding="UTF-8"?>
 <FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
     <flexiPageRegions>
-        <itemInstances><fieldInstance>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>required</value>
@@ -9,7 +10,9 @@
                 <fieldItem>Record.Name</fieldItem>
                 <identifier>RecordNameField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -17,7 +20,9 @@
                 <fieldItem>Record.Aseguradora__c</fieldItem>
                 <identifier>RecordAseguradora_cField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -25,7 +30,9 @@
                 <fieldItem>Record.Ramo__c</fieldItem>
                 <identifier>RecordRamo_cField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -33,7 +40,9 @@
                 <fieldItem>Record.ProductId</fieldItem>
                 <identifier>RecordProductIdField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>required</value>
@@ -41,12 +50,19 @@
                 <fieldItem>Record.NameInsuredId</fieldItem>
                 <identifier>RecordNameInsuredIdField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance><fieldInstanceProperties
-				><name>uiBehavior</name><value
-					>none</value></fieldInstanceProperties><fieldItem
-				>Record.insuredAssetDescription__c</fieldItem><identifier
-				>RecordinsuredAssetDescription_cField</identifier></fieldInstance></itemInstances><itemInstances
-		><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.insuredAssetDescription__c</fieldItem>
+                <identifier>RecordinsuredAssetDescription_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -54,11 +70,13 @@
                 <fieldItem>Record.Status</fieldItem>
                 <identifier>RecordStatusField</identifier>
             </fieldInstance>
-        </itemInstances><name>Facet-39292045-b64d-45de-a3b9-1c2dfecd45da</name>
+        </itemInstances>
+        <name>Facet-39292045-b64d-45de-a3b9-1c2dfecd45da</name>
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
-        <itemInstances><fieldInstance>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -66,7 +84,9 @@
                 <fieldItem>Record.EffectiveDate</fieldItem>
                 <identifier>RecordEffectiveDateField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -74,7 +94,9 @@
                 <fieldItem>Record.ExpirationDate</fieldItem>
                 <identifier>RecordExpirationDateField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -82,27 +104,42 @@
                 <fieldItem>Record.SourceOpportunityId</fieldItem>
                 <identifier>RecordSourceOpportunityIdField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
                 </fieldInstanceProperties>
                 <fieldItem>Record.CancellationDate</fieldItem>
                 <identifier>RecordCancellationDateField</identifier>
-            <visibilityRule><criteria><leftValue
-						>{!Record.Status}</leftValue><operator>EQUAL</operator><rightValue
-						>Cancelado</rightValue></criteria></visibilityRule></fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+                <visibilityRule>
+                    <criteria>
+                        <leftValue>{!Record.Status}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Cancelado</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
                 </fieldInstanceProperties>
                 <fieldItem>Record.CancellationReason</fieldItem>
                 <identifier>RecordCancellationReasonField</identifier>
-            <visibilityRule><criteria><leftValue
-						>{!Record.Status}</leftValue><operator>EQUAL</operator><rightValue
-						>Cancelado</rightValue></criteria></visibilityRule></fieldInstance>
-        </itemInstances><name>Facet-2607cf9d-4aa4-4eba-81d4-75d73e45c534</name>
+                <visibilityRule>
+                    <criteria>
+                        <leftValue>{!Record.Status}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Cancelado</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </fieldInstance>
+        </itemInstances>
+        <name>Facet-2607cf9d-4aa4-4eba-81d4-75d73e45c534</name>
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
@@ -144,6 +181,26 @@
             <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.Moneda__c</fieldItem>
+                <identifier>RecordMoneda_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>readonly</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.premiumAmountMxn__c</fieldItem>
+                <identifier>RecordpremiumAmountMxn_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
                     <value>required</value>
                 </fieldInstanceProperties>
                 <fieldItem>Record.PremiumFrequency</fieldItem>
@@ -158,6 +215,16 @@
                 </fieldInstanceProperties>
                 <fieldItem>Record.PaymentDueDate</fieldItem>
                 <identifier>RecordPaymentDueDateField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.premiumPaymentEndDate__c</fieldItem>
+                <identifier>RecordpremiumPaymentEndDate_cField</identifier>
             </fieldInstance>
         </itemInstances>
         <itemInstances>
@@ -260,16 +327,6 @@
                     <name>uiBehavior</name>
                     <value>none</value>
                 </fieldInstanceProperties>
-                <fieldItem>Record.Moneda__c</fieldItem>
-                <identifier>RecordMoneda_cField</identifier>
-            </fieldInstance>
-        </itemInstances>
-        <itemInstances>
-            <fieldInstance>
-                <fieldInstanceProperties>
-                    <name>uiBehavior</name>
-                    <value>none</value>
-                </fieldInstanceProperties>
                 <fieldItem>Record.StandardPremiumAmount</fieldItem>
                 <identifier>RecordStandardPremiumAmountField</identifier>
             </fieldInstance>
@@ -312,7 +369,8 @@
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
-        <itemInstances><fieldInstance>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -320,7 +378,9 @@
                 <fieldItem>Record.SaleDate</fieldItem>
                 <identifier>RecordSaleDateField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -328,7 +388,19 @@
                 <fieldItem>Record.PriorPolicyId</fieldItem>
                 <identifier>RecordPriorPolicyIdField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>readonly</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.nextPolicy__c</fieldItem>
+                <identifier>RecordnextPolicy_cField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -336,11 +408,13 @@
                 <fieldItem>Record.OriginalPolicyId</fieldItem>
                 <identifier>RecordOriginalPolicyIdField</identifier>
             </fieldInstance>
-        </itemInstances><name>Facet-f3bba2f8-ab6c-47b5-bc63-c5d2c3ab1a3c</name>
+        </itemInstances>
+        <name>Facet-f3bba2f8-ab6c-47b5-bc63-c5d2c3ab1a3c</name>
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
-        <itemInstances><fieldInstance>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -348,7 +422,9 @@
                 <fieldItem>Record.RenewedFromPolicyId</fieldItem>
                 <identifier>RecordRenewedFromPolicyIdField</identifier>
             </fieldInstance>
-        </itemInstances><itemInstances><fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
                     <value>none</value>
@@ -356,7 +432,8 @@
                 <fieldItem>Record.ReferencePolicyNumber</fieldItem>
                 <identifier>RecordReferencePolicyNumberField</identifier>
             </fieldInstance>
-        </itemInstances><name>Facet-6d2714f4-0665-4b1d-8112-ffb132ebf313</name>
+        </itemInstances>
+        <name>Facet-6d2714f4-0665-4b1d-8112-ffb132ebf313</name>
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
@@ -741,6 +818,66 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>policyTerms</componentName>
+                <identifier>c_policyTerms</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-vigencias-poliza</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>movimientosColectivo</componentName>
+                <identifier>c_movimientosColectivo</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-7b1c2e44-asegurados-colectivos</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>movimientosColectivo</componentName>
+                <identifier>c_movimientosColectivo_vehiculos</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-7b1c2e44-vehiculos-colectivos</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>movimientosColectivo</componentName>
+                <identifier>c_movimientosColectivo_ubicaciones</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-7b1c2e44-ubicaciones-colectivos</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>participantesPoliza</componentName>
+                <identifier>c_participantesPoliza</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-7b1c2e45-participantes-poliza</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>siniestrosPoliza</componentName>
+                <identifier>c_siniestrosPoliza</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>Facet-7b1c2e46-siniestros-poliza</name>
+        <type>Facet</type>
+    </flexiPageRegions>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
                 <componentInstanceProperties>
                     <name>relatedListComponentOverride</name>
                     <value>ADVGRID</value>
@@ -758,36 +895,6 @@
             </componentInstance>
         </itemInstances>
         <name>Facet-ee91a41c-1ee2-4447-9aaa-6c6b438c4d12</name>
-        <type>Facet</type>
-    </flexiPageRegions>
-    <flexiPageRegions>
-        <itemInstances>
-            <componentInstance>
-                <componentName>movimientosColectivo</componentName>
-                <identifier>c_movimientosColectivo</identifier>
-            </componentInstance>
-        </itemInstances>
-        <name>Facet-7b1c2e44-asegurados-colectivos</name>
-        <type>Facet</type>
-    </flexiPageRegions>
-    <flexiPageRegions>
-        <itemInstances>
-            <componentInstance>
-                <componentName>participantesPoliza</componentName>
-                <identifier>c_participantesPoliza</identifier>
-            </componentInstance>
-        </itemInstances>
-        <name>Facet-7b1c2e45-participantes-poliza</name>
-        <type>Facet</type>
-    </flexiPageRegions>
-    <flexiPageRegions>
-        <itemInstances>
-            <componentInstance>
-                <componentName>policyTerms</componentName>
-                <identifier>c_policyTerms</identifier>
-            </componentInstance>
-        </itemInstances>
-        <name>Facet-vigencias-poliza</name>
         <type>Facet</type>
     </flexiPageRegions>
     <flexiPageRegions>
@@ -845,10 +952,76 @@
                 </componentInstanceProperties>
                 <componentInstanceProperties>
                     <name>title</name>
-                    <value>Asegurados / Vehículos / Ubicaciones</value>
+                    <value>Asegurados</value>
                 </componentInstanceProperties>
                 <componentName>flexipage:tab</componentName>
                 <identifier>flexipage_tab4</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 AND 2 AND 3</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Ramo__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>Automoviles</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Ramo__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>Danos</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Ramo__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>Empresarial</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-7b1c2e44-vehiculos-colectivos</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>Vehículos</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_tab4_vehiculos</identifier>
+                <visibilityRule>
+                    <criteria>
+                        <leftValue>{!Record.Ramo__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Automoviles</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-7b1c2e44-ubicaciones-colectivos</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>Ubicaciones</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_tab4_ubicaciones</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Ramo__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Danos</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Ramo__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Empresarial</rightValue>
+                    </criteria>
+                </visibilityRule>
             </componentInstance>
         </itemInstances>
         <itemInstances>
@@ -863,6 +1036,20 @@
                 </componentInstanceProperties>
                 <componentName>flexipage:tab</componentName>
                 <identifier>flexipage_tab5</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>body</name>
+                    <value>Facet-7b1c2e46-siniestros-poliza</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>title</name>
+                    <value>Siniestros</value>
+                </componentInstanceProperties>
+                <componentName>flexipage:tab</componentName>
+                <identifier>flexipage_tab_siniestros</identifier>
             </componentInstance>
         </itemInstances>
         <itemInstances>
@@ -920,6 +1107,15 @@
                         </valueListItems>
                         <valueListItems>
                             <value>InsurancePolicy.Enviar_Correo</value>
+                        </valueListItems>
+                        <valueListItems>
+                            <value>InsurancePolicy.Aviso_Renovacion</value>
+                        </valueListItems>
+                        <valueListItems>
+                            <value>Share</value>
+                        </valueListItems>
+                        <valueListItems>
+                            <value>ChangeOwnerOne</value>
                         </valueListItems>
                     </valueList>
                 </componentInstanceProperties>

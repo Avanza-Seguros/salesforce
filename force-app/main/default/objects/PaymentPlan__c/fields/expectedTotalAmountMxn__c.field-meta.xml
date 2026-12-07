@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>expectedTotalAmountMxn__c</fullName>
+    <description>Importe total esperado del plan en pesos al tipo de hoy (Tipo de cambio vigente); el mismo si el plan está en pesos. Vacío si no hay tipo.</description>
+    <formula>expectedTotalAmount__c * CASE(policyCurrency__c, &apos;UDI&apos;, $Setup.ExchangeRateToday__c.UDI__c, &apos;USD&apos;, $Setup.ExchangeRateToday__c.USD__c, 1)</formula>
+    <inlineHelpText>El importe del plan en pesos, al tipo de hoy.</inlineHelpText>
+    <label>Importe total esperado en pesos</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

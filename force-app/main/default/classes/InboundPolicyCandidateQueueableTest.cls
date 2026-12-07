@@ -19,6 +19,7 @@ private class InboundPolicyCandidateQueueableTest {
 	static void assignsUniquePolicyMatchByPolicyNumber() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-CANDIDATE-001',
 			PolicyName = 'Test Policy',
 			NameInsuredId = accountId,
@@ -78,6 +79,7 @@ private class InboundPolicyCandidateQueueableTest {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		insert new List<InsurancePolicy>{
 			new InsurancePolicy(
+				Moneda__c = 'MXN',
 				Name = 'POL-AMBIGUA-001',
 				PolicyName = 'Test A',
 				NameInsuredId = accountId,
@@ -87,6 +89,7 @@ private class InboundPolicyCandidateQueueableTest {
 				PaymentDueDate = Date.today()
 			),
 			new InsurancePolicy(
+				Moneda__c = 'MXN',
 				Name = 'POL-AMBIGUA-001',
 				PolicyName = 'Test B',
 				NameInsuredId = accountId,
@@ -124,6 +127,7 @@ private class InboundPolicyCandidateQueueableTest {
 		// la poliza existiera. La aseguradora puede cobrar sobre una poliza cancelada.
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy cancelled = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-CANCELADA-001',
 			PolicyName = 'Cancelled',
 			NameInsuredId = accountId,
@@ -161,6 +165,7 @@ private class InboundPolicyCandidateQueueableTest {
 	static void findsExpiredPolicy() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy expired = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-VENCIDA-001',
 			PolicyName = 'Expired',
 			NameInsuredId = accountId,
@@ -199,6 +204,7 @@ private class InboundPolicyCandidateQueueableTest {
 		// contiene la fecha del recibo, no la que tenga mejor estado.
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy firstTerm = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-RENOV-001',
 			PolicyName = 'Vigencia 2025',
 			NameInsuredId = accountId,
@@ -207,6 +213,7 @@ private class InboundPolicyCandidateQueueableTest {
 			ExpirationDate = Datetime.newInstance(2025, 12, 31, 0, 0, 0)
 		);
 		InsurancePolicy secondTerm = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-RENOV-001',
 			PolicyName = 'Vigencia 2026',
 			NameInsuredId = accountId,
@@ -250,6 +257,7 @@ private class InboundPolicyCandidateQueueableTest {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		insert new List<InsurancePolicy>{
 			new InsurancePolicy(
+				Moneda__c = 'MXN',
 				Name = 'POL-RENOV-002',
 				PolicyName = 'Vigencia 2025',
 				NameInsuredId = accountId,
@@ -258,6 +266,7 @@ private class InboundPolicyCandidateQueueableTest {
 				ExpirationDate = Datetime.newInstance(2025, 12, 31, 0, 0, 0)
 			),
 			new InsurancePolicy(
+				Moneda__c = 'MXN',
 				Name = 'POL-RENOV-002',
 				PolicyName = 'Vigencia 2026',
 				NameInsuredId = accountId,
@@ -381,6 +390,7 @@ private class InboundPolicyCandidateQueueableTest {
 	static void setsNullCandidatesOnException() {
 		Id accountId = CollectionsTestDataFactory.getDefaultInsuredAccountId();
 		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = 'MXN',
 			Name = 'POL-EXCEPTION-001',
 			PolicyName = 'Test',
 			NameInsuredId = accountId,
@@ -414,6 +424,83 @@ private class InboundPolicyCandidateQueueableTest {
 		Assert.areEqual('Normalizado', inbound.inboundStatus__c);
 		Assert.isNull(inbound.candidatePolicy__c);
 		Assert.isNull(inbound.candidateInstallment__c);
+	}
+
+	@IsTest
+	static void holdsPaymentInAnotherCurrencyForReview() {
+		InsurancePolicy policy = insertPolicyIn('POL-MONEDA-001', 'UDI');
+		InboundInsurancePayment__c inbound = createNormalizedInbound('EXT-PC-MON-1', 'POL-MONEDA-001', null, null);
+		inbound.sourceCurrency__c = 'USD';
+		update inbound;
+
+		Test.startTest();
+		System.enqueueJob(new InboundPolicyCandidateQueueable(new Set<Id>{ inbound.Id }));
+		Test.stopTest();
+
+		inbound = [
+			SELECT candidatePolicy__c, inboundStatus__c, manualReviewRequired__c, manualReviewReason__c
+			FROM InboundInsurancePayment__c
+			WHERE Id = :inbound.Id
+		];
+		Assert.areEqual(policy.Id, inbound.candidatePolicy__c);
+		Assert.areEqual('Revision Manual', inbound.inboundStatus__c);
+		Assert.isTrue(inbound.manualReviewRequired__c);
+		Assert.isTrue(inbound.manualReviewReason__c.startsWith('Moneda distinta'), inbound.manualReviewReason__c);
+		Assert.isTrue(inbound.manualReviewReason__c.contains('USD') && inbound.manualReviewReason__c.contains('UDI'));
+		Assert.areEqual(
+			1,
+			[SELECT COUNT() FROM PaymentReconciliation__c WHERE inboundPayment__c = :inbound.Id],
+			'Queda su conciliación para que una persona la apruebe o la rechace.'
+		);
+		Assert.areEqual(
+			1,
+			[SELECT COUNT() FROM AppLog__c WHERE eventCode__c = :CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH]
+		);
+	}
+
+	@IsTest
+	static void equivalentOrMissingCurrencyIsNotHeld() {
+		insertPolicyIn('POL-MONEDA-002', 'UDI');
+		InboundInsurancePayment__c sameWritten = createNormalizedInbound('EXT-PC-MON-2', 'POL-MONEDA-002', null, null);
+		sameWritten.sourceCurrency__c = 'MXV';
+		InboundInsurancePayment__c withoutCurrency = createNormalizedInbound('EXT-PC-MON-3', 'POL-MONEDA-002', null, null);
+		update sameWritten;
+
+		Test.startTest();
+		System.enqueueJob(
+			new InboundPolicyCandidateQueueable(new Set<Id>{ sameWritten.Id, withoutCurrency.Id })
+		);
+		Test.stopTest();
+
+		for (InboundInsurancePayment__c rec : [
+			SELECT manualReviewReason__c
+			FROM InboundInsurancePayment__c
+			WHERE Id IN :new Set<Id>{ sameWritten.Id, withoutCurrency.Id }
+		]) {
+			Assert.isTrue(
+				rec.manualReviewReason__c == null || !rec.manualReviewReason__c.startsWith('Moneda distinta'),
+				'MXV es UDI, y un pago sin moneda se toma en la de la póliza.'
+			);
+		}
+		Assert.areEqual(
+			0,
+			[SELECT COUNT() FROM AppLog__c WHERE eventCode__c = :CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH]
+		);
+	}
+
+	private static InsurancePolicy insertPolicyIn(String policyNumber, String currencyCode) {
+		InsurancePolicy policy = new InsurancePolicy(
+			Moneda__c = currencyCode,
+			Name = policyNumber,
+			PolicyName = 'Moneda',
+			NameInsuredId = CollectionsTestDataFactory.getDefaultInsuredAccountId(),
+			Status = 'Vigente',
+			PremiumAmount = 1000,
+			PremiumFrequency = 'Mensual',
+			PaymentDueDate = Date.today()
+		);
+		insert policy;
+		return policy;
 	}
 
 	private static InboundInsurancePayment__c createNormalizedInbound(

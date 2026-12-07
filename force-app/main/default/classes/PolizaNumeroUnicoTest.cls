@@ -44,7 +44,7 @@ private class PolizaNumeroUnicoTest {
 	static InsurancePolicy poliza(Id cuenta, String numero) {
 		// Las reglas de pólizas solo aplican en las pruebas que lo piden.
 		PolizaNumeroUnico.aplicarEnPruebas = true;
-		InsurancePolicy p = new InsurancePolicy(Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
+		InsurancePolicy p = new InsurancePolicy(Moneda__c = 'MXN', Name = numero, NameInsuredId = cuenta, Status = 'Inicial',
 			PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30), SourceOpportunityId = oportunidad(cuenta),
 			EffectiveDate = VIGENCIA);
 		// Datos que exige la validación del org para activar la póliza.
@@ -112,11 +112,119 @@ private class PolizaNumeroUnicoTest {
 	}
 
 	/**
+	 * @creation date: 13/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Una póliza registrada antes de la regla (sin llave) también cuenta: no se puede emitir otra con
+	 * el mismo número y la misma vigencia.
+	 * @return void
+	 */
+	@isTest
+	static void testPolizaSinLlaveTambienCuenta() {
+		Account acc = new Account(Name = 'Cuenta Póliza Sin Llave');
+		insert acc;
+		InsurancePolicy vieja = poliza(acc.Id, '0971568955');
+		PolizaNumeroUnico.aplicarEnPruebas = false;   // como si se hubiera creado antes de la regla
+		insert vieja;
+		System.assertEquals(null, [SELECT numeroPolizaUnico__c FROM InsurancePolicy WHERE Id = :vieja.Id].numeroPolizaUnico__c);
+
+		System.assert(PolizaNumeroUnico.validarNumeroPoliza('0971568955', '2026-01-01', null).contains('Ya existe una póliza'));
+		System.assertEquals(null, PolizaNumeroUnico.validarNumeroPoliza('0971568955', '2027-01-01', null), 'Otra vigencia está libre');
+		System.assertEquals(vieja.Id, PolizaNumeroUnico.polizaExistente('0971568955', '2026-01-01', null).get('policyId'));
+		Database.SaveResult r = Database.insert(poliza(acc.Id, '0971568955'), false);
+		System.assert(!r.isSuccess(), 'Debe rechazar la nueva con el mismo número y vigencia');
+	}
+
+	/**
+	 * @creation date: 17/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Carga masiva: las pólizas migradas sin llave con espacios en el número ("GE 44021349") y las que
+	 * guardaron la llave con ceros a la izquierda también cuentan, y se rechaza la carátula con el mismo número y
+	 * vigencia escrito de otra forma.
+	 * @return void
+	 */
+	@isTest
+	static void testEspaciosYCerosNoDuplican() {
+		Account acc = new Account(Name = 'Cuenta Póliza Migrada');
+		insert acc;
+		InsurancePolicy conEspacio = poliza(acc.Id, 'GE 44021349');
+		InsurancePolicy conCeros = poliza(acc.Id, '00000536096571');
+		conCeros.numeroPolizaUnico__c = '00000536096571|2026-01-01';   // llave armada antes de quitar los ceros
+		PolizaNumeroUnico.aplicarEnPruebas = false;   // como si se hubieran migrado antes de la regla
+		insert new List<InsurancePolicy>{ conEspacio, conCeros };
+
+		Test.startTest();
+		Map<String, Object> chubb = PolizaNumeroUnico.polizaExistente('GE 44021349', '2026-01-01', null);
+		Map<String, Object> gnp = PolizaNumeroUnico.polizaExistente('536096571', '2026-01-01', null);
+		Database.SaveResult r1 = Database.insert(poliza(acc.Id, 'GE44021349'), false);
+		Database.SaveResult r2 = Database.insert(poliza(acc.Id, '536096571'), false);
+		Test.stopTest();
+		System.assertEquals(conEspacio.Id, chubb.get('policyId'), 'Encuentra la migrada con espacios');
+		System.assertEquals(conCeros.Id, gnp.get('policyId'), 'Encuentra la de llave con ceros');
+		System.assert(!r1.isSuccess(), 'Rechaza el mismo número sin espacio');
+		System.assert(!r2.isSuccess(), 'Rechaza el mismo número sin ceros');
+		System.assertEquals(null, PolizaNumeroUnico.validarNumeroPoliza('536096571', '2027-01-01', null), 'Otra vigencia está libre');
+	}
+
+	/**
+	 * @creation date: 10/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Emisión de colectivos: localiza la póliza existente (mismo número y vigencia) para complementarla.
+	 * @return void
+	 */
+	@isTest
+	static void testPolizaExistente() {
+		Account acc = new Account(Name = 'Cuenta Póliza Existente');
+		insert acc;
+		InsurancePolicy p = poliza(acc.Id, 'COL-777');
+		insert p;
+		Test.startTest();
+		Map<String, Object> encontrada = PolizaNumeroUnico.polizaExistente(' col-777 ', '2026-01-01', null);
+		Map<String, Object> propia = PolizaNumeroUnico.polizaExistente('COL-777', '2026-01-01', p.Id);
+		Map<String, Object> otraVigencia = PolizaNumeroUnico.polizaExistente('COL-777', '2027-01-01', null);
+		Map<String, Object> sinNumero = PolizaNumeroUnico.polizaExistente(null, null, null);
+		Test.stopTest();
+		System.assertEquals(p.Id, encontrada.get('policyId'), 'Encuentra la póliza con el mismo número y vigencia');
+		System.assertEquals(oportunidad(acc.Id), encontrada.get('oportunidadId'));
+		System.assert(propia.isEmpty(), 'La póliza que se edita no cuenta');
+		System.assert(otraVigencia.isEmpty(), 'Otra vigencia es otra póliza');
+		System.assert(sinNumero.isEmpty());
+	}
+
+	/**
 	 * @creation date: 02/10/2026
 	 * @author: Sergio Uribe Toledo - Volestra
 	 * @description: Valida que una póliza sin oportunidad se pueda guardar y que también reciba su llave única.
 	 * @return void
 	 */
+	/**
+	 * @creation date: 26/11/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: Póliza de un endoso: la del número vigente en la fecha del endoso (con ceros a la izquierda o no);
+	 * con una repetida, la que empezó primero; fuera de vigencia o con otro número, ninguna.
+	 * @return void
+	 */
+	@isTest
+	static void testPolizaDeEndoso() {
+		Account cuenta = new Account(Name = 'Cliente Endoso');
+		insert cuenta;
+		InsurancePolicy original = poliza(cuenta.Id, '0971582235');
+		original.ExpirationDate = VIGENCIA.addYears(1);
+		InsurancePolicy repetida = poliza(cuenta.Id, '971582235');
+		repetida.EffectiveDate = VIGENCIA.addMonths(2);
+		repetida.ExpirationDate = VIGENCIA.addYears(1);
+		insert new List<InsurancePolicy>{ original, repetida };
+		Test.startTest();
+		Map<String, Object> r = PolizaNumeroUnico.polizaDeEndoso('0971582235', '2026-03-15');
+		Map<String, Object> sinFecha = PolizaNumeroUnico.polizaDeEndoso('0971582235', null);
+		Map<String, Object> fuera = PolizaNumeroUnico.polizaDeEndoso('0971582235', '2028-01-01');
+		Map<String, Object> otra = PolizaNumeroUnico.polizaDeEndoso('0971582236', '2026-03-15');
+		Test.stopTest();
+		System.assertEquals(original.Id, r.get('policyId'), 'La que empezó primero');
+		System.assertEquals(repetida.Id, sinFecha.get('policyId'), 'Sin fecha, la más reciente');
+		System.assert(fuera.isEmpty(), 'Fuera de vigencia');
+		System.assert(otra.isEmpty(), 'Otro número');
+	}
+
 	@isTest
 	static void testPolizaSinOportunidad() {
 		Account acc = new Account(Name = 'Cuenta Sin Oportunidad');
@@ -139,6 +247,8 @@ private class PolizaNumeroUnicoTest {
 	static void testNormalizar() {
 		System.assertEquals('ABC123', PolizaNumeroUnico.normalizar(' abc 123 '));
 		System.assertEquals(null, PolizaNumeroUnico.normalizar('  '));
+		System.assertEquals('536096571', PolizaNumeroUnico.normalizar('00000536096571'));
+		System.assertEquals('0', PolizaNumeroUnico.normalizar('000'));
 		System.assertEquals('ABC123|2026-03-05', PolizaNumeroUnico.llave('abc 123', Date.newInstance(2026, 3, 5)));
 		System.assertEquals('ABC123|', PolizaNumeroUnico.llave('abc 123', null));
 		System.assertEquals(null, PolizaNumeroUnico.llave(null, Date.today()));
