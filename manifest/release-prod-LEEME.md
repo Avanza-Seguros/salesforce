@@ -316,6 +316,13 @@ Lo que trajeron:
   - **Cupo de correos:** el límite diario de 5,000 se cuenta por día GMT, así que a las 02:00 ya empezó un día nuevo.
   - **En DEV y UAT** está en borrador: ahí esas cuentas no existen.
   - **Manifiestos:** se agregó el flujo. `release-prod.xml` tiene 705 componentes y `validar-uat.xml` 699.
+- **Desplegado el 07/12/2026: archivos de los dependientes en «Adjuntar documentos».** En GMG-27887 los CERT y TARJ de dos dependientes (Julián Jáquez y Kael Muñoz) no se veían, y se subieron tres veces.
+  - **Causa 1:** el PDF de un dependiente trae el RFC de su titular, y la detección por contenido mandaba el archivo solo al titular aunque el nombre del archivo fuera del dependiente. Ahora, si el nombre del archivo y el contenido señalan a personas de la misma familia, manda el nombre del archivo (`detectar` y `mismaFamilia` en `movimientosColectivo`). El texto de la ventana ya no dice que solo se adjunta a titulares.
+  - **Causa 2:** `contarArchivos` (`MovimientosColectivoController`) leía los archivos con `LIMIT 2000`, y además ContentDocumentLink solo responde por los primeros 2000 Ids de un `IN`. En GMG-27887 (2,480 asegurados y 1,311 contactos, unos 4,970 enlaces) solo 2,000 asegurados mostraban su clip. Ahora consulta por bloques de 1000 Ids, solo con los Ids de los documentos: 2,477 de 2,480 muestran archivos (CPU 1.3 s, heap 2.9 MB).
+  - **PROD:** validación `0AfUn000001SPZBKA4`, Quick Deploy `0AfUn000001SPcPKAW` (la clase y el LWC, 35 de 35 pruebas). Después, validación `0AfUn000001SPe1KAG` y Quick Deploy `0AfUn000001SPhFKAW` (la clase con los bloques, 35 de 35 pruebas). Antes, PROD tenía la clase y el LWC iguales a la rama; respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-07-antes-de-archivos-dependientes`.
+  - **DEV** (`0AfVE00000Qoop30AB`, `0AfVE00000QopwP0AR`) **y UAT** (`0AfcU00000Ca7GzSAJ`, `0AfcU00000Ca7iPSAR`): lo mismo, con 35 de 35 pruebas.
+  - **Datos en PROD:** se ligó el CERT de Julián (`069Un00000i29p3IAA`) a su registro (`0aoUn000001f1VpIAI`) y la TARJ de Kael (`069Un00000i26rEIAQ`) al suyo (`0aoUn000001f1VqIAI`). Quedan las copias de los tres intentos en los titulares Ricardo Jáquez y Luis Enrique Muñoz, y tres «0000102614_GMG-27887_Listado» en la póliza: no se borraron.
+  - **Falta:** `ParticipantesPolizaController.archivosDe` (pestaña Participantes) tiene el mismo `LIMIT 2000` y el mismo `IN`.
 
 Los manifiestos suman los 40 componentes nuevos y cambian `Empresas/Bienvenida_GMM` por `Empresas/Bienvenida_GMM_Foxconn`. Quedan así:
 

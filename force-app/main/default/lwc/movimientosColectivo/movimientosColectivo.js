@@ -1551,7 +1551,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const { mejor } = this.mejorPersona(hallados);
         return { personaId: mejor ? mejor.m.id : null };
     }
-    // Por el nombre del archivo y por su contenido; si no coinciden, manda lo que dice el documento.
+    // Por el nombre del archivo y por su contenido; si no coinciden, manda lo que dice el documento, salvo dentro de una
+    // misma familia: el certificado o la tarjeta de un dependiente traen el RFC de su titular, y el nombre del archivo
+    // («0000102614_CERT_JAQUEZRUIZVELASCOJULIAN ANDRE_...») dice de qué integrante es.
     detectar(nombreArchivo, contenido) {
         const porNombre = this.detectarPersona(nombreArchivo);
         if (!contenido) { return porNombre; }
@@ -1559,7 +1561,15 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         if (contenido.listado) { return { id: null, como: 'Listado del movimiento' }; }
         if (!contenido.personaId) { return porNombre; }
         if (porNombre.id === contenido.personaId) { return { id: porNombre.id, como: `${porNombre.como} y contenido` }; }
+        if (porNombre.id && this.mismaFamilia(porNombre.id, contenido.personaId)) {
+            return { id: porNombre.id, como: `${porNombre.como} (el documento es de su familia)` };
+        }
         return { id: contenido.personaId, como: porNombre.id ? 'Por contenido (el nombre del archivo es de otra persona)' : 'Por contenido' };
+    }
+    mismaFamilia(a, b) {
+        const ma = this.miembros.find((m) => m.id === a);
+        const mb = this.miembros.find((m) => m.id === b);
+        return !!ma && !!mb && this.familiaDe(ma) === this.familiaDe(mb);
     }
     // El documento dice otra póliza.
     otraPoliza(contenido) {

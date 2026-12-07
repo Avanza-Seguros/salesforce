@@ -1608,6 +1608,9 @@ public inherited sharing class MovimientosColectivoController {
 	 * @description: Número de archivos por asegurado (de su contacto, su cuenta o el propio registro).
 	 * @param filas: asegurados con 'id', 'contactoId' y 'cuentaId'.
 	 */
+	// Registros por consulta de ContentDocumentLink (no responde por más de 2000 Ids a la vez).
+	@TestVisible private static final Integer BLOQUE_ENLACES = 1000;
+
 	private static void contarArchivos(List<Map<String, Object>> filas) {
 		Set<Id> ids = new Set<Id>();
 		for (Map<String, Object> f : filas) {
@@ -1615,13 +1618,27 @@ public inherited sharing class MovimientosColectivoController {
 				if (f.get(k) != null) { ids.add(Id.valueOf((String) f.get(k))); }
 			}
 		}
-		Map<Id, List<Map<String, Object>>> a = ParticipantesPolizaController.archivosDe(ids);
-		for (Map<String, Object> f : filas) {
-			List<Id> de = new List<Id>();
-			for (String k : new List<String>{ 'contactoId', 'cuentaId', 'id' }) {
-				if (f.get(k) != null) { de.add(Id.valueOf((String) f.get(k))); }
+		// Solo los Ids de los documentos, sin tope de filas y por bloques de registros: ContentDocumentLink solo responde por
+		// los primeros 2000 Ids de un IN, y en una póliza grande (2480 asegurados y sus contactos) a los demás no se les
+		// veía ningún archivo.
+		ids.remove(null);
+		List<Id> lista = new List<Id>(ids);
+		Map<Id, Set<Id>> docs = new Map<Id, Set<Id>>();
+		for (Integer i = 0; i < lista.size(); i += BLOQUE_ENLACES) {
+			List<Id> bloque = new List<Id>();
+			for (Integer k = i; k < Math.min(i + BLOQUE_ENLACES, lista.size()); k++) { bloque.add(lista[k]); }
+			for (ContentDocumentLink l : [SELECT LinkedEntityId, ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId IN :bloque]) {
+				if (!docs.containsKey(l.LinkedEntityId)) { docs.put(l.LinkedEntityId, new Set<Id>()); }
+				docs.get(l.LinkedEntityId).add(l.ContentDocumentId);
 			}
-			f.put('archivos', ParticipantesPolizaController.unirArchivos(a, de).size());
+		}
+		for (Map<String, Object> f : filas) {
+			Set<Id> suyos = new Set<Id>();
+			for (String k : new List<String>{ 'contactoId', 'cuentaId', 'id' }) {
+				Id i = f.get(k) == null ? null : Id.valueOf((String) f.get(k));
+				if (i != null && docs.containsKey(i)) { suyos.addAll(docs.get(i)); }
+			}
+			f.put('archivos', suyos.size());
 		}
 	}
 
