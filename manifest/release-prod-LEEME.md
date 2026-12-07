@@ -1,7 +1,7 @@
 # Liberación a PROD: Sitio de Empresas e Insurance Policy, sin Cobranza ni Claims
 
 - **Rama:** `release/prod-sitio-empresas`, hecha a partir de `Siniestros-en-Claims` en el commit `ae656d1`.
-- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 07/12/2026 tiene 721 (`validar-uat.xml`, 715): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, el flujo `Envio_Derecho_Conversion_Luxoft` y 15 de «Liga general para correos que reenvía el cliente» (**todavía no en PROD**).
+- **Manifiesto:** `manifest/release-prod.xml`, con API 68.0. Tenía 632 componentes en la liberación; desde el 07/12/2026 tiene 721 (`validar-uat.xml`, 715): 680 (674) con lo que se desplegó en PROD después (ver «Cambios en PROD después de la liberación»), 25 de «Respuestas a los botones de los correos», desplegado en PROD el 04/12/2026, el flujo `Envio_Derecho_Conversion_Luxoft` y 15 de «Liga general para correos que reenvía el cliente», desplegado en PROD el 07/12/2026.
 - **La rama es igual a PROD:** lo que se despliegue en PROD también se agrega aquí.
 - **Validado en PROD sin desplegar el 27/11/2026** (id `0AfUn000001S5KLKA0`): 729 componentes y 325 pruebas bien, con 90.3 % de cobertura.
 - **Desplegado en PROD el 27/11/2026, de 20:07 a 20:10** (Quick Deploy `0AfUn000001S5LxKAK`): los 729 componentes, sin errores. Ver «Despliegue en PROD».
@@ -372,7 +372,7 @@ Hecho el 04/12/2026. Luxoft (`Luxoft Mexico, S.A. de C.V.`, cuenta `0018a00001u6
 
 ## Liga general para correos que reenvía el cliente
 
-Hecho el 07/12/2026. **Desplegado en DEV** (`0AfVE00000Qon0A0AR`) **y en UAT** (`0AfcU00000CZrtnSAD`), con 10 de 10 pruebas en cada uno, más dos ajustes de la página y del controlador desplegados después en los dos. **No está en PROD.**
+Hecho el 07/12/2026. **Desplegado en DEV** (`0AfVE00000Qon0A0AR`) **y en UAT** (`0AfcU00000CZrtnSAD`), con 10 de 10 pruebas en cada uno, más dos ajustes de la página y del controlador desplegados después en los dos. **En PROD desde el 07/12/2026** (ver «PROD» al final de esta sección).
 
 Cambió la logística: Luxoft reenvía el derecho de conversión a sus empleados, así que el correo ya no lleva una liga personal. Además, Luxoft no tiene pólizas en Salesforce, así que no hay lista de empleados contra la cual comparar.
 
@@ -394,7 +394,8 @@ Cambió la logística: Luxoft reenvía el derecho de conversión a sus empleados
 - **Probado en el sitio de UAT** como invitado: formulario → correo de confirmación → Confirmar → respuesta e historial guardados. Los registros de prueba se borraron.
 - **DEV:** el correo de confirmación no sale porque el dominio de info@avanzaseguro.com no está verificado en ese sandbox («email address domain isn't verified»). Tampoco sale como administrador. En UAT sí sale.
 - **Permisos:** `Respuestas_Correo` da lectura a los dos campos nuevos y acceso a `RespuestaCorreoPlantilla` y a su clase. El usuario invitado no necesita nada nuevo: usa la misma página y la misma clase.
-- **Para PROD:**
-  - Desplegar los 15 componentes nuevos junto con lo que cambió: `RespuestaCorreoController` y su prueba, la página `RespuestaCorreo`, el formato, las vistas y el conjunto de permisos.
-  - Revisar que en PROD salgan correos desde el sitio con info@avanzaseguro.com.
-  - Descargar las dos plantillas y mandárselas a Luxoft.
+- **PROD (07/12/2026):** validación `0AfUn000001SPm5KAG` y Quick Deploy `0AfUn000001SPnhKAG`, 24 componentes y 10 de 10 pruebas (`RespuestaCorreoControllerTest`). Los 15 componentes nuevos y lo que cambió: `RespuestaCorreoController` y su prueba, la página `RespuestaCorreo`, el formato, las cuatro vistas y el conjunto de permisos. Se desplegó con el paquete de esos 24 componentes, no con `release-prod.xml`.
+  - **Antes:** PROD tenía esos componentes iguales a la versión previa de la rama. Solo difería el formato que Salesforce agrega al bajarlos: `viewAllFields` en el conjunto de permisos, y en el formato la etiqueta de sección y la sección de ligas personalizadas. Respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-07-antes-de-liga-general-luxoft`.
+  - **Revisado:** `PlantillaRespuestaGeneral` arma las dos plantillas con los botones a `https://avanzaseguro.my.site.com/empresas/RespuestaCorreo?c=Derecho_Conversion_Luxoft&o=…` (`&l=en` en inglés), sin marcas pendientes, solo con el costo de $507.81 y con imágenes que abren sin sesión. La página abre como invitado en español y en inglés. info@avanzaseguro.com está permitida para todos los perfiles.
+  - **Probado en PROD** el 07/12/2026 como invitado, con sergio.uribe@volestra.com y «Contratar»: formulario → correo de confirmación aceptado → Confirmar → respuesta, fecha e historial guardados, ligado a la cuenta de Luxoft. El registro de prueba se borró (papelera de reciclaje).
+  - **Falta:** descargar las dos plantillas en PROD y mandárselas a Luxoft.
