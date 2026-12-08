@@ -87,6 +87,8 @@
 				>PremiumFrequency</field></layoutItems><layoutItems><behavior
 				>Required</behavior><field
 				>PaymentDueDate</field></layoutItems><layoutItems><behavior
+				>Edit</behavior><field
+				>premiumPaymentEndDate__c</field></layoutItems><layoutItems><behavior
 				>Edit</behavior><field>Numero_Pagos__c</field></layoutItems><layoutItems
 			><behavior>Edit</behavior><field
 				>Primer_Pago__c</field></layoutItems><layoutItems><behavior

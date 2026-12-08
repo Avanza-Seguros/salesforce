@@ -28,10 +28,17 @@ private class ExchangeRateServiceTest {
 
 	@IsTest
 	static void aWeekendTakesTheRateOfTheLastBusinessDay() {
-		ExchangeRateService.Rate saturday = ExchangeRateService.rateOn('USD', SATURDAY);
+		ExchangeRateService.Rate saturday = ExchangeRateService.rateOn(
+			'USD',
+			SATURDAY
+		);
 
 		Assert.areEqual(17.50, saturday.value);
-		Assert.areEqual(FRIDAY, saturday.rateDate, 'Dice de qué día es el valor que usó');
+		Assert.areEqual(
+			FRIDAY,
+			saturday.rateDate,
+			'Dice de qué día es el valor que usó'
+		);
 	}
 
 	@IsTest
@@ -42,7 +49,10 @@ private class ExchangeRateServiceTest {
 
 	@IsTest
 	static void pesosAreWorthOne() {
-		ExchangeRateService.Rate pesos = ExchangeRateService.rateOn('MXN', SATURDAY);
+		ExchangeRateService.Rate pesos = ExchangeRateService.rateOn(
+			'MXN',
+			SATURDAY
+		);
 
 		Assert.areEqual(1, pesos.value);
 		Assert.areEqual(SATURDAY, pesos.rateDate);
@@ -61,20 +71,35 @@ private class ExchangeRateServiceTest {
 			),
 			'Un valor de hace más de un mes no es el tipo de ese día'
 		);
-		Assert.isNull(ExchangeRateService.rateOn('EUR', MONDAY), 'Moneda sin histórico');
+		Assert.isNull(
+			ExchangeRateService.rateOn('EUR', MONDAY),
+			'Moneda sin histórico'
+		);
 	}
 
 	@IsTest
 	static void manyDaysAreResolvedWithOneQuery() {
-		Set<Date> days = new Set<Date>{ FRIDAY, SATURDAY, MONDAY, FRIDAY.addDays(-1) };
+		Set<Date> days = new Set<Date>{
+			FRIDAY,
+			SATURDAY,
+			MONDAY,
+			FRIDAY.addDays(-1)
+		};
 
 		Test.startTest();
-		Map<Date, ExchangeRateService.Rate> rates = ExchangeRateService.ratesOn('USD', days);
+		Map<Date, ExchangeRateService.Rate> rates = ExchangeRateService.ratesOn(
+			'USD',
+			days
+		);
 		Integer queries = Limits.getQueries();
 		Test.stopTest();
 
 		Assert.areEqual(1, queries);
-		Assert.areEqual(3, rates.size(), 'El día anterior al histórico no tiene tipo');
+		Assert.areEqual(
+			3,
+			rates.size(),
+			'El día anterior al histórico no tiene tipo'
+		);
 		Assert.areEqual(17.50, rates.get(SATURDAY).value);
 		Assert.areEqual(17.80, rates.get(MONDAY).value);
 	}
@@ -93,17 +118,29 @@ private class ExchangeRateServiceTest {
 	@IsTest
 	static void aCurrencyWithoutValueKeepsThePreviousOne() {
 		ExchangeRateService.refreshToday(MONDAY);
-		delete [SELECT Id FROM Exchange_Rate_History__c WHERE CurrencyType__c = 'USD'];
+		delete [
+			SELECT Id
+			FROM Exchange_Rate_History__c
+			WHERE CurrencyType__c = 'USD'
+		];
 
 		ExchangeRateService.refreshToday(MONDAY.addDays(1));
 
 		ExchangeRateToday__c vigente = ExchangeRateToday__c.getOrgDefaults();
-		Assert.areEqual(17.80, vigente.USD__c, 'Sin dato nuevo, sigue el último conocido');
+		Assert.areEqual(
+			17.80,
+			vigente.USD__c,
+			'Sin dato nuevo, sigue el último conocido'
+		);
 		Assert.areEqual(MONDAY, vigente.USDDate__c);
 		Assert.areEqual(8.43, vigente.UDI__c);
 	}
 
-	private static Exchange_Rate_History__c rate(String currencyCode, Date day, Decimal value) {
+	private static Exchange_Rate_History__c rate(
+		String currencyCode,
+		Date day,
+		Decimal value
+	) {
 		return new Exchange_Rate_History__c(
 			CurrencyType__c = currencyCode,
 			RateDate__c = day,

@@ -1,13 +1,34 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <customPermissions>
         <enabled>true</enabled>
         <name>Carga_Masiva_Handle</name>
     </customPermissions>
-    <description>Para quien carga la cartera de Handle: escribe sus llaves, origen y datos deducidos, y activa el interruptor de carga (los triggers no rehacen planes ni crean cuotas con sus cambios). Asignarlo solo a quien carga.</description>
+    <description
+	>Para quien carga la cartera de Handle: escribe sus llaves, origen y datos deducidos, y activa el interruptor de carga (los triggers no rehacen planes ni crean cuotas con sus cambios). Asignarlo solo a quien carga.</description>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Account.handleCustomerKey__c</field>
+        <field>InsurancePolicy.carrierPolicyStatusRaw__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>InsurancePolicy.premiumPaymentEndDate__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>PaymentPlan__c.handleLookupKey__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>PaymentReconciliation__c.handleLookupKey__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>PolicyPaymentReceipt__c.handleLookupKey__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -17,12 +38,12 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>InboundInsurancePayment__c.handleLookupKey__c</field>
+        <field>Account.handleCustomerKey__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>InsurancePolicy.carrierPolicyStatusRaw__c</field>
+        <field>InboundInsurancePayment__c.handleLookupKey__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -47,11 +68,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>InsurancePolicy.premiumPaymentEndDate__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
         <field>PaymentPlanInstallment__c.dataOrigin__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -63,21 +79,6 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>PaymentPlanInstallment__c.isEstimated__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>PaymentPlan__c.handleLookupKey__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>PaymentReconciliation__c.handleLookupKey__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>PolicyPaymentReceipt__c.handleLookupKey__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>

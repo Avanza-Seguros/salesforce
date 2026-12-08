@@ -97,7 +97,10 @@ public with sharing class PolicyInstallmentsController {
 		if (currencyCode == ExchangeRateService.UDI && vigente.UDI__c != null) {
 			result.put('value', vigente.UDI__c);
 			result.put('rateDate', vigente.UDIDate__c);
-		} else if (currencyCode == ExchangeRateService.USD && vigente.USD__c != null) {
+		} else if (
+			currencyCode == ExchangeRateService.USD &&
+			vigente.USD__c != null
+		) {
 			result.put('value', vigente.USD__c);
 			result.put('rateDate', vigente.USDDate__c);
 		}

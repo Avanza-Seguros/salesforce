@@ -32,7 +32,11 @@ global with sharing class ExchangeRateScheduler implements Schedulable {
 	private static List<Id> scheduleAs(String morningName, String afternoonName) {
 		return new List<Id>{
 			System.schedule(morningName, CRON_MORNING, new ExchangeRateScheduler()),
-			System.schedule(afternoonName, CRON_AFTERNOON, new ExchangeRateScheduler())
+			System.schedule(
+				afternoonName,
+				CRON_AFTERNOON,
+				new ExchangeRateScheduler()
+			)
 		};
 	}
 }

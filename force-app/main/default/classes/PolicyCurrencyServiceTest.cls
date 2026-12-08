@@ -17,7 +17,11 @@ private class PolicyCurrencyServiceTest {
 	static void savesTheCodeOfWhatComes() {
 		InsurancePolicy pesos = policy('POL-MON-1', 'Pesos mexicanos', 'Inicial');
 		InsurancePolicy mxv = policy('POL-MON-2', 'MXV', 'Vigente');
-		InsurancePolicy dollars = policy('POL-MON-3', 'DOLARES AMERICANOS', 'Vencido');
+		InsurancePolicy dollars = policy(
+			'POL-MON-3',
+			'DOLARES AMERICANOS',
+			'Vencido'
+		);
 		insert new List<InsurancePolicy>{ pesos, mxv, dollars };
 
 		Assert.areEqual('MXN', currencyOf(pesos.Id));
@@ -28,7 +32,11 @@ private class PolicyCurrencyServiceTest {
 	@IsTest
 	static void takesTheOpportunityCurrencyWhenThePdfHasNone() {
 		Opportunity opp = opportunityIn('Udis');
-		InsurancePolicy unread = policy('POL-MON-4', 'PESOS MINI, COOPER S', 'Inicial');
+		InsurancePolicy unread = policy(
+			'POL-MON-4',
+			'PESOS MINI, COOPER S',
+			'Inicial'
+		);
 		unread.SourceOpportunityId = opp.Id;
 		InsurancePolicy empty = policy('POL-MON-5', null, 'Inicial');
 		empty.SourceOpportunityId = opp.Id;
@@ -40,18 +48,29 @@ private class PolicyCurrencyServiceTest {
 
 	@IsTest
 	static void anOperationalPolicyNeedsItsCurrency() {
-		Database.SaveResult result = Database.insert(policy('POL-MON-6', null, 'Inicial'), false);
+		Database.SaveResult result = Database.insert(
+			policy('POL-MON-6', null, 'Inicial'),
+			false
+		);
 
 		Assert.isFalse(result.isSuccess());
-		Assert.areEqual(PolicyCurrencyService.ERROR_REQUIRED, result.getErrors()[0].getMessage());
+		Assert.areEqual(
+			PolicyCurrencyService.ERROR_REQUIRED,
+			result.getErrors()[0].getMessage()
+		);
 	}
 
 	@IsTest
 	static void textThatIsNotACurrencyIsRejected() {
-		Database.SaveResult result = Database.insert(policy('POL-MON-7', 'EUR', 'Vencido'), false);
+		Database.SaveResult result = Database.insert(
+			policy('POL-MON-7', 'EUR', 'Vencido'),
+			false
+		);
 
 		Assert.isFalse(result.isSuccess());
-		Assert.isTrue(result.getErrors()[0].getMessage().contains('«EUR» no se reconoce'));
+		Assert.isTrue(
+			result.getErrors()[0].getMessage().contains('«EUR» no se reconoce')
+		);
 	}
 
 	@IsTest
@@ -90,13 +109,23 @@ private class PolicyCurrencyServiceTest {
 		InsurancePolicy pol = policy('POL-MON-11', null, 'Vencido');
 		insert pol;
 
-		Database.SaveResult result = Database.update(new InsurancePolicy(Id = pol.Id, Status = 'Vigente'), false);
+		Database.SaveResult result = Database.update(
+			new InsurancePolicy(Id = pol.Id, Status = 'Vigente'),
+			false
+		);
 
 		Assert.isFalse(result.isSuccess());
-		Assert.areEqual(PolicyCurrencyService.ERROR_REQUIRED, result.getErrors()[0].getMessage());
+		Assert.areEqual(
+			PolicyCurrencyService.ERROR_REQUIRED,
+			result.getErrors()[0].getMessage()
+		);
 	}
 
-	private static InsurancePolicy policy(String policyNumber, String currencyText, String status) {
+	private static InsurancePolicy policy(
+		String policyNumber,
+		String currencyText,
+		String status
+	) {
 		return new InsurancePolicy(
 			Name = policyNumber,
 			PolicyName = 'Moneda',
@@ -122,7 +151,11 @@ private class PolicyCurrencyServiceTest {
 		]) {
 			stage = s.MasterLabel;
 		}
-		Agente__c agent = new Agente__c(Name = 'Agente Moneda', Status__c = 'Nuevo', Estado_Civil__c = 'Casado');
+		Agente__c agent = new Agente__c(
+			Name = 'Agente Moneda',
+			Status__c = 'Nuevo',
+			Estado_Civil__c = 'Casado'
+		);
 		insert agent;
 		Opportunity opp = new Opportunity(
 			Name = 'Oportunidad en ' + currencyValue,
@@ -138,6 +171,7 @@ private class PolicyCurrencyServiceTest {
 	}
 
 	private static String currencyOf(Id policyId) {
-		return [SELECT Moneda__c FROM InsurancePolicy WHERE Id = :policyId].Moneda__c;
+		return [SELECT Moneda__c FROM InsurancePolicy WHERE Id = :policyId]
+		.Moneda__c;
 	}
 }

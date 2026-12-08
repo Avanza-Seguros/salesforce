@@ -1,19 +1,18 @@
 @isTest
 public with sharing class IntegrationHttpClientTest {
-    @IsTest
-    static void testSend() {
+	@IsTest
+	static void testSend() {
+		Test.setMock(HttpCalloutMock.class, new BanxicoHttpMock());
 
-        Test.setMock(HttpCalloutMock.class, new BanxicoHttpMock());
+		Test.startTest();
+		HttpResponse res = IntegrationHttpClient.send(
+			'Banxico_API',
+			'/series/SF60653/datos/oportuno',
+			null
+		);
+		Test.stopTest();
 
-        Test.startTest();
-        HttpResponse res = IntegrationHttpClient.send(
-            'Banxico_API',
-            '/series/SF60653/datos/oportuno',
-            null
-        );
-        Test.stopTest();
-
-        Assert.areEqual(200, res.getStatusCode());
-        Assert.isTrue(res.getBody().contains('series'));
-    }
+		Assert.areEqual(200, res.getStatusCode());
+		Assert.isTrue(res.getBody().contains('series'));
+	}
 }

@@ -256,22 +256,6 @@
         <visible>true</visible>
     </applicationVisibilities>
     <classAccesses>
-        <apexClass>ActualizarRegistroDLLBatch</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ActualizarRegistroDLLBatchTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ActualizarRegistroUDIBatch</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ActualizarRegistroUDIBatchTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>BanxicoExchangeRateService</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -284,14 +268,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>BanxicoFlowSimple</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>BanxicoFlowSimpleTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>BanxicoHttpMock</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -301,14 +277,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>BanxicoQueueableTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>BanxicoService</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>BanxicoServiceTest</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -424,22 +392,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>ETC_Callout</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_CalloutTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_ControllerBanxico</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_ControllerBanxicoTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>ETC_EmailTest</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -456,10 +408,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>ETC_ModelBanxicoResponse</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>ETC_UtilityEmail</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -469,22 +417,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>ETC_UtilityMetadata</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUDI</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUDITest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUSD</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>ETC_wsUSDTest</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -593,10 +525,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>ForgotPasswordControllerTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>GeneradorRegistroUDIDiario</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -712,18 +640,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>PagoPolizaValorMonedaBatch</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PagoPolizaValorMonedaBatchTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PagoPolizaValorMonedaScheduler</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>PdfProcessor</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -761,18 +677,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>PolizaServiceTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PolizaValorMonedaBatch</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PolizaValorMonedaBatchTest</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>PolizaValorMonedaScheduler</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -6619,18 +6523,6 @@
         <flow>FEcha_aut_peticiones_mantenimiento</flow>
     </flowAccesses>
     <flowAccesses>
-        <enabled>true</enabled>
-        <flow>F_Actualiza_Moneda_Diario</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>F_Actualiza_Moneda_Poliza_Diario</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>F_Actualizar_UDI_Diario</flow>
-    </flowAccesses>
-    <flowAccesses>
         <enabled>false</enabled>
         <flow>F_Llena_RelacionPoliza</flow>
     </flowAccesses>
@@ -6744,10 +6636,6 @@
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Job_Actualiza_Moneda_Diario</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
         <flow>Job_Actualizar_UDI_Diario</flow>
     </flowAccesses>
     <flowAccesses>
@@ -6797,10 +6685,6 @@
     <flowAccesses>
         <enabled>false</enabled>
         <flow>Pagos_Pendientes</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>Pagos_Poliza</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
@@ -6856,15 +6740,7 @@
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>
-        <flow>Valor_Udi_por_fecha</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
         <flow>Valores_GNP_GMM</flow>
-    </flowAccesses>
-    <flowAccesses>
-        <enabled>false</enabled>
-        <flow>Valores_de_fecha_de_pago</flow>
     </flowAccesses>
     <flowAccesses>
         <enabled>false</enabled>

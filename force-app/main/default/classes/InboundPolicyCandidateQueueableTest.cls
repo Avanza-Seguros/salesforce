@@ -429,46 +429,83 @@ private class InboundPolicyCandidateQueueableTest {
 	@IsTest
 	static void holdsPaymentInAnotherCurrencyForReview() {
 		InsurancePolicy policy = insertPolicyIn('POL-MONEDA-001', 'UDI');
-		InboundInsurancePayment__c inbound = createNormalizedInbound('EXT-PC-MON-1', 'POL-MONEDA-001', null, null);
+		InboundInsurancePayment__c inbound = createNormalizedInbound(
+			'EXT-PC-MON-1',
+			'POL-MONEDA-001',
+			null,
+			null
+		);
 		inbound.sourceCurrency__c = 'USD';
 		update inbound;
 
 		Test.startTest();
-		System.enqueueJob(new InboundPolicyCandidateQueueable(new Set<Id>{ inbound.Id }));
+		System.enqueueJob(
+			new InboundPolicyCandidateQueueable(new Set<Id>{ inbound.Id })
+		);
 		Test.stopTest();
 
 		inbound = [
-			SELECT candidatePolicy__c, inboundStatus__c, manualReviewRequired__c, manualReviewReason__c
+			SELECT
+				candidatePolicy__c,
+				inboundStatus__c,
+				manualReviewRequired__c,
+				manualReviewReason__c
 			FROM InboundInsurancePayment__c
 			WHERE Id = :inbound.Id
 		];
 		Assert.areEqual(policy.Id, inbound.candidatePolicy__c);
 		Assert.areEqual('Revision Manual', inbound.inboundStatus__c);
 		Assert.isTrue(inbound.manualReviewRequired__c);
-		Assert.isTrue(inbound.manualReviewReason__c.startsWith('Moneda distinta'), inbound.manualReviewReason__c);
-		Assert.isTrue(inbound.manualReviewReason__c.contains('USD') && inbound.manualReviewReason__c.contains('UDI'));
+		Assert.isTrue(
+			inbound.manualReviewReason__c.startsWith('Moneda distinta'),
+			inbound.manualReviewReason__c
+		);
+		Assert.isTrue(
+			inbound.manualReviewReason__c.contains('USD') &&
+			inbound.manualReviewReason__c.contains('UDI')
+		);
 		Assert.areEqual(
 			1,
-			[SELECT COUNT() FROM PaymentReconciliation__c WHERE inboundPayment__c = :inbound.Id],
+			[
+				SELECT COUNT()
+				FROM PaymentReconciliation__c
+				WHERE inboundPayment__c = :inbound.Id
+			],
 			'Queda su conciliación para que una persona la apruebe o la rechace.'
 		);
 		Assert.areEqual(
 			1,
-			[SELECT COUNT() FROM AppLog__c WHERE eventCode__c = :CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH]
+			[
+				SELECT COUNT()
+				FROM AppLog__c
+				WHERE eventCode__c = :CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH
+			]
 		);
 	}
 
 	@IsTest
 	static void equivalentOrMissingCurrencyIsNotHeld() {
 		insertPolicyIn('POL-MONEDA-002', 'UDI');
-		InboundInsurancePayment__c sameWritten = createNormalizedInbound('EXT-PC-MON-2', 'POL-MONEDA-002', null, null);
+		InboundInsurancePayment__c sameWritten = createNormalizedInbound(
+			'EXT-PC-MON-2',
+			'POL-MONEDA-002',
+			null,
+			null
+		);
 		sameWritten.sourceCurrency__c = 'MXV';
-		InboundInsurancePayment__c withoutCurrency = createNormalizedInbound('EXT-PC-MON-3', 'POL-MONEDA-002', null, null);
+		InboundInsurancePayment__c withoutCurrency = createNormalizedInbound(
+			'EXT-PC-MON-3',
+			'POL-MONEDA-002',
+			null,
+			null
+		);
 		update sameWritten;
 
 		Test.startTest();
 		System.enqueueJob(
-			new InboundPolicyCandidateQueueable(new Set<Id>{ sameWritten.Id, withoutCurrency.Id })
+			new InboundPolicyCandidateQueueable(
+				new Set<Id>{ sameWritten.Id, withoutCurrency.Id }
+			)
 		);
 		Test.stopTest();
 
@@ -478,17 +515,25 @@ private class InboundPolicyCandidateQueueableTest {
 			WHERE Id IN :new Set<Id>{ sameWritten.Id, withoutCurrency.Id }
 		]) {
 			Assert.isTrue(
-				rec.manualReviewReason__c == null || !rec.manualReviewReason__c.startsWith('Moneda distinta'),
+				rec.manualReviewReason__c == null ||
+				!rec.manualReviewReason__c.startsWith('Moneda distinta'),
 				'MXV es UDI, y un pago sin moneda se toma en la de la póliza.'
 			);
 		}
 		Assert.areEqual(
 			0,
-			[SELECT COUNT() FROM AppLog__c WHERE eventCode__c = :CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH]
+			[
+				SELECT COUNT()
+				FROM AppLog__c
+				WHERE eventCode__c = :CobranzaLog.EVENT_PAYMENT_CURRENCY_MISMATCH
+			]
 		);
 	}
 
-	private static InsurancePolicy insertPolicyIn(String policyNumber, String currencyCode) {
+	private static InsurancePolicy insertPolicyIn(
+		String policyNumber,
+		String currencyCode
+	) {
 		InsurancePolicy policy = new InsurancePolicy(
 			Moneda__c = currencyCode,
 			Name = policyNumber,

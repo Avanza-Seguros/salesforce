@@ -41,6 +41,8 @@
         <members>InsuredSubjectService</members>
         <members>FleetIncisoService</members>
         <members>FleetIncisoServiceTest</members>
+        <members>FleetInstallmentService</members>
+        <members>FleetInstallmentServiceTest</members>
         <members>InsuredSubjectServiceTest</members>
         <members>InsuredSubjectBackfillBatch</members>
         <members>PolicyPaymentReceiptQueueable</members>
@@ -89,11 +91,41 @@
         <members>BulkLoadBypass</members>
         <members>CarrierDataSourceService</members>
         <members>HandleLoadSwitchesTest</members>
+        <members>EstimatedInstallmentAdoptionService</members>
+        <members>EstimatedInstallmentAdoptionServiceTest</members>
+        <members>LongTermPolicyInstallmentBatch</members>
+        <members>LongTermPolicyInstallmentBatchTest</members>
+        <members>LongTermPolicyLifecycleTest</members>
+        <members>LongTermPolicyInstallmentService</members>
+        <members>LongTermPolicyInstallmentServiceTest</members>
+        <members>BanxicoExchangeRateService</members>
+        <members>BanxicoExchangeRateServiceHistoricalTest</members>
+        <members>BanxicoExchangeRateServiceLatestTest</members>
+        <members>BanxicoHttpMock</members>
+        <members>BanxicoQueueable</members>
+        <members>BanxicoQueueableTest</members>
+        <members>ExchangeRateScheduler</members>
+        <members>ExchangeRateSchedulerTest</members>
+        <members>ExchangeRateService</members>
+        <members>PolicyCurrencyService</members>
+        <members>PolicyCurrencyServiceTest</members>
+        <members>CurrencyCodeService</members>
+        <members>CurrencyCodeServiceTest</members>
+        <members>CollectionExchangeRateService</members>
+        <members>CollectionExchangeRateServiceTest</members>
+        <members>ExchangeRateBackfillBatch</members>
+        <members>ExchangeRateServiceTest</members>
+        <members>IntegrationHttpClient</members>
+        <members>IntegrationHttpClientTest</members>
+        <members>IntegrationConfigService</members>
+        <members>IntegrationDataUtils</members>
+        <members>IntegrationDataUtilsTest</members>
         <name>ApexClass</name>
     </types>
     <types>
         <members>InsurancePolicyTrigger</members>
         <members>InsuredSubjectAssetTrigger</members>
+        <members>FleetInstallmentAssetTrigger</members>
         <members>InsuredSubjectFleetIncisoTrigger</members>
         <members>InsuredSubjectParticipantTrigger</members>
         <members>PaymentPlanTrigger</members>
@@ -112,6 +144,10 @@
         <members>InboundPolicyUpdate__c</members>
         <members>InsurancePolicy</members>
         <members>CarrierDataSource__mdt</members>
+        <members>ExchangeRateToday__c</members>
+        <members>Exchange_Rate_History__c</members>
+        <members>ExchangeRateSeries__mdt</members>
+        <members>IntegrationConfig__mdt</members>
         <name>CustomObject</name>
     </types>
     <types>
@@ -178,6 +214,7 @@
 		>InboundInsurancePayment__c.sourceCustomerExternalId__c</members>
         <members>InboundInsurancePayment__c.sourceDueDate__c</members>
         <members>InboundInsurancePayment__c.sourceGrossCommission__c</members>
+        <members>InboundInsurancePayment__c.sourceIncisoNumber__c</members>
         <members>InboundInsurancePayment__c.sourceInstallmentNumber__c</members>
         <members>InboundInsurancePayment__c.sourceInsuranceCarrier__c</members>
         <members>InboundInsurancePayment__c.sourcePayloadHash__c</members>
@@ -222,6 +259,8 @@
         <members>PaymentPlan__c.insurancePolicy__c</members>
         <members>PaymentPlan__c.planStatus__c</members>
         <members>PaymentPlan__c.planType__c</members>
+        <members>PaymentPlan__c.policyCurrency__c</members>
+        <members>PaymentPlan__c.expectedTotalAmountMxn__c</members>
         <members>PaymentPlan__c.premiumFrequency__c</members>
         <members>PaymentPlan__c.previousPlan__c</members>
         <members>PaymentPlan__c.replacedOn__c</members>
@@ -251,6 +290,10 @@
         <members>PolicyPaymentReceipt__c.paymentPlan__c</members>
         <members>PolicyPaymentReceipt__c.paymentPlanInstallment__c</members>
         <members>PolicyPaymentReceipt__c.paymentReconciliation__c</members>
+        <members>PolicyPaymentReceipt__c.policyCurrency__c</members>
+        <members>PolicyPaymentReceipt__c.amountMxn__c</members>
+        <members>PolicyPaymentReceipt__c.exchangeRate__c</members>
+        <members>PolicyPaymentReceipt__c.exchangeRateDate__c</members>
         <members>PolicyPaymentReceipt__c.receiptAmount__c</members>
         <members>PolicyPaymentReceipt__c.receiptDate__c</members>
         <members>PolicyPaymentReceipt__c.receiptNumber__c</members>
@@ -292,7 +335,16 @@
         <members>PaymentPlanInstallment__c.replacesInstallment__c</members>
         <members>InsurancePolicy.insuredAssetDescription__c</members>
         <members>InsurancePolicy.insuredSubject__c</members>
+        <members>InsurancePolicy.Moneda__c</members>
+        <members>InsurancePolicy.premiumAmountMxn__c</members>
         <members>PaymentPlanInstallment__c.policyAsset__c</members>
+        <members>PaymentPlanInstallment__c.policyCurrency__c</members>
+        <members>PaymentPlanInstallment__c.closedExchangeRate__c</members>
+        <members>PaymentPlanInstallment__c.closedExchangeRateDate__c</members>
+        <members>PaymentPlanInstallment__c.exchangeRateMxn__c</members>
+        <members>PaymentPlanInstallment__c.expectedAmountMxn__c</members>
+        <members>PaymentPlanInstallment__c.matchedAmountMxn__c</members>
+        <members>PaymentPlanInstallment__c.outstandingAmountMxn__c</members>
         <members>PaymentPlanInstallment__c.policyParticipant__c</members>
         <members>CustomerProperty.RegistrationNumber</members>
         <members>InsurancePolicy.planPremiumAmount__c</members>
@@ -389,6 +441,11 @@
         <members>PaymentPlanInstallment__c.insuredPhone__c</members>
         <members>PaymentPlanInstallment__c.policyStatus__c</members>
         <members>InsurancePolicy.insuredPhone__c</members>
+        <members>InsurancePolicy.premiumPaymentEndDate__c</members>
+        <members>ExchangeRateToday__c.UDIDate__c</members>
+        <members>ExchangeRateToday__c.UDI__c</members>
+        <members>ExchangeRateToday__c.USDDate__c</members>
+        <members>ExchangeRateToday__c.USD__c</members>
         <name>CustomField</name>
     </types>
     <types>
@@ -417,6 +474,7 @@
         <members>Vehiculos_FSC</members>
         <members>MuleSoft_InboundPolicies</members>
         <members>Carga_Masiva_Handle</members>
+        <members>Tipos_de_Cambio_Banxico</members>
         <name>PermissionSet</name>
     </types>
     <types>
@@ -511,6 +569,7 @@
         <members
 		>PolicyPaymentReceipt__c.ReversalRequiresReasonAndNotes</members>
         <members>Opportunity.BloquearCerrada</members>
+        <members>InsurancePolicy.PremiumPaymentEndWithinTerm</members>
         <name>ValidationRule</name>
     </types>
     <types>
@@ -558,6 +617,14 @@
         <members>CarrierDataSource.MAPFRE_Mexico</members>
         <members>CarrierDataSource.MetLife_Mexico</members>
         <members>CarrierDataSource.Plan_Seguro</members>
+        <members>CarrierPolicyStatusMapping.SMNYL_En_Vigor</members>
+        <members
+		>CarrierPolicyStatusMapping.SMNYL_En_Vigor_sin_Pago_de_Primas</members>
+        <members>CarrierPolicyStatusMapping.SMNYL_Vigor_Prorrogado</members>
+        <members>CarrierPolicyStatusMapping.SMNYL_Anulada</members>
+        <members>IntegrationConfig.Banxico_API</members>
+        <members>ExchangeRateSeries.UDI_Banxico</members>
+        <members>ExchangeRateSeries.USD_Banxico</members>
         <name>CustomMetadata</name>
     </types>
     <types>
@@ -571,6 +638,14 @@
         <name>CompactLayout</name>
     </types>
 
+    <types>
+        <members>Banxico_SIE</members>
+        <name>ExternalCredential</name>
+    </types>
+    <types>
+        <members>Banxico_SIE</members>
+        <name>NamedCredential</name>
+    </types>
     <version>66.0</version>
     <types>
         <members>Cobranza</members>

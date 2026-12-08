@@ -23,7 +23,11 @@ private class CollectionExchangeRateServiceTest {
 		Id policyId = policyIn('UDI');
 
 		// Sábado 3 de enero: vale el último tipo publicado antes, el del 1 de enero.
-		PolicyPaymentReceipt__c receipt = insertReceipt(policyId, Date.newInstance(2026, 1, 3), 1000);
+		PolicyPaymentReceipt__c receipt = insertReceipt(
+			policyId,
+			Date.newInstance(2026, 1, 3),
+			1000
+		);
 
 		receipt = reload(receipt.Id);
 		Assert.areEqual(8.90, receipt.exchangeRate__c);
@@ -32,7 +36,10 @@ private class CollectionExchangeRateServiceTest {
 
 		// Un tipo nuevo no lo mueve.
 		addRate('UDI', Date.newInstance(2026, 1, 2), 9.50);
-		update new PolicyPaymentReceipt__c(Id = receipt.Id, reversalNotes__c = 'Sin cambio de importe');
+		update new PolicyPaymentReceipt__c(
+			Id = receipt.Id,
+			reversalNotes__c = 'Sin cambio de importe'
+		);
 		Assert.areEqual(8900, reload(receipt.Id).amountMxn__c);
 
 		// Si cambia el importe, se recalcula con el tipo de su fecha.
@@ -44,7 +51,9 @@ private class CollectionExchangeRateServiceTest {
 	static void aReceiptInPesosHasRateOne() {
 		Id policyId = policyIn('MXN');
 
-		PolicyPaymentReceipt__c receipt = reload(insertReceipt(policyId, Date.newInstance(2026, 1, 3), 1000).Id);
+		PolicyPaymentReceipt__c receipt = reload(
+			insertReceipt(policyId, Date.newInstance(2026, 1, 3), 1000).Id
+		);
 
 		Assert.areEqual(1, receipt.exchangeRate__c);
 		Assert.areEqual(1000, receipt.amountMxn__c);
@@ -54,7 +63,9 @@ private class CollectionExchangeRateServiceTest {
 	static void aReceiptInPesosWithoutPaymentDateStillHasItsAmountInPesos() {
 		Id policyId = policyIn('MXN');
 
-		PolicyPaymentReceipt__c receipt = reload(insertReceipt(policyId, null, 750).Id);
+		PolicyPaymentReceipt__c receipt = reload(
+			insertReceipt(policyId, null, 750).Id
+		);
 
 		Assert.areEqual(1, receipt.exchangeRate__c);
 		Assert.isNull(receipt.exchangeRateDate__c);
@@ -65,7 +76,9 @@ private class CollectionExchangeRateServiceTest {
 	static void withoutARateTheAmountInPesosStaysBlank() {
 		Id policyId = policyIn('USD');
 
-		PolicyPaymentReceipt__c receipt = reload(insertReceipt(policyId, Date.newInstance(2005, 6, 1), 1000).Id);
+		PolicyPaymentReceipt__c receipt = reload(
+			insertReceipt(policyId, Date.newInstance(2005, 6, 1), 1000).Id
+		);
 
 		Assert.isNull(receipt.exchangeRate__c);
 		Assert.isNull(receipt.amountMxn__c, 'Sin tipo, vacío y no 0');
@@ -76,26 +89,46 @@ private class CollectionExchangeRateServiceTest {
 		addRate('UDI', Date.today(), 8.50);
 		setToday(8.50);
 		Id policyId = policyIn('UDI');
-		List<PaymentPlanInstallment__c> installments = CollectionsTestDataFactory.getInstallmentsByPolicy(policyId);
+		List<PaymentPlanInstallment__c> installments = CollectionsTestDataFactory.getInstallmentsByPolicy(
+			policyId
+		);
 		PaymentPlanInstallment__c cancelled = installments[0];
 		PaymentPlanInstallment__c open = installments[1];
 
-		update new PaymentPlanInstallment__c(Id = cancelled.Id, installmentStatus__c = 'Cancelado');
+		update new PaymentPlanInstallment__c(
+			Id = cancelled.Id,
+			installmentStatus__c = 'Cancelado'
+		);
 		Assert.areEqual(8.50, installment(cancelled.Id).closedExchangeRate__c);
-		Assert.areEqual(Date.today(), installment(cancelled.Id).closedExchangeRateDate__c);
+		Assert.areEqual(
+			Date.today(),
+			installment(cancelled.Id).closedExchangeRateDate__c
+		);
 
 		// Mañana el tipo de hoy es otro: la abierta lo sigue, la cancelada no.
 		setToday(9.00);
 		PaymentPlanInstallment__c openNow = installment(open.Id);
 		Assert.areEqual(9.00, openNow.exchangeRateMxn__c);
-		Assert.areEqual(openNow.outstandingAmount__c * 9.00, openNow.outstandingAmountMxn__c);
-		Assert.areEqual(openNow.outstandingAmountMxn__c, openNow.expectedAmountMxn__c);
+		Assert.areEqual(
+			openNow.outstandingAmount__c * 9.00,
+			openNow.outstandingAmountMxn__c
+		);
+		Assert.areEqual(
+			openNow.outstandingAmountMxn__c,
+			openNow.expectedAmountMxn__c
+		);
 		PaymentPlanInstallment__c cancelledNow = installment(cancelled.Id);
 		Assert.areEqual(8.50, cancelledNow.exchangeRateMxn__c);
-		Assert.areEqual(cancelledNow.expectedAmount__c * 8.50, cancelledNow.expectedAmountMxn__c);
+		Assert.areEqual(
+			cancelledNow.expectedAmount__c * 8.50,
+			cancelledNow.expectedAmountMxn__c
+		);
 
 		// Reabierta, vuelve al tipo de hoy.
-		update new PaymentPlanInstallment__c(Id = cancelled.Id, installmentStatus__c = 'Pendiente');
+		update new PaymentPlanInstallment__c(
+			Id = cancelled.Id,
+			installmentStatus__c = 'Pendiente'
+		);
 		PaymentPlanInstallment__c reopened = installment(cancelled.Id);
 		Assert.isNull(reopened.closedExchangeRate__c);
 		Assert.areEqual(9.00, reopened.exchangeRateMxn__c);
@@ -106,7 +139,11 @@ private class CollectionExchangeRateServiceTest {
 		setToday(8.00);
 		Id policyId = policyIn('UDI');
 
-		InsurancePolicy policy = [SELECT PremiumAmount, premiumAmountMxn__c FROM InsurancePolicy WHERE Id = :policyId];
+		InsurancePolicy policy = [
+			SELECT PremiumAmount, premiumAmountMxn__c
+			FROM InsurancePolicy
+			WHERE Id = :policyId
+		];
 		Assert.areEqual(policy.PremiumAmount * 8.00, policy.premiumAmountMxn__c);
 		PaymentPlan__c plan = [
 			SELECT expectedTotalAmount__c, expectedTotalAmountMxn__c
@@ -114,15 +151,27 @@ private class CollectionExchangeRateServiceTest {
 			WHERE insurancePolicy__c = :policyId
 			LIMIT 1
 		];
-		Assert.areEqual(plan.expectedTotalAmount__c * 8.00, plan.expectedTotalAmountMxn__c);
+		Assert.areEqual(
+			plan.expectedTotalAmount__c * 8.00,
+			plan.expectedTotalAmountMxn__c
+		);
 	}
 
 	@IsTest
 	static void theBackfillCompletesWhatHadNoRate() {
 		Id policyId = policyIn('UDI');
-		PolicyPaymentReceipt__c receipt = insertReceipt(policyId, Date.newInstance(2026, 1, 3), 1000);
-		PaymentPlanInstallment__c cancelled = CollectionsTestDataFactory.getInstallmentsByPolicy(policyId)[0];
-		update new PaymentPlanInstallment__c(Id = cancelled.Id, installmentStatus__c = 'Condonado');
+		PolicyPaymentReceipt__c receipt = insertReceipt(
+			policyId,
+			Date.newInstance(2026, 1, 3),
+			1000
+		);
+		PaymentPlanInstallment__c cancelled = CollectionsTestDataFactory.getInstallmentsByPolicy(
+			policyId
+		)[0];
+		update new PaymentPlanInstallment__c(
+			Id = cancelled.Id,
+			installmentStatus__c = 'Condonado'
+		);
 		Assert.isNull(reload(receipt.Id).amountMxn__c, 'Aún no había tipo');
 		Assert.isNull(installment(cancelled.Id).closedExchangeRate__c);
 
@@ -131,8 +180,14 @@ private class CollectionExchangeRateServiceTest {
 		addRate('UDI', Date.today(), 8.60);
 
 		Test.startTest();
-		Database.executeBatch(new ExchangeRateBackfillBatch(ExchangeRateBackfillBatch.Stage.RECEIPTS));
-		Database.executeBatch(new ExchangeRateBackfillBatch(ExchangeRateBackfillBatch.Stage.INSTALLMENTS));
+		Database.executeBatch(
+			new ExchangeRateBackfillBatch(ExchangeRateBackfillBatch.Stage.RECEIPTS)
+		);
+		Database.executeBatch(
+			new ExchangeRateBackfillBatch(
+				ExchangeRateBackfillBatch.Stage.INSTALLMENTS
+			)
+		);
 		Test.stopTest();
 
 		Assert.areEqual(8800, reload(receipt.Id).amountMxn__c);
@@ -148,11 +203,15 @@ private class CollectionExchangeRateServiceTest {
 	static void thePagosTabGetsTodaysRate() {
 		setToday(8.95);
 
-		Map<String, Object> rate = PolicyInstallmentsController.getTodayExchangeRate('UDI');
+		Map<String, Object> rate = PolicyInstallmentsController.getTodayExchangeRate(
+			'UDI'
+		);
 
 		Assert.areEqual(8.95, rate.get('value'));
 		Assert.areEqual(Date.today(), rate.get('rateDate'));
-		Assert.isTrue(PolicyInstallmentsController.getTodayExchangeRate('MXN').isEmpty());
+		Assert.isTrue(
+			PolicyInstallmentsController.getTodayExchangeRate('MXN').isEmpty()
+		);
 	}
 
 	private static Id policyIn(String currencyCode) {
@@ -189,7 +248,11 @@ private class CollectionExchangeRateServiceTest {
 		upsert vigente;
 	}
 
-	private static PolicyPaymentReceipt__c insertReceipt(Id policyId, Date paidOn, Decimal amount) {
+	private static PolicyPaymentReceipt__c insertReceipt(
+		Id policyId,
+		Date paidOn,
+		Decimal amount
+	) {
 		String uniqueId = String.valueOf(Math.abs(Crypto.getRandomInteger()));
 		InboundInsurancePayment__c inbound = new InboundInsurancePayment__c(
 			externalPaymentId__c = 'EXT-529-' + uniqueId,

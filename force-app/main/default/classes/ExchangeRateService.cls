@@ -80,7 +80,10 @@ public with sharing class ExchangeRateService {
 		Integer position = 0;
 		Exchange_Rate_History__c lastSeen = null;
 		for (Date day : ordered) {
-			while (position < history.size() && history[position].RateDate__c <= day) {
+			while (
+				position < history.size() &&
+				history[position].RateDate__c <= day
+			) {
 				lastSeen = history[position];
 				position++;
 			}

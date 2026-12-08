@@ -19,7 +19,11 @@ private class ExchangeRateSchedulerTest {
 		Test.stopTest();
 
 		Map<Id, CronTrigger> jobs = new Map<Id, CronTrigger>(
-			[SELECT CronJobDetail.Name, CronExpression FROM CronTrigger WHERE Id IN :jobIds]
+			[
+				SELECT CronJobDetail.Name, CronExpression
+				FROM CronTrigger
+				WHERE Id IN :jobIds
+			]
 		);
 		Assert.areEqual(2, jobs.size());
 		Set<String> crons = new Set<String>();

@@ -198,8 +198,18 @@ function addToTotals(totals, live) {
 		totals.expected += live.expectedAmount__c || 0;
 		totals.matched += live.matchedAmount__c || 0;
 		totals.outstanding += live.outstandingAmount__c || 0;
-		addMxn(totals, "matchedMxn", live.matchedAmountMxn__c, live.matchedAmount__c);
-		addMxn(totals, "outstandingMxn", live.outstandingAmountMxn__c, live.outstandingAmount__c);
+		addMxn(
+			totals,
+			"matchedMxn",
+			live.matchedAmountMxn__c,
+			live.matchedAmount__c
+		);
+		addMxn(
+			totals,
+			"outstandingMxn",
+			live.outstandingAmountMxn__c,
+			live.outstandingAmount__c
+		);
 		if (live.isEstimated__c) {
 			totals.estimated += live.expectedAmount__c || 0;
 		}

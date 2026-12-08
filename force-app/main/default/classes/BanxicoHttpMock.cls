@@ -28,18 +28,24 @@ global with sharing class BanxicoHttpMock implements HttpCalloutMock {
 			}
 		}
 
-		String missing = withMissingDay ? ',{"fecha":"03/01/2026","dato":"N/E"}' : '';
+		String missing = withMissingDay
+			? ',{"fecha":"03/01/2026","dato":"N/E"}'
+			: '';
 		if (endpoint.contains('SF60653')) {
 			res.setBody(
 				'{"bmx":{"series":[{"idSerie":"SF60653","datos":[' +
-				'{"fecha":"01/01/2026","dato":"17.10"},' +
-				'{"fecha":"02/01/2026","dato":"17.20"}' + missing + ']}]}}'
+					'{"fecha":"01/01/2026","dato":"17.10"},' +
+					'{"fecha":"02/01/2026","dato":"17.20"}' +
+					missing +
+					']}]}}'
 			);
 		} else if (endpoint.contains('SP68257')) {
 			res.setBody(
 				'{"bmx":{"series":[{"idSerie":"SP68257","datos":[' +
-				'{"fecha":"01/01/2026","dato":"8.90"},' +
-				'{"fecha":"02/01/2026","dato":"8.95"}' + missing + ']}]}}'
+					'{"fecha":"01/01/2026","dato":"8.90"},' +
+					'{"fecha":"02/01/2026","dato":"8.95"}' +
+					missing +
+					']}]}}'
 			);
 		} else {
 			res.setStatusCode(404);

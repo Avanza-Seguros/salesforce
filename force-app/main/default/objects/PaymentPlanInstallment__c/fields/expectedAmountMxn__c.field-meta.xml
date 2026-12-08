@@ -1,14 +1,19 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>expectedAmountMxn__c</fullName>
-    <description>Importe de la cuota en pesos: lo pagado al tipo de su fecha de pago más lo pendiente al tipo de hoy; si está cancelada o condonada, todo al tipo del día en que se cerró. Vacío si falta un tipo.</description>
-    <formula>IF(OR(ISPICKVAL(installmentStatus__c, &apos;Cancelado&apos;), ISPICKVAL(installmentStatus__c, &apos;Condonado&apos;)), expectedAmount__c * exchangeRateMxn__c, matchedAmountMxn__c + outstandingAmountMxn__c)</formula>
-    <inlineHelpText>La cuota en pesos: lo pagado al tipo del día del pago y lo pendiente al de hoy.</inlineHelpText>
+    <description
+	>Importe de la cuota en pesos: lo pagado al tipo de su fecha de pago más lo pendiente al tipo de hoy; si está cancelada o condonada, todo al tipo del día en que se cerró. Vacío si falta un tipo.</description>
+    <externalId>false</externalId>
+    <formula
+	>IF(OR(ISPICKVAL(installmentStatus__c, 'Cancelado'), ISPICKVAL(installmentStatus__c, 'Condonado')), expectedAmount__c * exchangeRateMxn__c, matchedAmountMxn__c + outstandingAmountMxn__c)</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+    <inlineHelpText
+	>La cuota en pesos: lo pagado al tipo del día del pago y lo pendiente al de hoy.</inlineHelpText>
     <label>Esperado en pesos</label>
     <precision>18</precision>
     <required>false</required>
     <scale>2</scale>
-    <trackHistory>false</trackHistory>
     <trackTrending>false</trackTrending>
     <type>Currency</type>
+    <unique>false</unique>
 </CustomField>

@@ -188,7 +188,9 @@ public with sharing class PolicyTermsController {
 		term.effectiveDate = policy.EffectiveDate;
 		term.status = policy.Status;
 		term.premium = policy.PremiumAmount;
-		term.currencyCode = String.isBlank(policy.Moneda__c) ? 'MXN' : policy.Moneda__c;
+		term.currencyCode = String.isBlank(policy.Moneda__c)
+			? 'MXN'
+			: policy.Moneda__c;
 		term.premiumPaymentEndDate = policy.premiumPaymentEndDate__c;
 		term.isCurrent = policy.Id == currentId;
 		term.hasPrevious = policy.PriorPolicyId != null;

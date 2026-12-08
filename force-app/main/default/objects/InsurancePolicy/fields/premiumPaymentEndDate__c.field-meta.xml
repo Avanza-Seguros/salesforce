@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>premiumPaymentEndDate__c</fullName>
-    <description>Fecha en que terminan los años de pago de una poliza de largo plazo (vida que dura decadas y solo se paga unos años, como ORVI 99 10). Relleno = la poliza es de largo plazo: un solo registro de la emision al fin del seguro, al que cada año se le añaden las cuotas del año de poliza que empieza, hasta esta fecha. Vacio = poliza anual, como siempre. Si el plan paga hasta el final, vale el fin del seguro. Lo rellena la carga desde la caratula o quien da de alta la poliza.</description>
-    <inlineHelpText>Solo en pólizas de largo plazo: hasta cuándo paga primas el cliente. Si se paga hasta el final, pon el fin del seguro. Déjalo vacío en una póliza que se renueva cada año.</inlineHelpText>
+    <description
+	>Fecha en que terminan los años de pago de una poliza de largo plazo (vida que dura decadas y solo se paga unos años, como ORVI 99 10). Relleno = la poliza es de largo plazo: un solo registro de la emision al fin del seguro, al que cada año se le añaden las cuotas del año de poliza que empieza, hasta esta fecha. Vacio = poliza anual, como siempre. Si el plan paga hasta el final, vale el fin del seguro. Lo rellena la carga desde la caratula o quien da de alta la poliza.</description>
+    <inlineHelpText
+	>Solo en pólizas de largo plazo: hasta cuándo paga primas el cliente. Si se paga hasta el final, pon el fin del seguro. Déjalo vacío en una póliza que se renueva cada año.</inlineHelpText>
     <label>Fin del pago de primas</label>
     <required>false</required>
     <trackHistory>false</trackHistory>

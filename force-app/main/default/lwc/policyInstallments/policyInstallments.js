@@ -131,7 +131,9 @@ const YEAR_COLUMNS = [
 
 const ALL_YEARS = "todos";
 const FOREIGN_CURRENCIES = ["UDI", "USD"];
-const RATE_FORMAT = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 6 });
+const RATE_FORMAT = new Intl.NumberFormat("es-MX", {
+	maximumFractionDigits: 6
+});
 
 /** Las columnas de importes en la moneda de la póliza (la UDI no tiene símbolo: sale «UDI 3,915.50»). */
 function inCurrency(columns, currencyCode) {

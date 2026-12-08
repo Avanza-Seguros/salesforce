@@ -315,7 +315,7 @@ describe("buildRows", () => {
 	});
 
 	it("sin cuotas no falla", () => {
-		expect(buildRows(null)).toEqual({
+		expect(buildRows(null)).toMatchObject({
 			rows: [],
 			totals: {
 				expected: 0,
@@ -324,7 +324,8 @@ describe("buildRows", () => {
 				estimated: 0,
 				count: 0
 			},
-			fleet: false
+			fleet: false,
+			byYear: false
 		});
 	});
 
@@ -402,7 +403,7 @@ describe("buildRows", () => {
 			expect(hijos[2].statusClass).toBe("slds-text-color_weak");
 			expect(hijos[2].subjectClass).toBe("slds-text-color_weak");
 			// Los totales son los de siempre: cuentan las cuotas vivas, sin las canceladas.
-			expect(totals).toEqual({
+			expect(totals).toMatchObject({
 				expected: 300,
 				matched: 100,
 				outstanding: 200,
@@ -502,6 +503,191 @@ describe("buildRows", () => {
 			expect(hijos[0].subjectLabel).toBe("Ana López");
 			expect(hijos[0]._children.map((h) => h.Id)).toEqual(["c1"]);
 			expect(hijos[1].sequenceLabel).toBe("Sin inciso");
+		});
+	});
+
+	describe("póliza de largo plazo", () => {
+		const longTerm = { start: "2017-05-03", today: "2026-11-20" };
+
+		it("agrupa por año de póliza, de aniversario a aniversario, y marca el año en curso", () => {
+			const { rows, byYear, totals } = buildRows(
+				[
+					cuota({
+						Id: "a1",
+						sequenceNumber__c: 1,
+						dueDate__c: "2017-05-03",
+						installmentStatus__c: "Conciliado"
+					}),
+					cuota({
+						Id: "a2",
+						sequenceNumber__c: 2,
+						dueDate__c: "2018-04-03",
+						installmentStatus__c: "Conciliado"
+					}),
+					cuota({
+						Id: "b1",
+						sequenceNumber__c: 3,
+						dueDate__c: "2026-05-03",
+						installmentStatus__c: "Conciliado"
+					}),
+					cuota({
+						Id: "b2",
+						sequenceNumber__c: 4,
+						dueDate__c: "2026-11-03",
+						installmentStatus__c: "Vencido"
+					})
+				],
+				"fecha",
+				longTerm
+			);
+
+			expect(byYear).toBe(true);
+			expect(rows.map((r) => r.yearNumber)).toEqual([1, 10]);
+			expect(rows[0]._children.map((c) => c.Id)).toEqual(["a1", "a2"]);
+			expect(rows[1].isCurrent).toBe(true);
+			expect(rows[1].hasOpen).toBe(true);
+			expect(rows[0].hasOpen).toBe(false);
+			expect(rows[1].sequenceLabel).toContain("Año 10");
+			expect(rows[1].sequenceLabel).toContain("en curso");
+			expect(rows[1].sequenceLabel).toContain(
+				"Año 10 · 03/05/2026 – 03/05/2027"
+			);
+			expect(totals.count).toBe(4);
+		});
+
+		it("dentro de un año numera con el número de la aseguradora aunque se repita en otros años", () => {
+			const { rows } = buildRows(
+				[
+					cuota({
+						Id: "x1",
+						sequenceNumber__c: 13,
+						carrierInstallmentNumber__c: 1,
+						dueDate__c: "2026-05-03"
+					}),
+					cuota({
+						Id: "x2",
+						sequenceNumber__c: 14,
+						carrierInstallmentNumber__c: 2,
+						dueDate__c: "2026-06-03"
+					}),
+					cuota({
+						Id: "y1",
+						sequenceNumber__c: 25,
+						carrierInstallmentNumber__c: 1,
+						dueDate__c: "2027-05-03",
+						isEstimated__c: true
+					})
+				],
+				"fecha",
+				longTerm
+			);
+
+			expect(rows[0]._children.map((c) => c.sequenceLabel)).toEqual([
+				"Cuota 1",
+				"Cuota 2"
+			]);
+			expect(rows[1]._children[0].sequenceLabel).toBe("Cuota 1 · Estimada");
+		});
+
+		it("un inicio el 29 de febrero tiene su aniversario el 28 en los años no bisiestos", () => {
+			const { rows } = buildRows(
+				[
+					cuota({ Id: "z1", dueDate__c: "2025-02-28" }),
+					cuota({ Id: "z2", sequenceNumber__c: 2, dueDate__c: "2025-02-27" })
+				],
+				"fecha",
+				{ start: "2024-02-29", today: "2025-03-01" }
+			);
+
+			expect(rows.map((r) => r.yearNumber)).toEqual([1, 2]);
+			expect(rows[1]._children.map((c) => c.Id)).toEqual(["z1"]);
+		});
+
+		it("los recibos reemplazados cuelgan de su cuota dentro del año y no suman", () => {
+			const { rows, totals } = buildRows(
+				[
+					cuota({
+						Id: "r1",
+						dueDate__c: "2026-06-03",
+						installmentStatus__c: "Cancelado",
+						expectedAmount__c: 999
+					}),
+					cuota({
+						Id: "r2",
+						dueDate__c: "2026-06-03",
+						replacesInstallment__c: "r1"
+					})
+				],
+				"fecha",
+				longTerm
+			);
+
+			expect(rows).toHaveLength(1);
+			expect(rows[0]._children.map((c) => c.Id)).toEqual(["r2"]);
+			expect(rows[0]._children[0]._children.map((c) => c.Id)).toEqual(["r1"]);
+			expect(totals.expected).toBe(100);
+			expect(rows[0].expectedAmount__c).toBe(100);
+		});
+
+		it("una cuota sin vencimiento va al primer año", () => {
+			const { rows } = buildRows(
+				[cuota({ Id: "s1", dueDate__c: null })],
+				"fecha",
+				longTerm
+			);
+
+			expect(rows.map((r) => r.yearNumber)).toEqual([1]);
+		});
+
+		it("una cuota anterior al inicio no rompe el año: cae en el primero", () => {
+			const { rows } = buildRows(
+				[cuota({ Id: "p1", dueDate__c: "2017-04-01" })],
+				"fecha",
+				longTerm
+			);
+
+			expect(rows.map((r) => r.yearNumber)).toEqual([1]);
+		});
+
+		it("una flotilla sigue agrupando por fecha aunque tenga fin del pago de primas", () => {
+			const { fleet, byYear } = buildRows(
+				[
+					cuota({
+						Id: "f1",
+						policyAsset__c: "02i1",
+						policyAsset__r: { AssetName: "Inciso 1 - Auto" }
+					})
+				],
+				"fecha",
+				longTerm
+			);
+
+			expect(fleet).toBe(true);
+			expect(byYear).toBe(false);
+		});
+
+		it("los totales no dependen de agrupar por año", () => {
+			const list = [
+				cuota({
+					Id: "t1",
+					dueDate__c: "2018-05-03",
+					installmentStatus__c: "Conciliado",
+					matchedAmount__c: 100,
+					outstandingAmount__c: 0
+				}),
+				cuota({ Id: "t2", dueDate__c: "2026-12-03" })
+			];
+
+			expect(buildRows(list, "fecha", longTerm).totals).toEqual(
+				buildRows(list, "fecha", null).totals
+			);
+		});
+
+		it("sin datos de largo plazo la pestaña es la de siempre", () => {
+			const { rows, byYear } = buildRows([cuota({ Id: "n1" })], "fecha", null);
+
+			expect(byYear).toBe(false);
+			expect(rows[0].Id).toBe("n1");
 		});
 	});
 });

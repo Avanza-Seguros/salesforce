@@ -178,7 +178,9 @@ private class PolicyTermsControllerTest {
 		policy.Moneda__c = 'UDI';
 		insert policy;
 
-		List<PolicyTermsController.Term> terms = PolicyTermsController.getTermsByPolicy(policy.Id);
+		List<PolicyTermsController.Term> terms = PolicyTermsController.getTermsByPolicy(
+			policy.Id
+		);
 
 		Assert.areEqual('UDI', terms[0].currencyCode);
 	}

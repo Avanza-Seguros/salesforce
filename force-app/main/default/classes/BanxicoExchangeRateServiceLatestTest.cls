@@ -24,7 +24,8 @@ private class BanxicoExchangeRateServiceLatestTest {
 		Assert.areEqual(2, count('UDI'));
 		Assert.isTrue(
 			requested('SF60653', '/2026-01-02/2026-03-03'),
-			'Sin histórico, trae desde hoy y lo ya publicado por adelantado: ' + BanxicoHttpMock.endpoints
+			'Sin histórico, trae desde hoy y lo ya publicado por adelantado: ' +
+			BanxicoHttpMock.endpoints
 		);
 		Assert.isTrue(
 			requested('SP68257', '/2026-01-02/2026-03-03'),
@@ -48,7 +49,8 @@ private class BanxicoExchangeRateServiceLatestTest {
 
 		Assert.isTrue(
 			requested('SF60653', '/2025-12-27/2026-03-03'),
-			'Trae desde el día siguiente al último cargado: ' + BanxicoHttpMock.endpoints
+			'Trae desde el día siguiente al último cargado: ' +
+			BanxicoHttpMock.endpoints
 		);
 	}
 
@@ -76,7 +78,11 @@ private class BanxicoExchangeRateServiceLatestTest {
 
 		Assert.areEqual(
 			0,
-			[SELECT COUNT() FROM Exchange_Rate_History__c WHERE RateDate__c = :Date.newInstance(2026, 1, 3)],
+			[
+				SELECT COUNT()
+				FROM Exchange_Rate_History__c
+				WHERE RateDate__c = :Date.newInstance(2026, 1, 3)
+			],
 			'«N/E» no es un valor'
 		);
 		Assert.areEqual(2, count('USD'));
@@ -118,11 +124,19 @@ private class BanxicoExchangeRateServiceLatestTest {
 
 		Assert.areEqual(
 			1,
-			[SELECT COUNT() FROM AppLog__c WHERE eventCode__c = :BanxicoExchangeRateService.EVENT_GAP_TOO_LONG]
+			[
+				SELECT COUNT()
+				FROM AppLog__c
+				WHERE eventCode__c = :BanxicoExchangeRateService.EVENT_GAP_TOO_LONG
+			]
 		);
 		Date since = TODAY.addDays(-BanxicoExchangeRateService.MAX_DAILY_GAP_DAYS);
-		String sinceIso = Datetime.newInstance(since, Time.newInstance(12, 0, 0, 0)).format('yyyy-MM-dd');
-		Assert.isTrue(requested('SF60653', '/' + sinceIso + '/2026-03-03'), '' + BanxicoHttpMock.endpoints);
+		String sinceIso = Datetime.newInstance(since, Time.newInstance(12, 0, 0, 0))
+			.format('yyyy-MM-dd');
+		Assert.isTrue(
+			requested('SF60653', '/' + sinceIso + '/2026-03-03'),
+			'' + BanxicoHttpMock.endpoints
+		);
 	}
 
 	@IsTest
@@ -140,7 +154,11 @@ private class BanxicoExchangeRateServiceLatestTest {
 	}
 
 	private static Integer count(String currencyCode) {
-		return [SELECT COUNT() FROM Exchange_Rate_History__c WHERE CurrencyType__c = :currencyCode];
+		return [
+			SELECT COUNT()
+			FROM Exchange_Rate_History__c
+			WHERE CurrencyType__c = :currencyCode
+		];
 	}
 
 	private static Boolean requested(String series, String range) {

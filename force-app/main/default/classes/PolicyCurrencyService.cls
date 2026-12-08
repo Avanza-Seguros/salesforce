@@ -12,7 +12,10 @@ public with sharing class PolicyCurrencyService {
 	public static final String ERROR_REQUIRED = 'La póliza necesita su moneda: Pesos (MXN), Dólares (USD) o UDI.';
 	public static final String ERROR_UNKNOWN = 'La moneda «{0}» no se reconoce: elija Pesos (MXN), Dólares (USD) o UDI.';
 
-	private static final Set<String> OPERATIONAL_STATUSES = new Set<String>{ 'Inicial', 'Vigente' };
+	private static final Set<String> OPERATIONAL_STATUSES = new Set<String>{
+		'Inicial',
+		'Vigente'
+	};
 
 	/**
 	 * @description: Normaliza y valida la moneda de las pólizas que se crean o a las que les cambia la moneda o
@@ -20,13 +23,20 @@ public with sharing class PolicyCurrencyService {
 	 * @param newPolicies: Pólizas del trigger.
 	 * @param oldMap: Valores anteriores; null al crear.
 	 */
-	public static void apply(List<InsurancePolicy> newPolicies, Map<Id, InsurancePolicy> oldMap) {
+	public static void apply(
+		List<InsurancePolicy> newPolicies,
+		Map<Id, InsurancePolicy> oldMap
+	) {
 		List<InsurancePolicy> toCheck = new List<InsurancePolicy>();
 		Set<Id> opportunityIds = new Set<Id>();
 		for (InsurancePolicy policy : newPolicies) {
 			InsurancePolicy old = oldMap == null ? null : oldMap.get(policy.Id);
 			Boolean isNew = old == null;
-			if (!isNew && policy.Moneda__c == old.Moneda__c && policy.Status == old.Status) {
+			if (
+				!isNew &&
+				policy.Moneda__c == old.Moneda__c &&
+				policy.Status == old.Status
+			) {
 				continue;
 			}
 			toCheck.add(policy);
@@ -49,10 +59,15 @@ public with sharing class PolicyCurrencyService {
 			String fromOpportunity = policy.SourceOpportunityId == null
 				? null
 				: codeByOpportunity.get(policy.SourceOpportunityId);
-			if (fromOpportunity != null && (oldMap == null || !oldMap.containsKey(policy.Id))) {
+			if (
+				fromOpportunity != null &&
+				(oldMap == null || !oldMap.containsKey(policy.Id))
+			) {
 				policy.Moneda__c = fromOpportunity;
 			} else if (String.isNotBlank(policy.Moneda__c)) {
-				policy.Moneda__c.addError(String.format(ERROR_UNKNOWN, new List<Object>{ policy.Moneda__c }));
+				policy.Moneda__c.addError(
+					String.format(ERROR_UNKNOWN, new List<Object>{ policy.Moneda__c })
+				);
 			} else if (OPERATIONAL_STATUSES.contains(policy.Status)) {
 				policy.Moneda__c.addError(ERROR_REQUIRED);
 			}
@@ -64,7 +79,11 @@ public with sharing class PolicyCurrencyService {
 		if (opportunityIds.isEmpty()) {
 			return result;
 		}
-		for (Opportunity opp : [SELECT Id, Moneda__c FROM Opportunity WHERE Id IN :opportunityIds]) {
+		for (Opportunity opp : [
+			SELECT Id, Moneda__c
+			FROM Opportunity
+			WHERE Id IN :opportunityIds
+		]) {
 			// La oportunidad usa «Pesos», «Udis» y «Dlls»; sus otras unidades no son monedas de póliza.
 			String code = CurrencyCodeService.normalize(opp.Moneda__c);
 			if (code != null) {

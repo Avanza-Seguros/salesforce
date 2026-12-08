@@ -16,7 +16,10 @@ public with sharing class ExchangeRateBackfillBatch implements Database.Batchabl
 		INSTALLMENTS
 	}
 
-	private static final Set<String> CLOSED_STATUSES = new Set<String>{ 'Cancelado', 'Condonado' };
+	private static final Set<String> CLOSED_STATUSES = new Set<String>{
+		'Cancelado',
+		'Condonado'
+	};
 
 	// Apex no distingue mayúsculas: una variable «stage» taparía el tipo «Stage».
 	private Stage currentStage;
@@ -34,23 +37,38 @@ public with sharing class ExchangeRateBackfillBatch implements Database.Batchabl
 	 * @return Id Trabajo lanzado, o null si no había nada que completar.
 	 */
 	public static Id runIfNeeded() {
-		Boolean pendingReceipts = [
-			SELECT COUNT()
-			FROM PolicyPaymentReceipt__c
-			WHERE amountMxn__c = NULL AND receiptAmount__c != NULL AND (receiptDate__c != NULL OR insurancePolicy__r.Moneda__c = 'MXN' OR insurancePolicy__r.Moneda__c = NULL)
-			LIMIT 1
-		] > 0;
-		Boolean pendingInstallments = [
-			SELECT COUNT()
-			FROM PaymentPlanInstallment__c
-			WHERE closedExchangeRate__c = NULL AND installmentStatus__c IN :CLOSED_STATUSES
-			LIMIT 1
-		] > 0;
+		Boolean pendingReceipts =
+			[
+				SELECT COUNT()
+				FROM PolicyPaymentReceipt__c
+				WHERE
+					amountMxn__c = NULL
+					AND receiptAmount__c != NULL
+					AND (receiptDate__c != NULL
+					OR insurancePolicy__r.Moneda__c = 'MXN'
+					OR insurancePolicy__r.Moneda__c = NULL)
+				LIMIT 1
+			] > 0;
+		Boolean pendingInstallments =
+			[
+				SELECT COUNT()
+				FROM PaymentPlanInstallment__c
+				WHERE
+					closedExchangeRate__c = NULL
+					AND installmentStatus__c IN :CLOSED_STATUSES
+				LIMIT 1
+			] > 0;
 		if (pendingReceipts) {
-			return Database.executeBatch(new ExchangeRateBackfillBatch(Stage.RECEIPTS), 200);
+			return Database.executeBatch(
+				new ExchangeRateBackfillBatch(Stage.RECEIPTS),
+				200
+			);
 		}
 		if (pendingInstallments) {
-			return Database.executeBatch(new ExchangeRateBackfillBatch(Stage.INSTALLMENTS), 200);
+			return Database.executeBatch(
+				new ExchangeRateBackfillBatch(Stage.INSTALLMENTS),
+				200
+			);
 		}
 		return null;
 	}
@@ -61,7 +79,12 @@ public with sharing class ExchangeRateBackfillBatch implements Database.Batchabl
 				[
 					SELECT Id, insurancePolicy__c, receiptDate__c, receiptAmount__c
 					FROM PolicyPaymentReceipt__c
-					WHERE amountMxn__c = NULL AND receiptAmount__c != NULL AND (receiptDate__c != NULL OR insurancePolicy__r.Moneda__c = 'MXN' OR insurancePolicy__r.Moneda__c = NULL)
+					WHERE
+						amountMxn__c = NULL
+						AND receiptAmount__c != NULL
+						AND (receiptDate__c != NULL
+						OR insurancePolicy__r.Moneda__c = 'MXN'
+						OR insurancePolicy__r.Moneda__c = NULL)
 				]
 			);
 		}
@@ -69,7 +92,9 @@ public with sharing class ExchangeRateBackfillBatch implements Database.Batchabl
 			[
 				SELECT Id, paymentPlan__c, LastModifiedDate
 				FROM PaymentPlanInstallment__c
-				WHERE closedExchangeRate__c = NULL AND installmentStatus__c IN :CLOSED_STATUSES
+				WHERE
+					closedExchangeRate__c = NULL
+					AND installmentStatus__c IN :CLOSED_STATUSES
 			]
 		);
 	}
@@ -117,7 +142,10 @@ public with sharing class ExchangeRateBackfillBatch implements Database.Batchabl
 
 	public void finish(Database.BatchableContext context) {
 		if (currentStage == Stage.RECEIPTS && !Test.isRunningTest()) {
-			Database.executeBatch(new ExchangeRateBackfillBatch(Stage.INSTALLMENTS), 200);
+			Database.executeBatch(
+				new ExchangeRateBackfillBatch(Stage.INSTALLMENTS),
+				200
+			);
 		}
 	}
 }

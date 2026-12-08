@@ -47,8 +47,11 @@ public with sharing class BanxicoExchangeRateService {
 					AppLogger.DOMAIN_INTEGRACIONES,
 					STAGE,
 					EVENT_GAP_TOO_LONG,
-					'El histórico de ' + series.CurrencyType__c + ' termina el ' + lastDay.format() +
-					': la carga diaria solo trae el último año. El resto se carga con la carga histórica.'
+					'El histórico de ' +
+						series.CurrencyType__c +
+						' termina el ' +
+						lastDay.format() +
+						': la carga diaria solo trae el último año. El resto se carga con la carga histórica.'
 				);
 				sinceDay = today.addDays(-MAX_DAILY_GAP_DAYS);
 			}
@@ -105,16 +108,28 @@ public with sharing class BanxicoExchangeRateService {
 	) {
 		List<Exchange_Rate_History__c> records = new List<Exchange_Rate_History__c>();
 		String path =
-			'/' + series.SeriesCode__c + '/datos/' + isoDay(sinceDay) + '/' + isoDay(untilDay);
+			'/' +
+			series.SeriesCode__c +
+			'/datos/' +
+			isoDay(sinceDay) +
+			'/' +
+			isoDay(untilDay);
 		try {
 			HttpResponse res = IntegrationHttpClient.send(CONFIG_NAME, path, null);
 			if (res.getStatusCode() != 200) {
-				logFailure(series, sinceDay, untilDay, 'Banxico respondió ' + res.getStatusCode() + ': ' + res.getBody());
+				logFailure(
+					series,
+					sinceDay,
+					untilDay,
+					'Banxico respondió ' + res.getStatusCode() + ': ' + res.getBody()
+				);
 				return records;
 			}
 			for (Object item : datos(res.getBody())) {
 				Map<String, Object> rate = (Map<String, Object>) item;
-				Date rateDate = IntegrationDataUtils.parseDateDDMMYYYY((String) rate.get('fecha'));
+				Date rateDate = IntegrationDataUtils.parseDateDDMMYYYY(
+					(String) rate.get('fecha')
+				);
 				Decimal value = parseValue((String) rate.get('dato'));
 				// Banxico marca con «N/E» los días sin dato: no se guardan.
 				if (rateDate == null || value == null) {
@@ -127,7 +142,9 @@ public with sharing class BanxicoExchangeRateService {
 						CurrencyType__c = series.CurrencyType__c,
 						SeriesCode__c = series.SeriesCode__c,
 						Source__c = SOURCE,
-						UniqueKey__c = series.CurrencyType__c + '_' + String.valueOf(rateDate)
+						UniqueKey__c = series.CurrencyType__c +
+							'_' +
+							String.valueOf(rateDate)
 					)
 				);
 			}
@@ -138,13 +155,16 @@ public with sharing class BanxicoExchangeRateService {
 	}
 
 	private static List<Object> datos(String body) {
-		Map<String, Object> json = (Map<String, Object>) JSON.deserializeUntyped(body);
+		Map<String, Object> json = (Map<String, Object>) JSON.deserializeUntyped(
+			body
+		);
 		Map<String, Object> bmx = (Map<String, Object>) json.get('bmx');
 		List<Object> seriesData = (List<Object>) bmx.get('series');
 		if (seriesData == null || seriesData.isEmpty()) {
 			return new List<Object>();
 		}
-		List<Object> datos = (List<Object>) ((Map<String, Object>) seriesData[0]).get('datos');
+		List<Object> datos = (List<Object>) ((Map<String, Object>) seriesData[0])
+			.get('datos');
 		return datos == null ? new List<Object>() : datos;
 	}
 
@@ -166,18 +186,31 @@ public with sharing class BanxicoExchangeRateService {
 		}
 	}
 
-	private static void logFailure(ExchangeRateSeries__mdt series, Date sinceDay, Date untilDay, String reason) {
+	private static void logFailure(
+		ExchangeRateSeries__mdt series,
+		Date sinceDay,
+		Date untilDay,
+		String reason
+	) {
 		AppLogger.error(
 			AppLogger.DOMAIN_INTEGRACIONES,
 			STAGE,
 			EVENT_FETCH_FAILED,
-			'No se pudo traer de Banxico la serie ' + series.SeriesCode__c + ' (' + series.CurrencyType__c +
-			') del ' + sinceDay.format() + ' al ' + untilDay.format() + '. Se sigue usando el último tipo conocido. Motivo: ' +
-			reason
+			'No se pudo traer de Banxico la serie ' +
+				series.SeriesCode__c +
+				' (' +
+				series.CurrencyType__c +
+				') del ' +
+				sinceDay.format() +
+				' al ' +
+				untilDay.format() +
+				'. Se sigue usando el último tipo conocido. Motivo: ' +
+				reason
 		);
 	}
 
 	private static String isoDay(Date day) {
-		return Datetime.newInstance(day, Time.newInstance(12, 0, 0, 0)).format('yyyy-MM-dd');
+		return Datetime.newInstance(day, Time.newInstance(12, 0, 0, 0))
+			.format('yyyy-MM-dd');
 	}
 }
