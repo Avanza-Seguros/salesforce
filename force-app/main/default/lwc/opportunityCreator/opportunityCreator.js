@@ -411,21 +411,11 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             this.editableQuotes = [];
             return;
         }
-        // Las que ya estaban en la lista se quedan como el usuario las dejó (producto, frecuencia, selección);
-        // solo se preparan las nuevas.
-        const ids = new Set(this.uploadedQuotes.map(u => u.id));
-        const yaEstan = (this.editableQuotes || []).filter(q => ids.has(q.id));
-        const idsYaEstan = new Set(yaEstan.map(q => q.id));
-        const nuevas = this.uploadedQuotes.filter(u => !idsYaEstan.has(u.id));
-        if (!nuevas.length) {
-            this.editableQuotes = yaEstan;
-            return;
-        }
         try {
             const res = await prepararCotizaciones({
-                quotesJson: JSON.stringify(nuevas)
+                quotesJson: JSON.stringify(this.uploadedQuotes)
             });
-            this.editableQuotes = [...yaEstan, ...(res || []).map(q => ({
+            this.editableQuotes = (res || []).map(q => ({
                 ...q,
                 aseguradoraId: q.aseguradoraId,
                 aseguradoras: q.aseguradoras || [],
@@ -437,11 +427,11 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
                 fechaCotizacion: q.fechaCotizacion || this.hoyISO(),
                 sinProductos: !(q.productos && q.productos.length),
                 seleccionada: true
-            }))];
+            }));
             // Fecha de cierre sugerida = hoy + 45 días (si no hay una puesta).
             this.aplicarFechaCierreSugerida();
         } catch (e) {
-            this.editableQuotes = yaEstan;
+            this.editableQuotes = [];
         }
     }
 
@@ -2222,22 +2212,16 @@ export default class OpportunityCreator extends NavigationMixin(LightningElement
             this.showToast('Aviso', 'Guarda la oportunidad antes de agregar cotizaciones.', 'warning');
             return;
         }
-        // Las cotizaciones pendientes (cargadas de un PDF y aún sin crear) se conservan: los PDFs nuevos se suman
-        // a ellas en lugar de reemplazarlas (KAN-496, QA en KAN-510).
-        this._pendientesAntesDePdf = {
-            uploaded: [...(this.uploadedQuotes || [])],
-            editable: [...(this.editableQuotes || [])]
-        };
+        this.uploadedQuotes = [];
+        this.editableQuotes = [];
         this.addQuotesMode = true;
     }
-    // Cierra el panel sin agregar nada: quedan solo las pendientes que había antes de abrirlo.
+    // Cierra el panel sin agregar nada.
     handleCancelAddPdf() {
         this.addQuotesMode = false;
         this.pdfAnalyzing = false;
-        const previas = this._pendientesAntesDePdf || { uploaded: [], editable: [] };
-        this.uploadedQuotes = previas.uploaded;
-        this.editableQuotes = previas.editable;
-        this._pendientesAntesDePdf = null;
+        this.uploadedQuotes = [];
+        this.editableQuotes = [];
     }
     // El componente de PDF empezó/terminó de analizar (para el spinner).
     handlePdfAnalyzing()     { this.pdfAnalyzing = true; }
