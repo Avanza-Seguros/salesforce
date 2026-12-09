@@ -349,10 +349,10 @@
         <lookupPhoneDialogsAdditionalFields>CONTACT.PHONE5</lookupPhoneDialogsAdditionalFields>
         <lookupPhoneDialogsAdditionalFields>CONTACT.PHONE6</lookupPhoneDialogsAdditionalFields>
         <searchResultsAdditionalFields>FULL_NAME</searchResultsAdditionalFields>
+        <searchResultsAdditionalFields>Polizas_de_Seguro__c</searchResultsAdditionalFields>
         <searchResultsAdditionalFields>CONTACT.FIRST_NAME</searchResultsAdditionalFields>
         <searchResultsAdditionalFields>CONTACT.MIDDLE_NAME</searchResultsAdditionalFields>
         <searchResultsAdditionalFields>CONTACT.LAST_NAME</searchResultsAdditionalFields>
-        <searchResultsAdditionalFields>CONTACT.SUFFIX</searchResultsAdditionalFields>
         <searchResultsAdditionalFields>CONTACT.PHONE1</searchResultsAdditionalFields>
         <searchResultsAdditionalFields>CONTACT.PHONE3</searchResultsAdditionalFields>
         <searchResultsAdditionalFields>Nombre_unido__c</searchResultsAdditionalFields>

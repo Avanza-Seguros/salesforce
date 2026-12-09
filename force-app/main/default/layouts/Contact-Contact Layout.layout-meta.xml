@@ -131,6 +131,14 @@
         <style>CustomLinks</style>
     </layoutSections>
     <relatedLists>
+        <fields>InsurancePolicy</fields>
+        <fields>Role</fields>
+        <fields>IsActiveParticipant</fields>
+        <fields>EffectiveFromDate</fields>
+        <fields>EffectiveToDate</fields>
+        <relatedList>InsurancePolicyParticipants</relatedList>
+    </relatedLists>
+    <relatedLists>
         <fields>OPPORTUNITY.NAME</fields>
         <fields>OPPORTUNITY.STAGE_NAME</fields>
         <fields>OPPORTUNITY.AMOUNT</fields>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Polizas_de_Seguro__c</fullName>
+    <description>Números de las pólizas (InsurancePolicy) donde el contacto es asegurado activo, sin contar las canceladas ni las vencidas. Lo llena ContactoPolizas; no se captura a mano.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Pólizas donde el contacto es asegurado activo. Se actualiza automáticamente.</inlineHelpText>
+    <label>Pólizas de seguro</label>
+    <length>255</length>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
