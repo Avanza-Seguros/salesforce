@@ -1471,7 +1471,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // Archivos grandes con el componente estándar (máximo 10 por selección).
     archivosVariosSubidos(e) {
         const nuevos = (e.detail.files || []).map((f) => {
-            const d = this.detectarPersona(f.name);
+            const d = this.detectar(f.name, null);
             return { key: f.documentId, documentId: f.documentId, nombre: f.name, registroId: d.id, deteccion: d.como, estado: 'listo' };
         });
         this.varios = { ...this.varios, filas: [...this.varios.filas, ...nuevos] };
@@ -1501,7 +1501,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const sello = Date.now();
         for (let i = 0; i < archivos.length; i++) {
             const f = archivos[i];
-            const d = this.detectarPersona(f.name);
+            const d = this.detectar(f.name, null);
             const grande = f.size > MAX_ARCHIVO_LOTE;
             const key = `n${sello}-${i}`;
             porKey.set(key, f);
@@ -1604,16 +1604,103 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // misma familia: el certificado o la tarjeta de un dependiente traen el RFC de su titular, y el nombre del archivo
     // («0000102614_CERT_JAQUEZRUIZVELASCOJULIAN ANDRE_...») dice de qué integrante es.
     detectar(nombreArchivo, contenido) {
+        // El listado trae a varias personas: se queda en la póliza.
+        if (contenido && contenido.listado) { return { id: null, como: 'Listado del movimiento' }; }
+        const porCertificado = this.detectarPorCertificado(nombreArchivo, contenido);
+        if (porCertificado) { return porCertificado; }
         const porNombre = this.detectarPersona(nombreArchivo);
         if (!contenido) { return porNombre; }
-        // El listado trae a varias personas: se queda en la póliza.
-        if (contenido.listado) { return { id: null, como: 'Listado del movimiento' }; }
         if (!contenido.personaId) { return porNombre; }
         if (porNombre.id === contenido.personaId) { return { id: porNombre.id, como: `${porNombre.como} y contenido` }; }
         if (porNombre.id && this.mismaFamilia(porNombre.id, contenido.personaId)) {
             return { id: porNombre.id, como: `${porNombre.como} (el documento es de su familia)` };
         }
         return { id: contenido.personaId, como: porNombre.id ? 'Por contenido (el nombre del archivo es de otra persona)' : 'Por contenido' };
+    }
+    // En una póliza manda la póliza y el certificado del documento: solo puede ser de la familia que tiene ese certificado, y el
+    // nombre dice de qué integrante es (sin nombre, del titular). Si nadie lo tiene, no se asigna, salvo a quien aún no tiene
+    // certificado. null = el documento no trae certificado: se busca por RFC o nombre.
+    detectarPorCertificado(nombreArchivo, contenido) {
+        if (!this.enPoliza) { return null; }
+        if (this.otraPolizaDe(nombreArchivo, contenido)) { return { id: null, como: 'Es de otra póliza' }; }
+        const cert = this.certificadoDocumento(nombreArchivo, contenido);
+        if (!cert) { return null; }
+        const hallados = this.hallarPersonas(nombreArchivo).filter((h) => h.como !== 'Por certificado');
+        const delContenido = (contenido && this.miembroPorId.get(contenido.personaId)) || null;
+        // Con los dados de baja: sus documentos (p. ej. el de la baja) también son de ellos.
+        const familia = this.certificadosPoliza.personas.get(this.claveCertificado(cert)) || [];
+        const general = this.mejorPersona(hallados).mejor;
+        const nombrada = (general && general.m) || delContenido;
+        if (!familia.length) {
+            const max = Math.max(...hallados.map((h) => h.puntos));
+            const sinCert = this.mejorPersona(hallados.filter((h) => h.puntos === max && !this.certificadoFamilia(h.m))).mejor;
+            const nueva = sinCert ? sinCert.m : (!hallados.length && delContenido && !this.certificadoFamilia(delContenido) ? delContenido : null);
+            if (nueva) { return { id: nueva.id, como: 'Por nombre (aún no tiene certificado)' }; }
+            const suyo = nombrada && this.certificadoFamilia(nombrada);
+            return { id: null, como: `El certificado ${cert} no está en esta póliza` + (suyo ? `: ${nombrada.nombre} tiene el ${suyo}` : '') };
+        }
+        const ids = new Set(familia.map((m) => m.id));
+        const { mejor, empate } = this.mejorPersona(hallados.filter((h) => ids.has(h.m.id)));
+        if (mejor) { return { id: mejor.m.id, como: 'Por certificado y nombre' }; }
+        if (empate) { return { id: null, como: `Coincide con varias personas del certificado ${cert}` }; }
+        // El nombre es de alguien con otro certificado, o el archivo de la aseguradora nombra a quien no está en la familia.
+        if (general || /^\d+_(CERT|TARJ)_[^_]*[a-z]/i.test(nombreArchivo)) {
+            return { id: null, como: `El nombre no es de nadie del certificado ${cert}` };
+        }
+        if (delContenido && ids.has(delContenido.id)) { return { id: delContenido.id, como: 'Por certificado y contenido' }; }
+        const vigentes = familia.filter((m) => m.esTitular && m.activo);
+        const titulares = vigentes.length ? vigentes : familia.filter((m) => m.esTitular);
+        if (titulares.length === 1) { return { id: titulares[0].id, como: 'Por certificado (titular)' }; }
+        return { id: null, como: titulares.length ? `Hay ${titulares.length} titulares con el certificado ${cert}` : `El certificado ${cert} no tiene titular en la póliza` };
+    }
+    // Sin ceros a la izquierda ni el sufijo del dependiente (102614-01).
+    claveCertificado(v) { return this.fold(v).trim().split(/[-/]/)[0].replace(/^0+/, ''); }
+    // Certificado de la persona o, si es dependiente sin certificado, el de su titular.
+    certificadoFamilia(m) {
+        const t = m.esTitular ? null : this.miembroPorId.get(m.titularId);
+        return m.certificado || (t && t.certificado) || '';
+    }
+    // Certificado del documento: el que dice su contenido o, si no, el del nombre del archivo cuando tiene el largo de los de la
+    // póliza o es el de alguien (otro número al inicio del nombre, como un folio, no cuenta).
+    certificadoDocumento(nombreArchivo, contenido) {
+        if (contenido && contenido.certificado) { return contenido.certificado; }
+        const c = this.certificadoDeArchivo(nombreArchivo);
+        if (!c) { return ''; }
+        const { largos, personas } = this.certificadosPoliza;
+        return largos.has(c.length) || personas.has(this.claveCertificado(c)) ? c : '';
+    }
+    get miembroPorId() { return this.memo('miembroPorId', [this.datos], () => new Map(this.miembros.map((m) => [m.id, m]))); }
+    // Largos de los certificados y personas de cada uno (se arma una vez: se consulta por cada archivo).
+    get certificadosPoliza() {
+        return this.memo('certificadosPoliza', [this.datos], () => {
+            const largos = new Set();
+            const personas = new Map();
+            this.miembros.forEach((m) => {
+                const c = String(m.certificado || '').trim();
+                const k = this.claveCertificado(c);
+                if (/^\d{5,}$/.test(c)) { largos.add(c.length); }
+                if (!k) { return; }
+                if (!personas.has(k)) { personas.set(k, []); }
+                personas.get(k).push(m);
+            });
+            return { largos, personas };
+        });
+    }
+    // Otra póliza: la que dice el documento o la del nombre del archivo (con el mismo prefijo que esta: GMG-27890).
+    otraPolizaDe(nombreArchivo, contenido) {
+        const otra = this.otraPoliza(contenido);
+        if (otra || !this.enPoliza) { return otra; }
+        const esta = /^([a-z]{2,5})[-\s]?(\d{4,})$/.exec(this.fold(this.datos && this.datos.nombre).trim());
+        if (!esta) { return ''; }
+        const nums = [...this.fold(nombreArchivo).matchAll(new RegExp(`(?:^|[^a-z])${esta[1]}[-_\\s]?(\\d{4,})`, 'g'))].map((m) => m[1]);
+        return nums.length && !nums.some((n) => n.replace(/^0+/, '') === esta[2].replace(/^0+/, '')) ? `${esta[1].toUpperCase()}-${nums[0]}` : '';
+    }
+    // Asignado a mano a alguien con otro certificado: se avisa.
+    certificadoDistinto(f) {
+        const m = this.enPoliza && f.registroId && !(f.contenido && f.contenido.listado) ? this.miembroPorId.get(f.registroId) : null;
+        const cert = m ? this.certificadoDocumento(f.nombre, f.contenido) : '';
+        const suyo = cert ? this.certificadoFamilia(m) : '';
+        return suyo && this.claveCertificado(suyo) !== this.claveCertificado(cert) ? `El documento es del certificado ${cert} y esta persona tiene el ${suyo}.` : '';
     }
     mismaFamilia(a, b) {
         const ma = this.miembros.find((m) => m.id === a);
@@ -1752,14 +1839,14 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const fecha = (t) => /^(19|20)\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(t) || /^([0-2]\d|3[01])(0[1-9]|1[0-2])(19|20)\d{2}$/.test(t);
         const valido = (t) => /^\d{4,12}$/.test(t) && !/^0+$/.test(t) && !poliza.has(t) && !fecha(t);
         if (tokens.length && valido(tokens[0]) && tokens[0].length >= 5) { return tokens[0]; }
-        const largos = new Set(this.miembros.map((m) => String(m.certificado || '').trim()).filter((c) => /^\d{5,}$/.test(c)).map((c) => c.length));
+        const { largos } = this.certificadosPoliza;
         const otros = [...new Set(tokens.filter((t) => valido(t) && largos.has(t.length)))];
         return otros.length === 1 ? otros[0] : '';
     }
     // Certificado nuevo para la persona: solo si aún no tiene y el documento lo trae (en su contenido o en su nombre).
     certificadoNuevo(registroId, nombreArchivo, contenido) {
         const m = registroId ? this.miembros.find((x) => x.id === registroId) : null;
-        if (!m || m.certificado || (contenido && (contenido.listado || this.otraPoliza(contenido)))) { return ''; }
+        if (!m || m.certificado || (contenido && contenido.listado) || this.otraPolizaDe(nombreArchivo, contenido)) { return ''; }
         // El documento es de otra persona: no se toma su certificado.
         if (contenido && contenido.personaId && contenido.personaId !== registroId) { return ''; }
         return (contenido && contenido.certificado) || this.certificadoDeArchivo(nombreArchivo);
@@ -1830,7 +1917,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         }
         return destino;
     }
-    detectarPersona(nombreArchivo) {
+    hallarPersonas(nombreArchivo) {
         const base = this.fold(String(nombreArchivo || '').replace(/\.[^.]+$/, ''));
         const tokens = base.split(/[^a-z0-9]+/).filter((t) => t);
         const set = new Set(tokens);
@@ -1857,7 +1944,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             if (puntos && m.activo) { puntos += 0.5; }
             if (puntos) { hallados.push({ m, puntos, como }); }
         });
-        const { mejor, empate } = this.mejorPersona(hallados);
+        return hallados;
+    }
+    detectarPersona(nombreArchivo) {
+        const { mejor, empate } = this.mejorPersona(this.hallarPersonas(nombreArchivo));
         if (!mejor || empate) { return { id: null, como: empate ? 'Coincide con varias personas' : 'No detectado' }; }
         return { id: mejor.m.id, como: mejor.como };
     }
@@ -1897,7 +1987,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             registroId: f.registroId || '',
             certificadoTxt: this.certificadoNuevo(f.registroId, f.nombre, f.contenido) ? `Certificado nuevo: ${this.certificadoNuevo(f.registroId, f.nombre, f.contenido)}` : '',
             listadoTxt: this.textoListado(f.contenido),
-            otraPolizaTxt: this.otraPoliza(f.contenido) ? `El documento es de la póliza ${this.otraPoliza(f.contenido)}, no de esta.` : '',
+            otraPolizaTxt: this.otraPolizaDe(f.nombre, f.contenido) ? `El documento es de la póliza ${this.otraPolizaDe(f.nombre, f.contenido)}, no de esta.` : this.certificadoDistinto(f),
             claseDeteccion: f.registroId || (f.contenido && f.contenido.listado) ? (f.deteccion === 'Asignado a mano' ? 'tipo tipo-cambio' : 'tipo tipo-alta') : 'tipo tipo-baja',
             estadoTxt: { pendiente: 'En espera', subiendo: 'Subiendo…', listo: 'Subido', error: 'No se subió' }[f.estado] || '',
             claseEstado: f.estado === 'error' ? 'sub texto-error' : 'sub',
@@ -1905,10 +1995,10 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             claseFila: this.porRevisar(f) ? 'varios-revisar' : ''
         }));
     }
-    // Sin persona (el listado del movimiento no la lleva), no se subió o es de otra póliza. Mientras se lee y sube, todavía no.
+    // Sin persona (el listado del movimiento no la lleva), no se subió o es de otra póliza o de otro certificado. Mientras se lee y sube, todavía no.
     porRevisar(f) {
         if (f.estado === 'pendiente' || f.estado === 'subiendo') { return false; }
-        return f.estado === 'error' || !!this.otraPoliza(f.contenido) || (!f.registroId && !(f.contenido && f.contenido.listado));
+        return f.estado === 'error' || !!this.otraPolizaDe(f.nombre, f.contenido) || !!this.certificadoDistinto(f) || (!f.registroId && !(f.contenido && f.contenido.listado));
     }
     // Cuenta todas las páginas de la tabla, no solo la que se ve.
     get textoRevisarVarios() {

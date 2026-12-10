@@ -447,3 +447,14 @@ El motivo por el que un archivo no se asignaba («Coincide con varias personas»
 - **Ventana:** ancho grande (`slds-modal_large`) solo en esta; las demás no cambian. La tabla tiene columnas fijas y el texto baja de renglón.
 - **Por revisar:** van en rojo los archivos sin persona, los que no se subieron y los de otra póliza. Arriba de la tabla se dice cuántos son, contando todas las páginas.
 - **DEV** `0AfVE00000QtO2j0AF`, **UAT** `0AfcU00000CgOS1SAN` y **PROD** `0AfUn000001SVMrKAO`: 1 componente, sin clases de Apex, por lo que no lleva pruebas. Respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-10-antes-de-ventana-adjuntar-documentos`.
+
+## Archivos de varios asegurados: se asignan por póliza y certificado (10/12/2026)
+
+En «Adjuntar documentos» de una póliza, el archivo solo puede ser de la familia que tiene su certificado, y el nombre dice de qué integrante es. Solo cambia el componente `movimientosColectivo`.
+
+- **No se asigna** si el certificado no está en la póliza (dice cuál tiene la persona, si la reconoce), si es de otra póliza, si el nombre no es de nadie de ese certificado o si hay dos titulares y no se sabe de quién es.
+- **Sin certificado:** a la persona que aún no tiene se le asigna por nombre y toma el del archivo. Los archivos que no traen certificado se asignan por RFC o nombre. En la oportunidad no cambia.
+- **Dados de baja:** sus archivos se les asignan aunque su familia siga vigente.
+- **DEV** `0AfVE00000QtPIA0A3` y `0AfVE00000Qta3u0AB`; **UAT** `0AfcU00000CgN30SAF` y `0AfcU00000CgRmUSAV`. El segundo despliegue de cada uno agrega a los dados de baja.
+- **PROD** `0AfUn000001SVujKAG` y `0AfUn000001SVwLKAW` (dados de baja).
+- **Certificados corregidos en PROD (GMG-27890):** las altas de SOL-0004 tenían otro número en lugar del certificado de la aseguradora. Se corrigieron 23 asegurados y sus 23 movimientos con el listado del 09/12/2026 (0000160386 a 0000160405); una dependiente de SOL-0005 tomó el de su titular. La lista con el dato anterior (`certificados-23-asegurados.csv`) y el componente anterior están en el respaldo `C:\Salesforce\Avanza\respaldos-prod\2026-12-10-antes-de-certificados-y-asignacion`.
