@@ -437,5 +437,13 @@ Plantilla «Pago directo GMM FOXCONN» (`Empresas/Pago_Directo_GMM_Foxconn`) par
 - **PROD (09/12/2026):** validación `0AfUn000001SUU1KAO` y Quick Deploy `0AfUn000001SUVdKAO`, 7 componentes y 7 de 7 pruebas. Se desplegó con el paquete de esos componentes, no con `release-prod.xml`. Antes, PROD era igual al commit `6108e4c6`; respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-09-antes-de-pago-directo-gmm`.
 - **Ajuste del 09/12/2026 (CLABE única, concepto con apellido, certificado sin ceros y referencia):** DEV `0AfVE00000QsXrF0AV` y UAT `0AfcU00000CfEjGSAV`, 7 de 7 pruebas. PROD: validación `0AfUn000001SUXFKA4` y Quick Deploy `0AfUn000001SUYrKAO`, 7 componentes y 7 de 7 pruebas. Respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-09-antes-de-ajuste-pago-directo`.
 - **Datos inventados en las pruebas (09/12/2026):** `PagoGmmContributoriaTest`, `RenovacionGmmContributoriaTest` y los comentarios ya no usan datos de asegurados. DEV `0AfVE00000QsYXB0A3`, UAT `0AfcU00000CfHagSAF` y PROD (validación `0AfUn000001SUaTKAW`, Quick Deploy `0AfUn000001SUc5KAG`), 4 clases y 7 de 7 pruebas.
-- **Correos de ejemplo (09/12/2026):** dos desde PROD, uno por póliza, solo a direcciones internas de Avanza y Volestra.
+- **Correos de ejemplo (09/12/2026):** cinco desde PROD, ninguno a los asegurados: tres a direcciones internas de Avanza y Volestra, y dos (uno por póliza, con datos reales) a los contactos de FII con copia a Avanza.
 - **Parentesco:** el catálogo de PROD no tiene «Conyugue» (DEV y UAT sí), y los cónyuges quedaron sin parentesco: 17 en estas dos pólizas. El 09/12/2026 se les puso «Mujer» (15) o «Marido» (2), que se muestran como «Cónyuge»; la lista está en `parentesco-17-conyuges.csv`, en ese mismo respaldo. A otros 911 dependientes de GMG-27887, GMG-27890 y GMG-27891 les sigue faltando el parentesco.
+
+## Ventana «Adjuntar documentos de varios asegurados» más ancha (10/12/2026)
+
+El motivo por el que un archivo no se asignaba («Coincide con varias personas», «No detectado») quedaba cortado a la derecha. Solo cambia el componente `movimientosColectivo`.
+
+- **Ventana:** ancho grande (`slds-modal_large`) solo en esta; las demás no cambian. La tabla tiene columnas fijas y el texto baja de renglón.
+- **Por revisar:** van en rojo los archivos sin persona, los que no se subieron y los de otra póliza. Arriba de la tabla se dice cuántos son, contando todas las páginas.
+- **DEV** `0AfVE00000QtO2j0AF`, **UAT** `0AfcU00000CgOS1SAN` y **PROD** `0AfUn000001SVMrKAO`: 1 componente, sin clases de Apex, por lo que no lleva pruebas. Respaldo en `C:\Salesforce\Avanza\respaldos-prod\2026-12-10-antes-de-ventana-adjuntar-documentos`.

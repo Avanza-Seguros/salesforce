@@ -521,7 +521,7 @@
 
             <!-- ====================== MODALES ====================== -->
             <template if:true={hayModal}>
-                <section role="dialog" tabindex="-1" aria-modal="true" class="slds-modal slds-fade-in-open">
+                <section role="dialog" tabindex="-1" aria-modal="true" class={claseModal}>
                     <div class="slds-modal__container">
                         <template if:true={enModalDetalleCambio}>
                             <div class="slds-modal__header">
@@ -842,18 +842,24 @@
                                 </template>
                                 <template if:true={hayVarios}>
                                     <h4 class="mov-seccion seccion-alta">{textoVarios}</h4>
-                                    <div class="mov-scroll">
-                                        <table class="slds-table slds-table_bordered slds-table_cell-buffer mov-tabla">
-                                            <thead><tr><th>Archivo</th><th>Persona</th><th>Cómo se detectó</th></tr></thead>
+                                    <template lwc:if={textoRevisarVarios}>
+                                        <div class="mov-error" role="status">
+                                            <lightning-icon icon-name="utility:warning" size="x-small" variant="error" alternative-text="Por revisar"></lightning-icon>
+                                            <span>{textoRevisarVarios}</span>
+                                        </div>
+                                    </template>
+                                    <div class="varios-caja">
+                                        <table class="slds-table slds-table_bordered slds-table_cell-buffer mov-tabla varios-tabla">
+                                            <thead><tr><th class="varios-col-archivo">Archivo</th><th class="varios-col-persona">Persona</th><th>Cómo se detectó</th></tr></thead>
                                             <tbody>
                                                 <template for:each={variosFilas} for:item="v">
-                                                    <tr key={v.key}>
-                                                        <td class="archivo-nombre">
+                                                    <tr key={v.key} class={v.claseFila}>
+                                                        <td>
                                                             {v.nombre}
                                                             <div class={v.claseEstado}>{v.estadoTxt}</div>
                                                             <template if:true={v.conError}><div class="sub texto-error">{v.error}</div></template>
                                                         </td>
-                                                        <td class="col-motivo">
+                                                        <td>
                                                             <lightning-combobox label="Persona" variant="label-hidden" value={v.registroId}
                                                                 options={opcionesPersonas} placeholder="Sin asignar" data-id={v.key}
                                                                 onchange={asignarPersona}></lightning-combobox>

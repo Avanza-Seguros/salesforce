@@ -746,3 +746,29 @@
     gap: 0.75rem;
     margin-top: 0.5rem;
 }
+/* Tabla de varios archivos: columnas fijas y texto en varios renglones, para que el motivo siempre se lea completo. */
+.varios-caja {
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+}
+.varios-tabla {
+    table-layout: fixed;
+    width: 100%;
+}
+.varios-col-archivo {
+    width: 40%;
+}
+.varios-col-persona {
+    width: 34%;
+}
+.mov .varios-tabla.mov-tabla td,
+.mov .varios-tabla.mov-tabla th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.mov .varios-tabla.mov-tabla tr.varios-revisar > td {
+    background: #fef1f1;
+}
+.varios-tabla tr.varios-revisar > td:first-child {
+    box-shadow: inset 4px 0 0 #ba0517;
+}

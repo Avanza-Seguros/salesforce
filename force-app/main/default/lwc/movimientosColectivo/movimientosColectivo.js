@@ -1459,6 +1459,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     // ============================================================
     @track varios = { filas: [], cargando: false };
     get enModalArchivosVarios() { return this.modal === 'archivosVarios'; }
+    // La de varios archivos va más ancha: cada renglón trae el nombre del archivo, la persona y cómo se detectó.
+    get claseModal() { return 'slds-modal slds-fade-in-open' + (this.enModalArchivosVarios ? ' slds-modal_large' : ''); }
     abrirArchivosVarios() {
         clearTimeout(this._refrescoFilas);
         this._refrescoFilas = null;
@@ -1899,8 +1901,22 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             claseDeteccion: f.registroId || (f.contenido && f.contenido.listado) ? (f.deteccion === 'Asignado a mano' ? 'tipo tipo-cambio' : 'tipo tipo-alta') : 'tipo tipo-baja',
             estadoTxt: { pendiente: 'En espera', subiendo: 'Subiendo…', listo: 'Subido', error: 'No se subió' }[f.estado] || '',
             claseEstado: f.estado === 'error' ? 'sub texto-error' : 'sub',
-            conError: f.estado === 'error'
+            conError: f.estado === 'error',
+            claseFila: this.porRevisar(f) ? 'varios-revisar' : ''
         }));
+    }
+    // Sin persona (el listado del movimiento no la lleva), no se subió o es de otra póliza. Mientras se lee y sube, todavía no.
+    porRevisar(f) {
+        if (f.estado === 'pendiente' || f.estado === 'subiendo') { return false; }
+        return f.estado === 'error' || !!this.otraPoliza(f.contenido) || (!f.registroId && !(f.contenido && f.contenido.listado));
+    }
+    // Cuenta todas las páginas de la tabla, no solo la que se ve.
+    get textoRevisarVarios() {
+        if (this.subiendoVarios) { return ''; }
+        const n = this.varios.filas.filter((f) => this.porRevisar(f)).length;
+        if (!n) { return ''; }
+        return (n === 1 ? '1 archivo por revisar' : `${n.toLocaleString('es-MX')} archivos por revisar`)
+            + ': están marcados en rojo en la tabla, con el motivo en «Cómo se detectó» o debajo del nombre del archivo.';
     }
     get hayVarios() { return this.varios.filas.length > 0; }
     get totalAsignados() { return this.varios.filas.filter((f) => f.registroId && f.documentId).length; }
