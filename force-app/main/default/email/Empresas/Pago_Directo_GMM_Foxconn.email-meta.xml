@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>Solo para Foxconn (jubilados e hijos mayores, GMG-27888 y GMG-27889): pide a cada titular que pague su certificado por transferencia a la aseguradora. Se envía desde «Enviar correo» de los movimientos de asegurados de la póliza; la clase PagoGmmContributoria llena los marcadores {{...}} con su familia, su prima y la CLABE de la etiqueta CLABE_Pago_Directo_GMM. No enviarla desde un flujo: saldría sin los datos de pago. El formato de facturación es la liga {{LINK_FORMATO_FACTURACION}} (documento de tipo liga Correo_GMM_Liga_Formato_Facturacion).</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>Pago directo GMM FOXCONN</name>
+    <style>none</style>
+    <subject>{{NOMBRE}}, realiza el pago de tu póliza de Gastos Médicos Mayores antes del {{FECHA_LIMITE}}</subject>
+    <type>custom</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>

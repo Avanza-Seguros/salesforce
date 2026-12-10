@@ -192,15 +192,14 @@ public with sharing class RenovacionGmmContributoria {
 	 * @description: Familias de la póliza: cada titular vigente con sus dependientes vigentes, su categoría y su correo (el de
 	 *               su contacto o cuenta).
 	 */
-	@TestVisible
-	private static List<Familia> familias(Id policyId) {
+	public static List<Familia> familias(Id policyId) {
 		List<Familia> r = new List<Familia>();
 		Map<Id, Familia> porTitular = new Map<Id, Familia>();
 		List<InsurancePolicyParticipant> dependientes = new List<InsurancePolicyParticipant>();
 		for (InsurancePolicyParticipant p : [
 			SELECT Id, ParticipantName, ParticipantCode, RelatedInsPolicyParticipantId, RelationshipToInsured, Categoria__c, FechaNacimiento__c, Edad__c,
 				TermPremiumAmount, StandardPremiumAmount, PrimaryParticipantContactId, PrimaryParticipantAccountId,
-				PrimaryParticipantContact.FirstName, PrimaryParticipantContact.Birthdate, IsActiveParticipant
+				PrimaryParticipantContact.FirstName, PrimaryParticipantContact.LastName, PrimaryParticipantContact.Birthdate, IsActiveParticipant
 			FROM InsurancePolicyParticipant WHERE InsurancePolicyId = :policyId AND IsActiveParticipant = true
 			ORDER BY CreatedDate ASC, Id ASC LIMIT 10000
 		]) {
@@ -224,7 +223,7 @@ public with sharing class RenovacionGmmContributoria {
 	}
 
 	// Motivo por el que no se puede enviar a la familia por su prima; null si todos tienen prima.
-	private static String faltaPrima(Familia f) {
+	public static String faltaPrima(Familia f) {
 		List<String> sin = new List<String>();
 		for (InsurancePolicyParticipant m : f.miembros) {
 			if (primaDe(m) <= 0) { sin.add(nombreVisible(m.ParticipantName)); }
@@ -232,7 +231,7 @@ public with sharing class RenovacionGmmContributoria {
 		return sin.isEmpty() ? null : 'sin prima (' + String.join(sin, ', ') + ').';
 	}
 
-	private static Decimal primaDe(InsurancePolicyParticipant m) {
+	public static Decimal primaDe(InsurancePolicyParticipant m) {
 		if (m.TermPremiumAmount != null && m.TermPremiumAmount > 0) { return m.TermPremiumAmount; }
 		return m.StandardPremiumAmount == null ? 0 : m.StandardPremiumAmount;
 	}
@@ -309,10 +308,10 @@ public with sharing class RenovacionGmmContributoria {
 		'JAUREGUI' => 'Jáuregui', 'LENERO' => 'Leñero', 'RIOS' => 'Ríos', 'MUNOZ' => 'Muñoz', 'PENA' => 'Peña', 'IBANEZ' => 'Ibáñez',
 		'SUAREZ' => 'Suárez', 'CHAVEZ' => 'Chávez', 'VELAZQUEZ' => 'Velázquez', 'MENDEZ' => 'Méndez', 'JUAREZ' => 'Juárez', 'BENITEZ' => 'Benítez',
 		'CARREON' => 'Carreón', 'LEON' => 'León', 'CORDOVA' => 'Córdova', 'VELEZ' => 'Vélez' };
-	static final Set<String> PARTICULAS = new Set<String>{ 'DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y' };
+	public static final Set<String> PARTICULAS = new Set<String>{ 'DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y' };
 
-	// Nombre de pila para el saludo: los nombres al final («OCHOA ELIZONDO JOSE RAMON» -> «José Ramón») o al principio
-	// («JUAN CARLOS MEDINA HERRERA» -> «Juan Carlos»). Si no se reconoce ninguno, como el censo trae «PATERNO MATERNO
+	// Nombre de pila para el saludo: los nombres al final («PRUEBA EJEMPLO JOSE RAMON» -> «José Ramón») o al principio
+	// («JUAN CARLOS PRUEBA EJEMPLO» -> «Juan Carlos»). Si no se reconoce ninguno, como el censo trae «PATERNO MATERNO
 	// NOMBRES», lo que sigue de los dos apellidos; con dos palabras o menos, el nombre completo.
 	@TestVisible
 	public static String primerNombre(String completo) {
@@ -320,7 +319,7 @@ public with sharing class RenovacionGmmContributoria {
 		if (t.isEmpty() || String.isBlank(t[0])) { return ''; }
 		Integer desde = t.size();
 		Integer i = t.size() - 1;
-		// Los dos primeros son los apellidos: «CASTREJON JAIME SAMANTHA» -> «Samantha».
+		// Los dos primeros son los apellidos: «PRUEBA MARTIN SAMANTHA» -> «Samantha».
 		while (i > 1) {
 			if (NOMBRES.contains(t[i])) { desde = i; i--; continue; }
 			// «DE», «DE LOS»... entre nombres («JOSE DE JESUS», «LUZ MARIA DE LOS DOLORES»).
@@ -343,7 +342,7 @@ public with sharing class RenovacionGmmContributoria {
 		return String.join(r, ' ');
 	}
 
-	// «VICTOR MANUEL DE ANDA REYNA» -> «Victor Manuel de Anda Reyna».
+	// «VICTOR HUGO DE LEON PRUEBA» -> «Víctor Hugo de León Prueba».
 	@TestVisible
 	public static String nombreVisible(String nombre) {
 		if (String.isBlank(nombre)) { return ''; }

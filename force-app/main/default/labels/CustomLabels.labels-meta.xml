@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>CLABE_Pago_Directo_GMM</fullName>
+        <categories>Correos</categories>
+        <language>es_MX</language>
+        <protected>false</protected>
+        <shortDescription>CLABE del pago directo GMM (STP)</shortDescription>
+        <value>646180148001041165</value>
+    </labels>
+    <labels>
+        <fullName>Polizas_Pago_Directo_GMM</fullName>
+        <categories>Correos</categories>
+        <language>es_MX</language>
+        <protected>false</protected>
+        <shortDescription>Pólizas con pago directo GMM</shortDescription>
+        <value>GMG-27888, GMG-27889</value>
+    </labels>
+</CustomLabels>

@@ -60,6 +60,8 @@
         <members>OpportunityQuotesControllerTest</members>
         <members>OtrasPolizasController</members>
         <members>OtrasPolizasControllerTest</members>
+        <members>PagoGmmContributoria</members>
+        <members>PagoGmmContributoriaTest</members>
         <members>ParticipantesPolizaController</members>
         <members>ParticipantesPolizaControllerTest</members>
         <members>PdfOpportunityCreatorController</members>
@@ -517,6 +519,11 @@
         <name>CustomField</name>
     </types>
     <types>
+        <members>CLABE_Pago_Directo_GMM</members>
+        <members>Polizas_Pago_Directo_GMM</members>
+        <name>CustomLabel</name>
+    </types>
+    <types>
         <members>Campana_Respuesta.Derecho_Conversion_Luxoft</members>
         <name>CustomMetadata</name>
     </types>
@@ -599,6 +606,7 @@
         <members>Empresas/Derecho_Conversion_Luxoft_EN</members>
         <members>Empresas/Derecho_Conversion_Luxoft_ES</members>
         <members>Empresas/Movimiento_Concluido_Cliente</members>
+        <members>Empresas/Pago_Directo_GMM_Foxconn</members>
         <members>Empresas/Renovacion_GMM_Contributoria</members>
         <name>EmailTemplate</name>
     </types>

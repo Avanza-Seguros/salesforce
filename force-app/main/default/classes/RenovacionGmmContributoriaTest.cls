@@ -13,11 +13,11 @@ private class RenovacionGmmContributoriaTest {
 	static void datos() {
 		Account a = new Account(Name = 'PCE Paragon Prueba', AnnualRevenue = 100);
 		insert a;
-		Contact victor = new Contact(AccountId = a.Id, LastName = 'DE ANDA REYNA VICTOR MANUEL', Email = 'victor@ejemplo.test');
-		Contact claudia = new Contact(AccountId = a.Id, LastName = 'GARCIA NUNEZ CLAUDIA CECILIA');
+		Contact victor = new Contact(AccountId = a.Id, LastName = 'DE LEON PRUEBA VICTOR HUGO', Email = 'victor@ejemplo.test');
+		Contact lucia = new Contact(AccountId = a.Id, LastName = 'PEREZ EJEMPLO LUCIA');
 		Contact ana = new Contact(AccountId = a.Id, LastName = 'SIN CORREO ANA');
-		insert new List<Contact>{ victor, claudia, ana };
-		InsurancePolicy pol = new InsurancePolicy(Name = 'GMG-PRUEBA-REN', NameInsuredId = a.Id, Status = 'Inicial', PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30),
+		insert new List<Contact>{ victor, lucia, ana };
+		InsurancePolicy pol = new InsurancePolicy(Moneda__c = 'MXN', Name = 'GMG-PRUEBA-REN', NameInsuredId = a.Id, Status = 'Inicial', PremiumAmount = 1000, PaymentDueDate = Date.today().addDays(30),
 			EffectiveDate = Datetime.newInstance(2026, 12, 1, 12, 0, 0), ExpirationDate = Datetime.newInstance(2027, 12, 1, 12, 0, 0));
 		pol.put('Ramo__c', 'GMM');
 		for (Schema.PicklistEntry pe : InsurancePolicy.PremiumFrequency.getDescribe().getPicklistValues()) {
@@ -27,8 +27,8 @@ private class RenovacionGmmContributoriaTest {
 		Schema.DescribeFieldResult rol = InsurancePolicyParticipant.Role.getDescribe();
 		String rolAsegurado = CensoColectivoController.valorPicklist(rol, new List<String>{ 'Asegurado', 'Insured' });
 		InsurancePolicyParticipant t = new InsurancePolicyParticipant(InsurancePolicyId = pol.Id, Role = rolAsegurado,
-			PrimaryParticipantContactId = victor.Id, ParticipantName = 'DE ANDA REYNA VICTOR MANUEL', ParticipantCode = 'JUB-001', IsActiveParticipant = true,
-			TermPremiumAmount = 73540.52, FechaNacimiento__c = Date.today().addYears(-62).addDays(-10));
+			PrimaryParticipantContactId = victor.Id, ParticipantName = 'DE LEON PRUEBA VICTOR HUGO', ParticipantCode = 'JUB-001', IsActiveParticipant = true,
+			TermPremiumAmount = 50000.40, FechaNacimiento__c = Date.today().addYears(-60).addDays(-10));
 		t.put('Categoria__c', 'JUBILADOS');
 		InsurancePolicyParticipant sin = new InsurancePolicyParticipant(InsurancePolicyId = pol.Id, Role = rolAsegurado,
 			PrimaryParticipantContactId = ana.Id, ParticipantName = 'SIN CORREO ANA', ParticipantCode = 'JUB-002', IsActiveParticipant = true, TermPremiumAmount = 1000);
@@ -36,8 +36,8 @@ private class RenovacionGmmContributoriaTest {
 		insert new List<InsurancePolicyParticipant>{ t, sin };
 		InsurancePolicyParticipant dep = new InsurancePolicyParticipant(InsurancePolicyId = pol.Id,
 			Role = CensoColectivoController.valorPicklist(rol, new List<String>{ 'Miembro familiar', 'FamilyMember' }),
-			PrimaryParticipantContactId = claudia.Id, ParticipantName = 'GARCIA NUNEZ CLAUDIA CECILIA', RelatedInsPolicyParticipantId = t.Id,
-			ParticipantCode = 'JUB-001', IsActiveParticipant = true, TermPremiumAmount = 85480.40, FechaNacimiento__c = Date.today().addYears(-68).addDays(-10));
+			PrimaryParticipantContactId = lucia.Id, ParticipantName = 'PEREZ EJEMPLO LUCIA', RelatedInsPolicyParticipantId = t.Id,
+			ParticipantCode = 'JUB-001', IsActiveParticipant = true, TermPremiumAmount = 66150.40, FechaNacimiento__c = Date.today().addYears(-65).addDays(-10));
 		dep.put('Categoria__c', 'JUBILADOS');
 		insert dep;
 	}
@@ -53,7 +53,7 @@ private class RenovacionGmmContributoriaTest {
 		}
 		Assert.areEqual(2, f.miembros.size());
 		Assert.areEqual('victor@ejemplo.test', f.correo);
-		Assert.areEqual('Víctor Manuel', f.nombrePila);
+		Assert.areEqual('Víctor Hugo', f.nombrePila);
 		RenovacionGmmContributoria.Envio e = new RenovacionGmmContributoria.Envio();
 		e.empresa = 'PCE Paragon';
 		e.aseguradora = 'Seguros Monterrey';
@@ -67,10 +67,10 @@ private class RenovacionGmmContributoriaTest {
 				+ '<a href="mailto:x@y.z?subject={{PERIODO}}%20-%20{{NOMBRE_COMPLETO}}&body={{LISTA_ASEGURADOS}}">Sí</a>');
 		Map<String, String> c = RenovacionGmmContributoria.armar(f, e, tpl, new Map<String, String>());
 		Assert.areEqual(null, RenovacionGmmContributoria.vistaPrevia(polId, polId, '2026-12-10', 130));
-		Assert.areEqual('Víctor Manuel, confirma la renovación de tu póliza de Gastos Médicos Mayores 2026-2027', c.get('asunto'));
-		for (String t : new List<String>{ 'De Anda Reyna Víctor Manuel JUBILADOS PCE Paragon 01/12/2026 al 01/12/2027 10/12/2026 2',
-			'$136,957.00|$130.00|$21,933.92|$159,020.92|$435.67', '$85,480.40', '>68<', '>62<', 'García Núñez Claudia Cecilia',
-			'subject=2026-2027%20-%20De%20Anda%20Reyna%20V%C3%ADctor%20Manuel', '%0A-%20Garc%C3%ADa%20N%C3%BA%C3%B1ez%20Claudia%20Cecilia' }) {
+		Assert.areEqual('Víctor Hugo, confirma la renovación de tu póliza de Gastos Médicos Mayores 2026-2027', c.get('asunto'));
+		for (String t : new List<String>{ 'De León Prueba Víctor Hugo JUBILADOS PCE Paragon 01/12/2026 al 01/12/2027 10/12/2026 2',
+			'$100,000.00|$130.00|$16,020.80|$116,150.80|$318.22', '$66,150.40', '>65<', '>60<', 'Pérez Ejemplo Lucía',
+			'subject=2026-2027%20-%20De%20Le%C3%B3n%20Prueba%20V%C3%ADctor%20Hugo', '%0A-%20P%C3%A9rez%20Ejemplo%20Luc%C3%ADa' }) {
 			Assert.isTrue(c.get('html').contains(t), t + ' en ' + c.get('html'));
 		}
 	}
@@ -114,16 +114,16 @@ private class RenovacionGmmContributoriaTest {
 			}
 		}
 		Map<String, String> casos = new Map<String, String>{
-			'OCHOA ELIZONDO JOSE RAMON' => 'José Ramón', 'RAMIREZ FREGOSO JOSE DE JESUS' => 'José de Jesús',
-			'CAMARENA LEDESMA MARIA DEL CARMEN' => 'María del Carmen', 'JUAN CARLOS MEDINA HERRERA' => 'Juan Carlos',
-			'ROBLES GIL BERNAL ANA LUISA' => 'Ana Luisa', 'XYZ QWERTY' => 'Xyz Qwerty',
-			'FRANCO IBARRA LUZ MARIA DE LOS DOLORES' => 'Luz María de los Dolores', 'VELARDE ARIAS FELIPE DE JESUS' => 'Felipe de Jesús',
-			'CASTREJON JAIME SAMANTHA' => 'Samantha', 'PEREZ LOPEZ XOCHIQUETZAL' => 'Xochiquetzal', 'ABC DEF GHI JKL' => 'Ghi Jkl', 'DE ANDA REYNA VICTOR MANUEL' => 'Víctor Manuel' };
+			'PRUEBA EJEMPLO JOSE RAMON' => 'José Ramón', 'RAMIREZ EJEMPLO JOSE DE JESUS' => 'José de Jesús',
+			'PRUEBA EJEMPLO MARIA DEL CARMEN' => 'María del Carmen', 'JUAN CARLOS PRUEBA EJEMPLO' => 'Juan Carlos',
+			'PRUEBA GIL EJEMPLO ANA LUISA' => 'Ana Luisa', 'XYZ QWERTY' => 'Xyz Qwerty',
+			'PRUEBA EJEMPLO LUZ MARIA DE LOS DOLORES' => 'Luz María de los Dolores', 'PRUEBA EJEMPLO FELIPE DE JESUS' => 'Felipe de Jesús',
+			'PRUEBA MARTIN SAMANTHA' => 'Samantha', 'PEREZ LOPEZ XOCHIQUETZAL' => 'Xochiquetzal', 'ABC DEF GHI JKL' => 'Ghi Jkl', 'DE LEON PRUEBA VICTOR HUGO' => 'Víctor Hugo' };
 		for (String n : casos.keySet()) { Assert.areEqual(casos.get(n), RenovacionGmmContributoria.primerNombre(n), n); }
 		Assert.areEqual('Ana de la Torre y López', RenovacionGmmContributoria.nombreVisible('ANA DE LA TORRE Y LOPEZ'));
 		Assert.areEqual(null, RenovacionGmmContributoria.edadDe(new InsurancePolicyParticipant()));
 		// Celda con varios correos: el primero válido.
-		Assert.areEqual('lucero.franco@apzusa.com', CensoColectivoController.primerCorreo(' lucero.franco@apzusa.com / Lzmrd@hotmail.com'));
+		Assert.areEqual('uno@ejemplo.test', CensoColectivoController.primerCorreo(' uno@ejemplo.test / Dos@ejemplo.test'));
 		Assert.areEqual('b@y.com', CensoColectivoController.primerCorreo('sin correo; b@y.com, c@z.com'));
 		Assert.areEqual(null, CensoColectivoController.primerCorreo('N/A'));
 		// Solo con la edad del listado (sin fecha de nacimiento).

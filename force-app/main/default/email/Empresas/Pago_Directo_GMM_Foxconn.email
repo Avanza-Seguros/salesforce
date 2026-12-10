@@ -1,0 +1,189 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NOMBRE}}, realiza el pago de tu póliza de Gastos Médicos Mayores antes del {{FECHA_LIMITE}}</title>
+<style type="text/css">
+  body,table,td,th,p,a,span,div,strong,b,h1,h2,h3,li{font-variant-ligatures:none;font-feature-settings:"liga" 0,"clig" 0;}
+
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:500; src:url('{{FUENTE_GILROY_MEDIUM}}') format('woff2'); }
+  @font-face { font-family:'Gilroy'; font-style:normal; font-weight:800; src:url('{{FUENTE_GILROY_EXTRABOLD}}') format('woff2'); }
+  @font-face { font-family:'Annifont'; font-style:normal; font-weight:400; src:url('{{FUENTE_ANNIFONT}}') format('woff2'); }
+  body, td, th, p, div, a { font-family:'Gilroy', Arial, Helvetica, sans-serif; }
+  strong, b, th { font-weight:800; }
+  body { margin:0 !important; padding:0; -webkit-text-size-adjust:100%; }
+  table td { border-collapse:collapse; }
+  @media only screen and (max-width:620px) { .container { width:100% !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#E9EDF5;font-family:'Gilroy', Arial, Helvetica, sans-serif;font-weight:500;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#E9EDF5;">Datos de transferencia, monto y pasos para que tu póliza quede activa.</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#E9EDF5;">
+<tr><td align="center" style="padding:24px 8px;">
+<table class="container" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width:600px;max-width:600px;background:#FFFFFF;border-radius:14px;overflow:hidden;">
+
+<tr><td background="{{IMG_HERO_FONDO}}" bgcolor="#022843" valign="top" style="background:#022843 url('{{IMG_HERO_FONDO}}') center top / cover no-repeat;padding:0;height:340px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="padding:40px 20px 0 20px;text-align:center;">
+    <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="210" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto 36px auto;border:0;width:210px;height:auto;">
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:44px;line-height:1.1;font-weight:800;color:#F2F5FB;">Realiza tu pago</div>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:22px;color:#F2F5FB;padding:14px 0 0 0;">y activa tu póliza de <strong style="color:#21CCFF;">Gastos Médicos Mayores</strong></div>
+    <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:18px;color:#D6F5FF;padding:12px 0 60px 0;">Que nada te detenga</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Hola, {{NOMBRE}}:</div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td valign="bottom" style="padding-right:12px;">
+      <p style="margin:14px 0 0 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:16px;line-height:1.6;color:#6C6C6B;">Gracias por renovar tu póliza de Gastos Médicos Mayores con <strong style='color:#6C6C6B;'>Seguros Monterrey New York Life</strong> como parte del grupo de <strong style='color:#6C6C6B;'>{{GRUPO}}</strong> de Foxconn. Para que tu protección quede activa, el pago se hace <strong style='color:#6C6C6B;'>directamente a la cuenta de la aseguradora</strong>, <span style='white-space:nowrap;'>sin intermediarios.</span></p>
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:18px;"><tr>
+        <td align="center" style="background:#EEEEEE;border-radius:14px;padding:14px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;text-align:center;" bgcolor="#EEEEEE">¡Hola! Soy la <strong style="color:#005AB4;">Doctora Dalia</strong> y aquí tienes todo<br>lo que necesitas para <span style='white-space:nowrap;'>pagar en minutos.</span></td>
+      </tr></table>
+    </td>
+    <td valign="bottom" width="114" align="right"><img src="{{IMG_DRA_SALUDANDO}}" width="114" alt="Doctora Dalia" style="display:block;border:0;width:114px;height:auto;"></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:30px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="52" valign="top" style="padding:20px 0 18px 22px;"><img src="{{IMG_ICONO_CREDENCIAL}}" width="52" height="52" alt="" style="display:block;border:0;width:52px;height:52px;"></td>
+    <td valign="middle" style="padding:16px 24px 16px 20px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.6;color:#6C6C6B;">
+      <strong>Póliza:</strong> {{POLIZA}} &nbsp;·&nbsp; <strong>Certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado:</strong> {{CERTIFICADO}}<br>
+      <strong>Grupo:</strong> {{GRUPO}}<br>
+      <strong>Vigencia:</strong> <span style='white-space:nowrap;'>{{INICIO}} al {{FIN}}</span>
+    </td>
+  </tr></table>
+  <div style="padding-top:26px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Quiénes quedan protegidos</div></div>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #6C6C6B;border-radius:18px;overflow:hidden;">
+    <tr><td style="padding:6px 8px;">
+      <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#6C6C6B;">
+        <tr><th align="left" style="white-space:nowrap;padding:10px 12px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:11px;font-weight:800;color:#005AB4;text-transform:uppercase;letter-spacing:1px;">Asegurado</th><th align="left" style="white-space:nowrap;padding:10px 12px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:11px;font-weight:800;color:#005AB4;text-transform:uppercase;letter-spacing:1px;">Parentesco</th><th align="right" style="white-space:nowrap;padding:10px 12px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:11px;font-weight:800;color:#005AB4;text-transform:uppercase;letter-spacing:1px;">Prima anual</th></tr>
+        <!-- REPETIR:ASEGURADO --><tr><td style="padding:11px 12px;border-top:1px solid #6C6C6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#6C6C6B;font-weight:800;">{{ASEGURADO}}</td><td style="padding:11px 12px;border-top:1px solid #6C6C6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#6C6C6B;">{{PARENTESCO}}</td><td align="right" style="padding:11px 12px;border-top:1px solid #6C6C6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#6C6C6B;white-space:nowrap;">{{PRIMA}}</td></tr><!-- FIN:ASEGURADO -->
+      </table>
+    </td></tr>
+  </table>
+</td></tr>
+<tr><td style="padding:16px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#022843;border-radius:18px;" bgcolor="#022843"><tr><td style="padding:26px 28px 28px 28px;">
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#21CCFF;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Transferencia SPEI</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:24px;line-height:1.25;font-weight:800;color:#FFFFFF;text-align:left;">DATOS PARA TU PAGO</div>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:12px;">
+      <tr><td style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">Banco destino</td>
+      <td align="right" style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#FFFFFF;">STP</td></tr>
+      <tr><td style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">Bene<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iciario</td>
+      <td align="right" style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#FFFFFF;">Seguros Monterrey New York Life, S.A. de C.V.</td></tr>
+      <tr><td style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">CLABE</td>
+      <td align="right" style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;"><span style='letter-spacing:1px;white-space:nowrap;'>{{CLABE}}</span></td></tr>
+      <tr><td style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">Concepto</td>
+      <td align="right" style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#FFFFFF;">{{CONCEPTO}}</td></tr>
+      <tr><td style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">Referencia numérica</td>
+      <td align="right" style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#FFFFFF;">{{REFERENCIA}}</td></tr>
+      <tr><td style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">Monto a pagar</td>
+      <td align="right" style="padding:11px 0;border-bottom:1px solid #1E4A6B;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:18px;font-weight:800;color:#EFBF43;">{{TOTAL}}</td></tr>
+      <tr><td style="padding:11px 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;color:#A7BDD2;">Paga a más tardar</td>
+      <td align="right" style="padding:11px 0;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:18px;font-weight:800;color:#EFBF43;">{{FECHA_LIMITE}}</td></tr>
+    </table>
+    <div style="border-top:1px solid #1C4A6E;margin:16px 0 14px 0;"></div>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:14px;line-height:1.55;color:#C6D7E6;text-align:center;">Esta CLABE es la que aparece en el recibo de la póliza colectiva. Escribe el <strong style="color:#FFFFFF;">concepto tal cual</strong>: es la forma en que identi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icamos que el pago <span style='white-space:nowrap;'>es tuyo.</span></div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+    <td width="96" valign="middle"><img src="{{IMG_DRA_SENALANDO}}" width="96" alt="" style="display:block;border:0;width:96px;height:auto;"></td>
+    <td valign="middle" style="padding-left:20px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Pasos a seguir</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Así de fácil es pagar</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:20px;">
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">1</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Entra a la app o portal de tu banco</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Elige <strong style='color:#6C6C6B;'>Transferir</strong> y da de alta una cuenta nueva con la CLABE de 18 dígitos. El banco <strong style='color:#6C6C6B;'>STP</strong> aparece <span style='white-space:nowrap;'>en automático.</span></div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">2</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Captura los datos</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Bene<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iciario <strong style='color:#6C6C6B;'>Seguros Monterrey New York Life, S.A. de C.V.</strong>, monto exacto de <strong style='color:#6C6C6B;'>{{TOTAL}}</strong> y en concepto <strong style='color:#6C6C6B;'>{{CONCEPTO}}</strong>. Si tu banco pide referencia numérica, <span style='white-space:nowrap;'>escribe <strong style='color:#6C6C6B;'>{{REFERENCIA}}</strong>.</span></div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">3</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 16px 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Autoriza la transferencia</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Confírmala con tu token o NIP y guarda el comprobante. Las transferencias SPEI suelen reflejarse <span style='white-space:nowrap;'>en minutos.</span></div></td>
+    </tr>
+    <tr>
+      <td width="44" valign="top" style="padding:0 0 0 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background:#005AB4;border-radius:18px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">4</td></tr></table></td>
+      <td valign="top" style="padding:5px 0 0 10px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Envíanos tu comprobante</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Mándalo con el botón <strong style='color:#6C6C6B;'>Enviar mi comprobante</strong>. Con él aplicamos tu pago a tu certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado y te con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>irmamos que tu póliza <span style='white-space:nowrap;'>quedó activa.</span> Si necesitas factura, adjunta en ese mismo correo lo que se indica <span style='white-space:nowrap;'>más abajo.</span></div></td>
+    </tr>
+  </table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Lo que debes saber</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Para que tu pago se aplique sin contratiempos</div>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_BILLETE}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Un pago por certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Realiza una sola transferencia por el monto total de tu certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado. Si pagas también otro certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado, haz una transferencia aparte con <span style='white-space:nowrap;'>su propio concepto.</span></div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Tu comprobante es indispensable</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Como varios asegurados pagan a la misma cuenta, el comprobante nos permite identi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icar tu pago y aplicarlo <span style='white-space:nowrap;'>a tu nombre.</span></div></td>
+  </tr></table>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:16px;margin-top:12px;" bgcolor="#EEEEEE"><tr>
+    <td width="48" valign="middle" style="padding:16px 0 16px 18px;"><img src="{{IMG_ICONO_ESCUDO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:14px 20px 14px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:17px;font-weight:800;color:#6C6C6B;">Tu protección continúa</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:3px;">Al pagar a tiempo conservas tu antigüedad y tus coberturas desde el <span style='white-space:nowrap;'><strong style='color:#6C6C6B;'>{{INICIO}}</strong>.</span></div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:34px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #6C6C6B;border-radius:18px;"><tr><td style="padding:26px 28px 26px 28px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+      <td width="48" valign="middle"><img src="{{IMG_ICONO_DOCUMENTO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+      <td valign="middle" style="padding-left:18px;"><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Solo si la necesitas</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:24px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">¿Requieres factura?</div></td>
+    </tr></table>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:16px;">
+      <tr><td width="30" valign="top" style="padding:0 0 10px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="24" height="24" align="center" valign="middle" style="width:24px;height:24px;background:#005AB4;border-radius:12px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:13px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">1</td></tr></table></td>
+      <td valign="top" style="padding:2px 0 10px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;">Descarga y llena el <a href='{{LINK_FORMATO_FACTURACION}}' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>formato de facturación</a>.</td></tr>
+      <tr><td width="30" valign="top" style="padding:0 0 10px 0;"><table cellpadding="0" cellspacing="0" role="presentation"><tr><td width="24" height="24" align="center" valign="middle" style="width:24px;height:24px;background:#005AB4;border-radius:12px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:13px;font-weight:800;color:#FFFFFF;" bgcolor="#005AB4">2</td></tr></table></td>
+      <td valign="top" style="padding:2px 0 10px 8px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;line-height:1.5;color:#6C6C6B;">Adjúntalo al mismo correo de tu comprobante, junto con tu <strong style='color:#6C6C6B;'>Constancia de Situación Fiscal</strong>.</td></tr>
+    </table>
+    <div style="padding-top:8px;"><table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#EEEEEE;border-radius:40px;" bgcolor="#EEEEEE"><a href="{{LINK_FORMATO_FACTURACION}}" style="display:inline-block;padding:12px 26px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:15px;font-weight:800;color:#005AB4;text-decoration:none;border-radius:40px;">&#8595; Descargar formato de facturación</a></td></tr></table></div>
+    <div style="font-size:14px;line-height:1.5;color:#6C6C6B;text-align:center;padding-top:14px;">Si no necesitas factura, solo envía <span style='white-space:nowrap;'>tu comprobante.</span></div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:32px 40px 0 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#005AB4;border-radius:18px;" bgcolor="#005AB4"><tr><td style="padding:24px 28px 28px 28px;font-family:Gilroy, Arial, Helvetica, sans-serif;text-align:center;">
+    <div style="font-size:15px;color:#DCE8F3;">No lo dejes para después. Realiza tu pago a más tardar el</div>
+    <div style="font-size:34px;font-weight:800;color:#EFBF43;padding:6px 0 8px 0;">{{FECHA_LIMITE}}</div>
+    <div style="font-size:14px;line-height:1.55;color:#FFFFFF;font-style:italic;padding-bottom:20px;">Si el pago no se recibe a tiempo, la aseguradora puede dar de baja tu certi<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>icado y, al contratar después una póliza nueva, los periodos de espera empezarían de cero.</div>
+    <table cellpadding="0" cellspacing="0" role="presentation" align="center"><tr>
+      <td style="background:#21CCFF;border-radius:40px;" bgcolor="#21CCFF"><a href="mailto:tramitesfii@avanzaseguro.com?subject=Comprobante%20de%20pago%20GMM%20Foxconn%20-%20P%C3%B3liza%20{{POLIZA_URL}}%20-%20Certificado%20{{CERTIFICADO_URL}}%20-%20{{NOMBRE_COMPLETO_URL}}&amp;body=Hola%2C%20equipo%20Avanza%20Seguro%3A%0A%0ALes%20env%C3%ADo%20el%20comprobante%20de%20pago%20de%20mi%20p%C3%B3liza%20de%20Gastos%20M%C3%A9dicos%20Mayores.%0A%0ATitular%3A%20{{NOMBRE_COMPLETO_URL}}%0AGrupo%3A%20{{GRUPO_URL}}%0AP%C3%B3liza%3A%20{{POLIZA_URL}}%0ACertificado%3A%20{{CERTIFICADO_URL}}%0AMonto%20pagado%3A%20{{TOTAL_URL}}%0AFecha%20de%20pago%3A%20%0A%0A%C2%BFRequiero%20factura%3F%20%28escribe%20S%C3%8D%20o%20NO%29%3A%20%0A%0AAdjunto%20mi%20comprobante%20de%20pago.%20Si%20requiero%20factura%2C%20adjunto%20tambi%C3%A9n%20el%20formato%20de%20facturaci%C3%B3n%20lleno%20y%20mi%20Constancia%20de%20Situaci%C3%B3n%20Fiscal.%0A%0AQuedo%20pendiente%20de%20su%20confirmaci%C3%B3n.%0A%0AGracias%2C%0A{{NOMBRE_COMPLETO_URL}}" style="display:inline-block;padding:15px 34px;font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:17px;font-weight:800;color:#022843;text-decoration:none;border-radius:40px;">Enviar mi comprobante</a></td></tr></table>
+    <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;color:#DCE8F3;text-align:center;padding-top:12px;line-height:1.5;">Se abrirá un correo ya redactado con tus datos.<br>Adjunta tu comprobante y, si necesitas factura, también el formato y tu Constancia.</div>
+  </td></tr></table>
+</td></tr>
+<tr><td style="padding:38px 40px 0 40px;">
+  <div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:12px;font-weight:800;color:#005AB4;letter-spacing:2.5px;text-transform:uppercase;text-align:left;padding-bottom:8px;">Estamos para ayudarte</div><div style="font-family:Gilroy, Arial, Helvetica, sans-serif;font-size:26px;line-height:1.25;font-weight:800;color:#6C6C6B;text-align:left;">Avanza Seguro Consultores</div>
+  
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #6C6C6B;border-radius:16px;margin-top:12px;"><tr>
+    <td width="48" valign="top" style="padding:18px 0 16px 18px;"><img src="{{IMG_ICONO_BILLETE}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:16px 20px 16px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:16px;font-weight:800;color:#6C6C6B;">Pagos y comprobantes</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:4px;">Si tienes alguna duda con tu pago, escríbenos por WhatsApp al <a href='https://wa.me/523317404992?text=Hola%2C%20soy%20{{NOMBRE_COMPLETO_URL}}%2C%20del%20grupo%20{{GRUPO_URL}}%20de%20Foxconn%20%28p%C3%B3liza%20{{POLIZA_URL}}%2C%20certificado%20{{CERTIFICADO_URL}}%29.%20Tengo%20una%20duda%20sobre%20el%20pago%20de%20mi%20p%C3%B3liza%20de%20Gastos%20M%C3%A9dicos%20Mayores.' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>33 1740 4992</a> o envíanos un correo a <a href='mailto:tramitesfii@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>tramites<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ii@avanzaseguro.com</a>.</div></td>
+  </tr></table>
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border:1px solid #6C6C6B;border-radius:16px;margin-top:12px;"><tr>
+    <td width="48" valign="top" style="padding:18px 0 16px 18px;"><img src="{{IMG_ICONO_ESCUDO}}" width="48" height="48" alt="" style="display:block;border:0;width:48px;height:48px;"></td>
+    <td valign="middle" style="padding:16px 20px 16px 22px;font-family:Gilroy, Arial, Helvetica, sans-serif;"><div style="font-size:16px;font-weight:800;color:#6C6C6B;">Dudas sobre tus coberturas</div><div style="font-size:15px;line-height:1.5;color:#6C6C6B;padding-top:4px;">Si tienes alguna duda sobre las coberturas de tu póliza, escríbenos por WhatsApp al <a href='https://wa.me/523334416944?text=Hola%2C%20soy%20{{NOMBRE_COMPLETO_URL}}%2C%20del%20grupo%20{{GRUPO_URL}}%20de%20Foxconn.%20Tengo%20una%20duda%20sobre%20las%20coberturas%20de%20mi%20p%C3%B3liza%20de%20Gastos%20M%C3%A9dicos%20Mayores.' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>33 3441 6944</a> o envíanos un correo a <a href='mailto:gmmfii@avanzaseguro.com' style='color:#0087DE;font-weight:800;text-decoration:none;white-space:nowrap;'>gmm<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>ii@avanzaseguro.com</a>.</div></td>
+  </tr></table>
+</td></tr>
+<tr><td style="padding:36px 40px 40px 40px;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#EEEEEE;border-radius:18px;" bgcolor="#EEEEEE"><tr>
+    <td width="120" valign="middle" align="center" style="padding:18px 0 18px 18px;"><img src="{{IMG_DRA_PORTAPAPELES}}" width="112" alt="" style="display:block;margin:0 auto;border:0;width:112px;height:auto;"></td>
+    <td valign="middle" style="padding:22px 24px 22px 18px;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+      <div style="font-size:20px;font-weight:800;color:#6C6C6B;">¡Gracias por con<span style="letter-spacing:.06em;font-variant-ligatures:none;">f</span>iar en nosotros!</div>
+      <div style="font-size:15px;line-height:1.55;color:#6C6C6B;padding-top:8px;">Con tu pago, tu salud y la de tu familia siguen protegidas. Cuando pase algo, <span style='white-space:nowrap;'>aquí estaremos.</span></div>
+      <div style="font-size:14px;font-weight:800;color:#005AB4;padding-top:12px;">— Doctora Dalia y el equipo de Avanza Seguro Consultores</div>
+    </td>
+  </tr></table>
+</td></tr>
+<tr><td bgcolor="#022843" style="background:#022843;padding:36px 32px 34px 32px;text-align:center;font-family:Gilroy, Arial, Helvetica, sans-serif;">
+  <img src="{{IMG_LOGO_AVANZA_BLANCO}}" width="170" alt="Avanza Seguro Consultores" style="display:block;margin:0 auto;border:0;width:170px;height:auto;">
+  <div style="font-family:Annifont, Gilroy, Arial, sans-serif;font-weight:normal;font-size:16px;color:#A7BDD2;padding:22px 0 20px 0;">Que nada te detenga</div>
+  <div style="font-size:14px;line-height:1.7;color:#C6D7E6;"><strong style="color:#FFFFFF;">Avanza Seguro Consultores</strong><br>
+    <a href="https://www.avanzaseguro.com" style="color:#FFFFFF;font-weight:800;text-decoration:none;">www.avanzaseguro.com</a><br>
+    Torre Panorama, Av. Acueducto piso 17-interior 1701 - 01<br>Real Acueducto, 45116, Guadalajara, Jal.</div>
+  <div style="font-size:13px;color:#C6D7E6;padding-top:14px;">Consulta nuestro <a href="https://www.avanzaseguro.com/pages/avisos-de-privacidad" style="color:#21CCFF;font-weight:800;text-decoration:underline;">Aviso de Privacidad</a></div>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

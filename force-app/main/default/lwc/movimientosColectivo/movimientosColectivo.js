@@ -35,6 +35,8 @@ import cupoCorreos from '@salesforce/apex/ParticipantesPolizaController.cupoCorr
 import enviarCorreoEnSegundoPlano from '@salesforce/apex/ParticipantesPolizaController.enviarCorreoEnSegundoPlano';
 import estadoEnvio from '@salesforce/apex/ParticipantesPolizaController.estadoEnvio';
 import enviarRenovacionGmm from '@salesforce/apex/RenovacionGmmContributoria.enviar';
+import enviarPagoGmm from '@salesforce/apex/PagoGmmContributoria.enviar';
+import POLIZAS_PAGO_DIRECTO from '@salesforce/label/c.Polizas_Pago_Directo_GMM';
 import { llamar, fijarPortal, descargarDocumento } from 'c/portalContexto';
 import { aplicarEnLotes, avisoParcial } from 'c/aplicarEnLotes';
 // En el sitio las llamadas pasan por PortalPolizasMovimientos (valida la póliza y al contratante).
@@ -46,6 +48,9 @@ const enviarCorreoSitio = (p) => llamar('Participantes.enviarCorreo', p, enviarC
 const enviarRenovacionGmmSitio = (p) => llamar('RenovacionGmm.enviar', p, enviarRenovacionGmm);
 // Plantilla de renovación de GMM contributorio: un correo por titular con su familia; pide fecha límite y derecho de póliza.
 const PLANTILLA_RENOVACION_GMM = 'Renovacion_GMM_Contributoria';
+// Plantilla de pago directo de GMM contributorio: un correo por titular con lo que paga su certificado; pide la fecha límite.
+// Solo la envía el ejecutivo y solo en las pólizas de la etiqueta Polizas_Pago_Directo_GMM.
+const PLANTILLA_PAGO_GMM = 'Pago_Directo_GMM_Foxconn';
 // Plantilla automática: a cada asegurado la de su tipo de movimiento en el ramo de la póliza («<prefijo>_<ramo>», por
 // ejemplo Bienvenida_GMM, Baja_GMM, Cambio_GMM). El servidor elige con la misma regla
 // (ParticipantesPolizaController.plantillasAutomaticas).
@@ -875,7 +880,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.agruparCorreo(elegida ? elegida.key : '');
         const nueva = this.solicitudesCorreo.find((s) => s.sel);
         const ids = nueva ? nueva.ids : [];
-        this.correo = { ...this.correo, ids, errores: [], plantilla: this.plantillaPara(ids, this.correo.plantilla) };
+        this.correo = { ...this.correo, ids, errores: [], pagoPendientes: null, plantilla: this.plantillaPara(ids, this.correo.plantilla) };
     }
     // Agrupa por solicitud a quienes se les envía; conserva la solicitud elegida si sigue en la lista.
     agruparCorreo(llave) {
@@ -904,7 +909,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         this.solicitudesCorreo = this.solicitudesCorreo.map((s) => ({ ...s, sel: s.key === key }));
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
         const ids = elegida ? elegida.ids : [];
-        this.correo = { ...this.correo, ids, errores: [], plantilla: this.plantillaPara(ids, this.correo.plantilla) };
+        this.correo = { ...this.correo, ids, errores: [], pagoPendientes: null, plantilla: this.plantillaPara(ids, this.correo.plantilla) };
     }
     get correoPorSolicitud() { return this.solicitudesCorreo.length > 0; }
     abrirCorreoAsegurado(e) {
@@ -920,7 +925,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         clearTimeout(this._escritoTimer);
         this._escritoCorreo = null;
         // Cada vez que se abre empieza en la automática.
-        this.correo = { ...this.correo, ids, reenvio, plantilla: '', enviando: false, avance: '', errores: [], cambiados: {} };
+        this.correo = { ...this.correo, ids, reenvio, plantilla: '', enviando: false, avance: '', errores: [], cambiados: {}, pagoPendientes: null };
         this.modal = 'correo';
         try {
             await this.cargarPlantillas();
@@ -933,7 +938,8 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     plantillaPara(ids, actual) { return actual || PLANTILLA_AUTOMATICA; }
     get esAutomatica() { return this.correo.plantilla === PLANTILLA_AUTOMATICA; }
     get opcionesPlantilla() {
-        return [{ value: PLANTILLA_AUTOMATICA, label: 'Automática según el movimiento' }, ...this.plantillas];
+        return [{ value: PLANTILLA_AUTOMATICA, label: 'Automática según el movimiento' },
+            ...this.plantillas.filter((p) => p.clave !== PLANTILLA_PAGO_GMM || this.conPagoDirecto)];
     }
     // Plantilla automática de un tipo de movimiento en el ramo de la póliza (null si no existe).
     plantillaAutomatica(tipo) {
@@ -984,7 +990,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
                 + (!m.correoPersonal && m.correoTitular ? ': le llega a su titular' : '')
         }));
     }
-    get hayBajasCorreo() { return this.bajasCorreo.length > 0; }
+    get hayBajasCorreo() { return !this.esPagoGmm && this.bajasCorreo.length > 0; }
     // Lo que se escribe en la ventana (correo de una baja, copias) se aplica al dejar de escribir, no en cada tecla: cada
     // cambio vuelve a calcular a quién se envía.
     cambiarCorreoBaja(e) { this.escribirCorreo({ cambiados: { [e.target.dataset.id]: (e.detail.value || '').trim() } }); }
@@ -1011,8 +1017,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return (!m.activo && c !== undefined ? c : this.correoDe(m)) || '';
     }
     get destinatarios() {
-        return this.memo('destinatarios', [this.datos, this.correo.ids, this.correo.cambiados], () => {
+        return this.memo('destinatarios', [this.datos, this.correo.ids, this.correo.cambiados, this.esPagoGmm, this.solicitudesCorreo, this.correo.pagoPendientes], () => {
             const ids = new Set(this.correo.ids);
+            if (this.esPagoGmm) { return this.titularesPago(ids); }
             return this.miembros.filter((m) => ids.has(m.id) && this.correoFinal(m));
         });
     }
@@ -1023,7 +1030,26 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         const t = this.plantillas.find((p) => p.value === this.correo.plantilla);
         return !!t && t.clave === PLANTILLA_RENOVACION_GMM;
     }
-    get noEsRenovacionGmm() { return !this.esRenovacionGmm; }
+    get esPagoGmm() {
+        const t = this.plantillas.find((p) => p.value === this.correo.plantilla);
+        return !!t && t.clave === PLANTILLA_PAGO_GMM;
+    }
+    get conPagoDirecto() {
+        return this.interno && POLIZAS_PAGO_DIRECTO.split(',').some((p) => p.trim() === (this.datos && this.datos.nombre));
+    }
+    // Pago directo: a los titulares vigentes de la solicitud elegida, aunque ya hayan recibido otro correo (la bienvenida), o al
+    // titular del asegurado desde el que se abrió la ventana.
+    titularesPago(ids) {
+        const elegida = this.solicitudesCorreo.find((s) => s.sel);
+        const familias = new Set(this.miembros.filter((m) => ids.has(m.id)).map((m) => this.familiaDe(m)));
+        const titulares = this.miembros.filter((m) => m.esTitular && m.activo && this.correoDe(m)
+            && (familias.has(m.id) || (elegida && (m.solicitud || '') === elegida.folio)));
+        // Al reintentar, solo los que no se pudieron enviar.
+        const faltan = this.correo.pagoPendientes;
+        return faltan ? titulares.filter((m) => faltan.includes(m.id)) : titulares;
+    }
+    get esPorTitular() { return this.esRenovacionGmm || this.esPagoGmm; }
+    get noEsPorTitular() { return !this.esPorTitular; }
     cambiarRenovacion(e) {
         const campo = e.target.dataset.campo;
         if (campo === 'copias') { this.escribirCorreo({ copias: e.detail.value }); return; }
@@ -1031,6 +1057,9 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
     }
     get textoDestinatarios() {
         const d = this.destinatarios;
+        if (this.esPagoGmm && d.length !== 1 && !this.enviaPorLotes) {
+            return `Se enviará a ${d.length} titulares vigentes con correo, también a quienes ya recibieron otro correo.`;
+        }
         const elegida = this.solicitudesCorreo.find((s) => s.sel);
         const deSolicitud = this.concluyeFolio ? ` del movimiento ${this.concluyeFolio.replace(/^SOL-/i, '')}` : elegida ? ` de ${elegida.folio ? 'la solicitud ' + elegida.folio : 'los registros sin solicitud'}` : '';
         if (this.enviaPorLotes) {
@@ -1046,11 +1075,11 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         return this.incluirEnviados ? 'Elige la solicitud: el correo sale a todos sus asegurados con correo.'
             : 'Elige la solicitud: el correo sale solo a sus asegurados pendientes.';
     }
-    get avisoReenvio() { return this.correo.reenvio ? 'A este asegurado ya se le envió un correo; se enviará de nuevo.' : ''; }
+    get avisoReenvio() { return this.correo.reenvio && !this.esPagoGmm ? 'A este asegurado ya se le envió un correo; se enviará de nuevo.' : ''; }
     get hayErroresCorreo() { return this.correo.errores.length > 0; }
     get erroresCorreo() { return this.correo.errores.map((t, i) => ({ key: String(i), texto: t })); }
-    get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || (this.esAutomatica && !this.resumenAutomatico.alguna) || this.correo.enviando || (this.esRenovacionGmm && !this.correo.fechaLimite); }
-    get textoBotonCorreo() { return this.correo.enviando ? 'Enviando…' : (this.concluye ? 'Enviar y concluir' : 'Enviar'); }
+    get sinEnviarCorreo() { return !this.correo.plantilla || !this.destinatarios.length || (this.esAutomatica && !this.resumenAutomatico.alguna) || this.correo.enviando || (this.esPorTitular && !this.correo.fechaLimite); }
+    get textoBotonCorreo() { return this.correo.enviando ? 'Enviando…' : (this.concluye && !this.esPagoGmm ? 'Enviar y concluir' : 'Enviar'); }
     // Avance del envío en la ventana: barra con el porcentaje mientras se envía por bloques.
     get avanceCorreoVisible() { return this.correo.enviando || !!this.correo.avance; }
     get conProgresoCorreo() { return typeof this.correo.progreso === 'number'; }
@@ -1070,7 +1099,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         // Solo los que se cambiaron: quedan como el correo personal de la baja.
         const correos = {};
         destinatarios.filter((m) => !m.activo && cambiados[m.id] && cambiados[m.id] !== this.correoDe(m)).forEach((m) => { correos[m.id] = cambiados[m.id]; });
-        const lote = adjuntar ? LOTE_CORREO_ADJUNTOS : LOTE_CORREO;
+        const lote = adjuntar && !this.esPagoGmm ? LOTE_CORREO_ADJUNTOS : LOTE_CORREO;
         // Límite diario de correos de Salesforce: cada asegurado cuenta uno más uno por cada copia. Si no alcanza para
         // todos, se avisa antes de empezar y solo se envía a los que caben (los demás quedan pendientes para otro día).
         let paraEnviar = ids;
@@ -1096,7 +1125,7 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             }
         }
         // Envío grande: en segundo plano, por lotes en el servidor.
-        if (this.interno && !this.esRenovacionGmm && !this.concluye && paraEnviar.length > ENVIO_EN_SEGUNDO_PLANO) {
+        if (this.interno && !this.esPorTitular && !this.concluye && paraEnviar.length > ENVIO_EN_SEGUNDO_PLANO) {
             this.correo = { ...this.correo, enviando: true, errores: [], avance: 'Iniciando el envío…', progreso: 0 };
             try {
                 const jobId = await enviarCorreoEnSegundoPlano({ policyId: this._recordId, participanteIds: paraEnviar,
@@ -1117,18 +1146,23 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
         // Movimientos que quedaron Concluidos al enviar (ya no tienen registros abiertos) y el aviso del resumen al cliente.
         const concluidos = [];
         const avisos = [];
+        const esPago = this.esPagoGmm;
+        const pagoEnviados = new Set();
         this.correo = { ...this.correo, enviando: true, errores: [], progreso: 0, avance: `Enviando 0 de ${paraEnviar.length}…` };
         // Un bloque que pasa un límite de Apex (CPU o memoria, sobre todo con adjuntos) se reintenta en dos mitades; si se
         // acaba el cupo diario de correos o hay otro error, el envío se detiene y los que faltan quedan pendientes.
         const enviarBloque = async (bloque) => {
             try {
-                const r = this.esRenovacionGmm
+                const r = esPago
+                    ? await enviarPagoGmm({ policyId: this._recordId, participanteIds: bloque, fechaLimite: this.correo.fechaLimite, copias: this.correo.copias || null })
+                    : this.esRenovacionGmm
                     ? await enviarRenovacionGmmSitio({ policyId: this._recordId, participanteIds: bloque,
                         fechaLimite: this.correo.fechaLimite, derecho: this.correo.derecho, copias: this.correo.copias })
                     : await enviarCorreoSitio({ policyId: this._recordId, participanteIds: bloque, plantillaId: plantilla === PLANTILLA_AUTOMATICA ? null : plantilla, adjuntarArchivos: adjuntar,
                         correosJson: Object.keys(correos).length ? JSON.stringify(correos) : null, copias: this.correo.copias || null });
                 enviados += r.enviados || 0;
                 errores.push(...(r.errores || []));
+                (r.enviadosIds || []).forEach((x) => pagoEnviados.add(x));
                 concluidos.push(...(r.concluidos || []));
                 if (r.aviso) { avisos.push(r.aviso); }
                 return true;
@@ -1154,6 +1188,19 @@ export default class MovimientosColectivo extends NavigationMixin(LightningEleme
             errores.push(`${ids.length - paraEnviar.length} asegurados no se enviaron hoy por el límite diario de correos; quedan pendientes.`);
         }
         this.correo = { ...this.correo, enviando: false, avance: '', progreso: null, errores };
+        if (esPago) {
+            // El pago no marca el correo como enviado ni concluye registros: la bienvenida sigue pendiente.
+            if (enviados) {
+                this.toast('Datos de pago enviados', `Se enviaron a ${enviados} titular${enviados === 1 ? '' : 'es'}`
+                    + (errores.length ? `; ${errores.length} no se pudieron enviar.` : '. El detalle quedó en una tarea de la póliza.'),
+                    errores.length ? 'warning' : 'success');
+            }
+            if (errores.length) { this.correo = { ...this.correo, pagoPendientes: ids.filter((x) => !pagoEnviados.has(x)) }; return; }
+            this.concluyeFolio = '';
+            this.concluyeRegistro = null;
+            this.modal = null;
+            return;
+        }
         if (enviados) {
             // Al enviarse, el registro de cada uno queda Concluido y el movimiento que ya no tiene registros abiertos también (lo
             // hace el servidor).

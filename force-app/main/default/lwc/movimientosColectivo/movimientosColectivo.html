@@ -992,15 +992,25 @@
                                             value={correo.derecho} data-campo="derecho" onchange={cambiarRenovacion} disabled={correo.enviando}></lightning-input></div>
                                     </div>
                                 </template>
+                                <template lwc:if={esPagoGmm}>
+                                    <p class="sub slds-m-top_x-small">Cada titular recibe el total que paga por su certificado, con la prima de su familia y los datos de la transferencia (los dependientes no reciben uno propio).</p>
+                                    <lightning-input type="date" class="slds-m-top_x-small" label="Pagar a más tardar" value={correo.fechaLimite}
+                                        data-campo="fechaLimite" onchange={cambiarRenovacion} required disabled={correo.enviando}></lightning-input>
+                                </template>
                                 <!-- Con copia: con cualquier plantilla. -->
                                 <lightning-input class="slds-m-top_x-small" label="Con copia a (opcional)" value={correo.copias} data-campo="copias"
                                     placeholder="correo@empresa.com, otro@empresa.com" field-level-help="Reciben una copia de cada correo que se envíe (máximo 5, separados por coma)."
                                     onchange={cambiarRenovacion} disabled={correo.enviando}></lightning-input>
-                                <template lwc:if={noEsRenovacionGmm}>
+                                <template lwc:if={noEsPorTitular}>
                                 <lightning-input type="checkbox" class="slds-m-top_small" label="Adjuntar los archivos del asegurado"
                                     checked={correo.adjuntar} onchange={cambiarAdjuntar}></lightning-input>
                                 </template>
-                                <p class="sub slds-m-top_x-small">El correo sale de info@avanzaseguro.com. A un alta solo se le adjuntan su certificado y su credencial (nunca la carta de antigüedad); a quien tiene un cambio, solo los archivos del cambio. A los dados de baja siempre se les adjunta su baja (el documento subido o una constancia generada). Al enviarse, el asegurado queda marcado como «Enviado» y su registro queda Concluido; cuando ya se les envió a todos los de un movimiento, el movimiento también queda Concluido y se manda el resumen al cliente.</p>
+                                <template lwc:if={esPagoGmm}>
+                                    <p class="sub slds-m-top_x-small">El correo sale de info@avanzaseguro.com y las respuestas llegan a tramitesfii@avanzaseguro.com. No marca al asegurado como «Enviado» ni concluye su registro: la bienvenida sigue pendiente. Lo enviado queda en una tarea de la póliza.</p>
+                                </template>
+                                <template lwc:else>
+                                    <p class="sub slds-m-top_x-small">El correo sale de info@avanzaseguro.com. A un alta solo se le adjuntan su certificado y su credencial (nunca la carta de antigüedad); a quien tiene un cambio, solo los archivos del cambio. A los dados de baja siempre se les adjunta su baja (el documento subido o una constancia generada). Al enviarse, el asegurado queda marcado como «Enviado» y su registro queda Concluido; cuando ya se les envió a todos los de un movimiento, el movimiento también queda Concluido y se manda el resumen al cliente.</p>
+                                </template>
                                 <template lwc:if={avanceCorreoVisible}>
                                     <div class="varios-avance" role="status" aria-live="polite">
                                         <div class="varios-avance-texto">
