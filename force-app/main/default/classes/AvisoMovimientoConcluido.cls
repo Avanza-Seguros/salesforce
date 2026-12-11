@@ -5,7 +5,8 @@
  *               al cerrarse su último movimiento, con el resumen de lo realizado: cada registro con su movimiento, su
  *               fecha, su estado (Concluido, o Rechazado con el motivo), su prima y, si es un cambio, qué datos cambiaron, y el total de la solicitud.
  *               Va a quien envió la solicitud desde el sitio de empresas o, si no vino del sitio, al contratante de la
- *               póliza. Se envía en segundo plano: una falla del correo no impide concluir. Cada envío queda como tarea
+ *               póliza; en Foxconn (sus filiales PCE Paragon, Ingrasys y FII) va a Marco Salas, Mariana Flores y Consuelo Flores, con copia a
+ *               correos@avanzaseguro.com como el resto. Se envía en segundo plano: una falla del correo no impide concluir. Cada envío queda como tarea
  *               en la póliza. Fuera de producción va a los destinatarios de prueba, nunca al cliente.
  *               Sin sharing: también se concluye desde el sitio y el resumen lee todos los registros de la solicitud.
  */
@@ -17,6 +18,11 @@ public without sharing class AvisoMovimientoConcluido implements Queueable {
 	static final Integer MAX_FILAS = 300;
 	// Solicitudes ya programadas en esta transacción.
 	@TestVisible static Set<String> programadas = new Set<String>();
+	// Foxconn: clave de su cuenta principal (ver ParticipantesPolizaController.claveCliente) y a quién va su aviso.
+	public static final String CLAVE_FOXCONN = 'Foxconn';
+	public static final List<String> PARA_FOXCONN = new List<String>{
+		'Marco.Salas@FII-NA.com', 'mariana.flores@fii-na.com', 'Consuelo.Flores@fii-na.com'
+	};
 
 	private Id policyId;
 	private String folio;
@@ -37,7 +43,7 @@ public without sharing class AvisoMovimientoConcluido implements Queueable {
 	public static String programar(Id policyId, String folio) {
 		if (policyId == null || String.isBlank(folio) || !programadas.add(policyId + '|' + folio)) { return null; }
 		try {
-			String correo = correoCliente(policyId, folio);
+			String correo = enTexto(destinatarios(policyId, folio));
 			Boolean produccion = AvisoRenovacionPoliza.esProduccion();
 			if (produccion && correo == null) { return 'El cliente no tiene correo registrado: no se le envió el resumen.'; }
 			if (Limits.getQueueableJobs() >= Limits.getLimitQueueableJobs()) { return 'No se pudo enviar el resumen al cliente.'; }
@@ -57,6 +63,25 @@ public without sharing class AvisoMovimientoConcluido implements Queueable {
 			System.debug(LoggingLevel.ERROR, 'AvisoMovimientoConcluido: ' + e.getMessage() + ' | ' + e.getStackTraceString());
 		}
 	}
+
+	/**
+	 * @creation date: 10/12/2026
+	 * @author: Sergio Uribe Toledo - Volestra
+	 * @description: A quién va el resumen en producción: en Foxconn, a su equipo (PARA_FOXCONN); en las demás cuentas, al cliente.
+	 * @param policyId: póliza.
+	 * @param folio: solicitud.
+	 * @return los correos, o null si no hay a quién enviarlo.
+	 */
+	@TestVisible
+	static List<String> destinatarios(Id policyId, String folio) {
+		for (InsurancePolicy p : [SELECT NameInsuredId FROM InsurancePolicy WHERE Id = :policyId AND NameInsuredId != null LIMIT 1]) {
+			if (ParticipantesPolizaController.claveCliente(p.NameInsuredId) == CLAVE_FOXCONN) { return PARA_FOXCONN; }
+		}
+		String correo = correoCliente(policyId, folio);
+		return correo == null ? null : new List<String>{ correo };
+	}
+
+	private static String enTexto(List<String> correos) { return correos == null ? null : String.join(correos, ', '); }
 
 	/**
 	 * @return correo del usuario del sitio que envió la solicitud o, si no vino del sitio, el del contratante (nunca uno
@@ -90,10 +115,11 @@ public without sharing class AvisoMovimientoConcluido implements Queueable {
 	@TestVisible
 	static void enviar(Id policyId, String folio) {
 		Boolean produccion = AvisoRenovacionPoliza.esProduccion();
-		String correo = correoCliente(policyId, folio);
+		List<String> destino = destinatarios(policyId, folio);
+		String correo = enTexto(destino);
 		if (produccion && correo == null) { return; }
 		InsurancePolicy p = [SELECT Id, Name, NameInsured.Name FROM InsurancePolicy WHERE Id = :policyId LIMIT 1];
-		List<String> para = produccion ? new List<String>{ correo } : AvisoRenovacionPoliza.PRUEBA_PARA;
+		List<String> para = produccion ? destino : AvisoRenovacionPoliza.PRUEBA_PARA;
 		List<String> copia = produccion ? new List<String>{ AvisoRenovacionPoliza.COPIA_PRODUCCION } : AvisoRenovacionPoliza.PRUEBA_COPIA;
 		Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
 		m.setToAddresses(para);

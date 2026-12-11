@@ -2,7 +2,7 @@
  * @creation date: 23/11/2026
  * @author: Sergio Uribe Toledo - Volestra
  * @description: Pruebas de AvisoMovimientoConcluido: al concluir una solicitud se envía el resumen al cliente; también la
- *               prima de cada movimiento (complemento) y la de la solicitud.
+ *               prima de cada movimiento (complemento) y la de la solicitud. En Foxconn el resumen va a su equipo.
  */
 @isTest
 private class AvisoMovimientoConcluidoTest {
@@ -120,5 +120,35 @@ private class AvisoMovimientoConcluidoTest {
 		System.assertEquals(null, AvisoMovimientoConcluido.programar(p.Id, 'SOL-0001'), 'Una vez por transacción');
 		AvisoMovimientoConcluido.enviar(p.Id, 'SOL-0001');
 		System.assertEquals(0, [SELECT COUNT() FROM Task WHERE WhatId = :p.Id], 'Sin correo no se envía');
+	}
+
+	// Foxconn (cuenta principal Foxconn): el resumen va a su equipo con copia a correos@avanzaseguro.com, no al cliente.
+	@isTest
+	static void foxconnVaASuEquipo() {
+		InsurancePolicy p = poliza();
+		Account foxconn = new Account(Name = 'Foxconn');
+		insert foxconn;
+		update new Account(Id = [SELECT NameInsuredId FROM InsurancePolicy WHERE Id = :p.Id].NameInsuredId, ParentId = foxconn.Id);
+		System.assertEquals(AvisoMovimientoConcluido.PARA_FOXCONN, AvisoMovimientoConcluido.destinatarios(p.Id, 'SOL-0001'));
+		AvisoRenovacionPoliza.produccionPrueba = true;
+		Test.startTest();
+		String aviso = AvisoMovimientoConcluido.programar(p.Id, 'SOL-0001');
+		System.assert(aviso.contains('Marco.Salas@FII-NA.com') && aviso.contains('mariana.flores@fii-na.com')
+			&& aviso.contains('Consuelo.Flores@fii-na.com') && !aviso.contains('cliente@prueba.test'), aviso);
+		AvisoMovimientoConcluido.enviar(p.Id, 'SOL-0001');
+		Test.stopTest();
+		Task t = [SELECT Description FROM Task WHERE WhatId = :p.Id ORDER BY CreatedDate DESC LIMIT 1];
+		System.assert(t.Description.contains('Para: Marco.Salas@FII-NA.com, mariana.flores@fii-na.com, Consuelo.Flores@fii-na.com'), t.Description);
+		System.assert(t.Description.contains('CC: correos@avanzaseguro.com'), t.Description);
+	}
+
+	// Las demás cuentas siguen igual: el resumen va al cliente.
+	@isTest
+	static void otraCuentaVaAlCliente() {
+		InsurancePolicy p = poliza();
+		Account otra = new Account(Name = 'Otra Matriz');
+		insert otra;
+		update new Account(Id = [SELECT NameInsuredId FROM InsurancePolicy WHERE Id = :p.Id].NameInsuredId, ParentId = otra.Id);
+		System.assertEquals(new List<String>{ 'cliente@prueba.test' }, AvisoMovimientoConcluido.destinatarios(p.Id, 'SOL-0001'));
 	}
 }
